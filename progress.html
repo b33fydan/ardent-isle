@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Live build record for the Ardent Isle strict-voxel world and style foundation."
+    />
+    <meta name="theme-color" content="#17231e" />
+    <title>Ardent Isle — Field Record</title>
+  </head>
+  <body>
+    <div class="ambient-grid" aria-hidden="true"></div>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="/" aria-label="Return to Ardent Isle">
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span>
+            <span class="brand-name">Ardent Isle</span>
+            <span class="brand-caption">World / style field record</span>
+          </span>
+        </a>
+        <div class="connection" id="connection" data-state="loading" role="status" aria-live="polite">
+          <span class="connection-pip" aria-hidden="true"></span>
+          <span id="connection-label">Reading field notes</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="stage-title">
+          <div class="hero-copy">
+            <p class="eyebrow" id="stage-kicker">Slice 0 / Slice 1</p>
+            <h1 id="stage-title">World-scale proof underway</h1>
+            <p class="hero-summary" id="stage-summary">
+              Loading the latest repository-backed checkpoint.
+            </p>
+            <div class="hero-meta">
+              <span id="branch-label">codex/world-style-foundation</span>
+              <span aria-hidden="true">◆</span>
+              <time id="updated-at">Awaiting update</time>
+            </div>
+          </div>
+          <div class="stage-meter" id="stage-meter" style="--stage-progress: 0%">
+            <div class="stage-meter-track" aria-hidden="true">
+              <div class="stage-meter-fill"></div>
+            </div>
+            <div class="stage-meter-copy">
+              <span id="stage-percent">0%</span>
+              <span>evidence complete</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="scope-strip" aria-labelledby="mission-heading">
+          <div>
+            <p class="section-index">00 / Bounded mission</p>
+            <h2 id="mission-heading">Prove the world before the systems.</h2>
+          </div>
+          <p id="mission-summary">
+            Strict-voxel style, deterministic streaming, traversal, and measurement only.
+          </p>
+        </section>
+
+        <div class="dashboard-grid">
+          <section class="panel gates-panel" aria-labelledby="gates-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">01 / Proof gates</p>
+                <h2 id="gates-heading">Evidence ledger</h2>
+              </div>
+              <span class="panel-count" id="gate-count">0 / 0</span>
+            </div>
+            <div class="gate-list" id="gate-list" aria-live="polite"></div>
+          </section>
+
+          <section class="panel metrics-panel" aria-labelledby="metrics-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">02 / Instrument</p>
+                <h2 id="metrics-heading">Native browser pulse</h2>
+              </div>
+              <span class="pending-stamp">No invented numbers</span>
+            </div>
+            <div class="metric-grid" id="metric-grid"></div>
+          </section>
+
+          <section class="panel critic-panel" aria-labelledby="critic-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">03 / Fresh eyes</p>
+                <h2 id="critic-heading">Critic verdicts</h2>
+              </div>
+              <span class="rune" aria-hidden="true">◇</span>
+            </div>
+            <div class="critic-list" id="critic-list"></div>
+          </section>
+
+          <section class="panel updates-panel" aria-labelledby="updates-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">04 / Field journal</p>
+                <h2 id="updates-heading">Latest changes</h2>
+              </div>
+            </div>
+            <ol class="update-list" id="update-list"></ol>
+          </section>
+
+          <section class="panel captures-panel" aria-labelledby="captures-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">05 / Visual proof</p>
+                <h2 id="captures-heading">Captures</h2>
+              </div>
+            </div>
+            <div class="capture-list" id="capture-list"></div>
+          </section>
+
+          <section class="panel boundaries-panel" aria-labelledby="boundaries-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">06 / Guardrails</p>
+                <h2 id="boundaries-heading">This slice / not this slice</h2>
+              </div>
+            </div>
+            <div class="boundary-columns">
+              <div>
+                <h3>In bounds</h3>
+                <ul id="scope-in"></ul>
+              </div>
+              <div class="boundary-out">
+                <h3>Held for later</h3>
+                <ul id="scope-out"></ul>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer>
+        <p>
+          Source-controlled evidence, refreshed every five seconds. A green gate means the
+          runtime was actually exercised.
+        </p>
+        <nav aria-label="Progress resources">
+          <a href="/">Enter the world</a>
+          <a href="/progress.json">Raw record</a>
+        </nav>
+      </footer>
+    </div>
+    <script type="module" src="/src/progress.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,185 @@
+import {
+  Group,
+  MathUtils,
+  Mesh,
+  type Material,
+} from 'three';
+
+import {
+  CuboidGeometryCache,
+  createCuboidMesh,
+  type PaletteRole,
+} from '../style/index.ts';
+
+export interface PlayerViewOptions {
+  readonly material: Material;
+  readonly geometryCache?: CuboidGeometryCache;
+}
+
+export interface PlayerLocomotionPose {
+  /** Horizontal world speed in world units per second. */
+  readonly moveSpeed: number;
+  /** Absolute world-space heading around +Y. The figure's forward is -Z. */
+  readonly facingRadians: number;
+  readonly grounded?: boolean;
+}
+
+interface LimbPair {
+  readonly left: Group;
+  readonly right: Group;
+}
+
+function damp(current: number, target: number, smoothing: number, dt: number): number {
+  return MathUtils.lerp(current, target, 1 - Math.exp(-smoothing * dt));
+}
+
+/**
+ * Original cuboid-only Wayfarer silhouette for the world-scale proof.
+ * Every visible part is a strict box; articulation happens at parent pivots.
+ */
+export class PlayerView extends Group {
+  readonly #cache: CuboidGeometryCache;
+  readonly #ownsCache: boolean;
+  readonly #motionRoot = new Group();
+  readonly #arms: LimbPair;
+  readonly #legs: LimbPair;
+  readonly #capeTails: LimbPair;
+  #time = 0;
+  #gaitPhase = 0;
+  #gaitWeight = 0;
+
+  constructor(options: PlayerViewOptions) {
+    super();
+    this.name = 'Ardent/Wayfarer';
+    this.userData.strictVoxel = true;
+    this.#cache = options.geometryCache ?? new CuboidGeometryCache();
+    this.#ownsCache = options.geometryCache === undefined;
+    this.#motionRoot.name = 'Ardent/WayfarerMotion';
+    this.add(this.#motionRoot);
+
+    const torso = this.#part(options.material, 'ember', [0.68, 0.74, 0.44], 'Torso');
+    torso.position.y = 1.13;
+    this.#motionRoot.add(torso);
+
+    const mantle = this.#part(options.material, 'ochre', [0.78, 0.18, 0.52], 'Mantle');
+    mantle.position.set(0, 1.43, 0.015);
+    this.#motionRoot.add(mantle);
+
+    const head = this.#part(options.material, 'saltFoam', [0.49, 0.48, 0.46], 'Mask');
+    head.position.y = 1.79;
+    this.#motionRoot.add(head);
+
+    const brow = this.#part(options.material, 'wetSlate', [0.4, 0.1, 0.07], 'MaskBrow', false);
+    brow.position.set(0, 1.82, -0.25);
+    this.#motionRoot.add(brow);
+
+    const beacon = this.#part(options.material, 'beacon', [0.1, 0.08, 0.045], 'MaskSignal', false);
+    beacon.position.set(0.115, 1.815, -0.295);
+    this.#motionRoot.add(beacon);
+
+    const pack = this.#part(options.material, 'stormSlate', [0.45, 0.52, 0.2], 'TidePack');
+    pack.position.set(0, 1.14, 0.3);
+    this.#motionRoot.add(pack);
+
+    this.#arms = {
+      left: this.#limb(options.material, 'weatheredLeather', -0.45, 1.43, 0.22, 0.58, 'LeftArm'),
+      right: this.#limb(options.material, 'weatheredLeather', 0.45, 1.43, 0.22, 0.58, 'RightArm'),
+    };
+    this.#motionRoot.add(this.#arms.left, this.#arms.right);
+
+    this.#legs = {
+      left: this.#limb(options.material, 'wetSlate', -0.2, 0.83, 0.26, 0.68, 'LeftLeg'),
+      right: this.#limb(options.material, 'wetSlate', 0.2, 0.83, 0.26, 0.68, 'RightLeg'),
+    };
+    this.#motionRoot.add(this.#legs.left, this.#legs.right);
+
+    this.#capeTails = {
+      left: this.#limb(options.material, 'ember', -0.2, 1.2, 0.24, 0.58, 'LeftCapeTail', false),
+      right: this.#limb(options.material, 'ochre', 0.2, 1.2, 0.24, 0.52, 'RightCapeTail', false),
+    };
+    this.#capeTails.left.position.z = 0.24;
+    this.#capeTails.right.position.z = 0.24;
+    this.#motionRoot.add(this.#capeTails.left, this.#capeTails.right);
+
+    const footLeft = this.#part(options.material, 'basalt', [0.3, 0.18, 0.4], 'LeftBoot');
+    const footRight = this.#part(options.material, 'basalt', [0.3, 0.18, 0.4], 'RightBoot');
+    footLeft.position.set(-0.2, 0.12, -0.04);
+    footRight.position.set(0.2, 0.12, -0.04);
+    this.#motionRoot.add(footLeft, footRight);
+  }
+
+  update(deltaSeconds: number, pose: PlayerLocomotionPose): void {
+    const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
+    const grounded = pose.grounded ?? true;
+    const targetGait = grounded ? MathUtils.clamp(pose.moveSpeed / 4.2, 0, 1) : 0;
+    this.#gaitWeight = damp(this.#gaitWeight, targetGait, targetGait > this.#gaitWeight ? 13 : 9, dt);
+    this.#time += dt;
+    this.#gaitPhase += dt * MathUtils.lerp(5.5, 9.4, this.#gaitWeight);
+    this.rotation.y = pose.facingRadians;
+
+    const stride = Math.sin(this.#gaitPhase) * 0.66 * this.#gaitWeight;
+    const bob = Math.abs(Math.sin(this.#gaitPhase)) * 0.075 * this.#gaitWeight;
+    const idle = Math.sin(this.#time * 1.7) * 0.012 * (1 - this.#gaitWeight);
+    this.#motionRoot.position.y = bob + idle + (grounded ? 0 : 0.08);
+    this.#motionRoot.rotation.z = Math.sin(this.#gaitPhase * 0.5) * 0.018 * this.#gaitWeight;
+
+    this.#arms.left.rotation.x = stride;
+    this.#arms.right.rotation.x = -stride;
+    this.#legs.left.rotation.x = -stride;
+    this.#legs.right.rotation.x = stride;
+    const capeDrag = 0.08 + this.#gaitWeight * 0.2;
+    this.#capeTails.left.rotation.x = capeDrag + Math.sin(this.#gaitPhase - 0.5) * 0.08 * this.#gaitWeight;
+    this.#capeTails.right.rotation.x = capeDrag + Math.sin(this.#gaitPhase + 0.35) * 0.07 * this.#gaitWeight;
+
+    if (!grounded) {
+      this.#arms.left.rotation.z = -0.22;
+      this.#arms.right.rotation.z = 0.22;
+      this.#legs.left.rotation.x = -0.25;
+      this.#legs.right.rotation.x = -0.25;
+    } else {
+      this.#arms.left.rotation.z = damp(this.#arms.left.rotation.z, 0, 12, dt);
+      this.#arms.right.rotation.z = damp(this.#arms.right.rotation.z, 0, 12, dt);
+    }
+  }
+
+  dispose(): void {
+    if (this.#ownsCache) this.#cache.dispose();
+  }
+
+  #part(
+    material: Material,
+    role: PaletteRole,
+    size: readonly [number, number, number],
+    name: string,
+    lowerContact = true,
+  ): Mesh {
+    return createCuboidMesh(this.#cache, material, {
+      role,
+      size,
+      name: `Ardent/Wayfarer/${name}`,
+      lowerContact,
+      castShadow: true,
+      receiveShadow: false,
+    });
+  }
+
+  #limb(
+    material: Material,
+    role: PaletteRole,
+    x: number,
+    y: number,
+    width: number,
+    length: number,
+    name: string,
+    lowerContact = true,
+  ): Group {
+    const pivot = new Group();
+    pivot.name = `Ardent/Wayfarer/${name}Pivot`;
+    pivot.position.set(x, y, 0);
+    const mesh = this.#part(material, role, [width, length, width], name, lowerContact);
+    mesh.position.y = -length * 0.5;
+    pivot.add(mesh);
+    return pivot;
+  }
+}
+
