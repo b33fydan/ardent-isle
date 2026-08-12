@@ -8,9 +8,9 @@
 > source document's Godot/native assumption for **Slice 0 and Slice 1 only**: this proof
 > is implemented in Three.js, TypeScript, and Vite for desktop-class browsers. The
 > later-slice action-survival, mystery, construction, Drift, and Generation vision is
-> preserved here as product direction. The owner has authorized an implementation-ready
-> **Slice 2A player/fixed-anchor grapple specification**, but not its implementation;
-> `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md` is the narrow authority for that next proof.
+> preserved here as product direction. The owner approved the
+> **Slice 2A player/fixed-anchor grapple proof** on 2026-08-12;
+> `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md` is its narrow implementation authority.
 > AgentVille is visual reference only and must not be modified.
 
 - **Status:** Concept checkpoint for a new game
@@ -617,4 +617,4 @@ Before implementation begins:
 - Commission the player-action and grapple deep dive.
 - Create only Slice 0 and Slice 1 tasks; later slices remain contingent on their evidence.
 
-The completed implementation milestone was: **prove that AgentVille's strict-voxel beauty survives a streamed, player-crossable browser world.** The next bounded deep dive is now specified in `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`; implementation remains subject to separate owner approval.
+The completed foundation milestone was: **prove that AgentVille's strict-voxel beauty survives a streamed, player-crossable browser world.** The active bounded implementation milestone is now Slice 2A in `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`.

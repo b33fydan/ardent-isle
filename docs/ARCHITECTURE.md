@@ -1,10 +1,13 @@
-# Slice 0/1 architecture and measurement contract
+# Slice 0/1 foundation + Slice 2A action architecture and measurement contract
 
-Status: implementation contract for branch codex/world-style-foundation  
-Platform: Three.js 0.179.x, TypeScript, Vite, desktop-class WebGL2 browser  
-Scope: strict-voxel style kernel plus deterministic world-scale streaming proof
+Status: implemented contract for branch codex/player-grapple-proof
 
-## Proposed architecture
+Platform: Three.js 0.179.x, TypeScript, Vite, desktop-class WebGL2 browser
+
+Scope: accepted strict-voxel style kernel plus deterministic world-scale
+streaming foundation for the active Slice 2A player/grapple contract
+
+## Runtime architecture
 
 The browser renderer is a disposable view of a stable world model:
 
@@ -23,9 +26,11 @@ stable seed + integer ChunkCoord
               +----> cheap walkability / height collision
               +----> instrumentation and transition receipts
 
-player input -> debug movement -> world position -> follow camera
-                                      |
-                                      +-> desired chunk set
+production input -> single player action authority -> world position -> follow camera
+                         |                    |              |
+                         |                    |              +-> desired chunk set
+                         |                    +-> grapple receipts / action timings
+                         +-> fixed anchor selection / trajectory / recovery
 ~~~
 
 Logical boundaries matter more than file count:
@@ -65,11 +70,99 @@ Chunk lifecycle invariants:
 4. One stable landmark ID exists at most once in the live registry.
 5. The desired set is complete before a traversal frame can reveal absent ground.
 
-### Debug player and follow camera
+### Production player and follow camera
 
-The debug player exists only to measure world scale. Movement resolves on the XZ plane against cheap authored height/occupancy data. The player silhouette remains strict voxel.
+Movement resolves on the XZ plane against cheap authored height/occupancy data.
+The player silhouette remains strict voxel. Production input buffers keyboard or
+controller edges until one fixed update consumes them exactly once.
 
 The camera is orthographic, follows with bounded damping, looks along a fixed authored isometric axis, and frames enough foreground and horizon depth to reveal paths and landmarks. Fog and landform composition hide the finite perimeter; they may not conceal missing chunks near the player.
+
+### Slice 2A action authority
+
+One discriminated `PlayerActionController` owns movement for every 60 Hz fixed
+update. The implemented states are `Grounded`, `Seeking`, `Firing`, `Pulling`,
+`Landing`, `Falling`, and `Recovering`; there is no second controller or view-side
+position writer.
+
+~~~text
+Input.sample()
+    |
+    v
+PlayerActionController
+    +--> Grounded / Seeking: ProductionPlayerMotor.updateGrounded
+    +--> Firing / Pulling: pure fixed-step cable and pull samples + voxel sweeps
+    +--> Falling: gravity, supported-contact check, recovery-volume truth
+    +--> Landing / Recovering: bounded terminal transitions
+    |
+    v
+ProductionPlayerMotor position
+~~~
+
+The controller's target decisions are camera-independent. Aim is the shipped
+screen/world basis, candidates are resident stable facts, ordering is closed and
+deterministic, and a candidate must win for three fixed updates before firing.
+Firing and Pulling retain the locked anchor ID, socket, landing point, and digests;
+live view state cannot retarget an active action.
+
+### Retrieval Span facts
+
+`src/world/retrievalSpan.ts` owns two traversal pads, two fixed anchors, the
+strict-voxel cut, two recovery volumes, and one authored occlusion witness as
+serializable data. The canonical route digest is
+`retrieval-span-v1:6b157a89`. Chunk descriptors copy those facts into disposable
+views, while target/landing/recovery queries read the stable data.
+
+The authored obstruction witness at the Crown is acceptance evidence that a
+resident/in-range anchor is still rejected as `occluded`. Closed rejection
+reasons distinguish no aim, unavailable target, range, cone, occlusion, invalid
+landing, and path blockage rather than collapsing failure into presentation.
+
+### Caches and truth boundary
+
+`GrappleResidentEvidenceCache` memoizes the immutable resident anchor index and
+integrity evidence by `WorldView`'s actual anchor-evidence revision. It invalidates
+when resident anchor ownership changes, not on a timer or camera frame.
+
+`ImmutableVoxelOccupancyCache` and the terrain-probe heightfield cache memoize
+exact stable world-coordinate samples. Their keys include every input needed to
+reproduce the answer. They are performance layers only: cache misses and hits
+must yield identical target, sweep, landing, and support truth.
+
+Grounded and Seeking share one post-move target query per update. Locked phases
+do not recompute dynamic target selection. No cache owns mutable action state or
+Three.js object identity.
+
+### Grapple presentation and audio
+
+The tether is one fixed-capacity `InstancedMesh`, at most 24 strict cuboids, built
+once and updated in place. Grapple brackets and landing punctuation share one
+cuboid geometry, one palette material, and one existing fixed-capacity batch; the
+final settled sample uses 16 instances without adding a mesh or material. The
+presentation repairs do not change anchor coordinates or target scores.
+
+Firing, latch, tension, release, landing, invalid, and recovery cues use local Web
+Audio unlocked by the real entry gesture. Mute and reduced-camera-motion settings
+are local accessibility choices. There is no network audio, asset CDN, service,
+telemetry, or account.
+
+### Action receipts
+
+`GrappleReceiptLedger` opens one receipt only on a real production
+Grounded-to-Seeking edge. Each receipt records:
+
+- Attempt ID, fixed-update/time bounds, input source, and consumed press/release.
+- Considered anchors with closed rejection reasons, locked selection, and target
+  plus landing descriptor digests.
+- Seeking/fire/latch/pull/release/landing/falling/recovering phase stamps.
+- Cable and player sweep counts, live anchor-integrity evidence, and latch/landing
+  active/desired/resident chunk snapshots.
+- Final position, failure/interruption reason, literal 250 ms rendered prehistory,
+  and exactly 30 stable rendered frames after the action settles.
+
+Prehistory is retained literally per receipt but excluded from the aggregated
+press-to-settlement timing gate. Post-press rendered frames are de-duplicated
+before percentiles and threshold counts are calculated.
 
 ## Top two technical risks
 
@@ -107,6 +200,10 @@ The production render loop must expose a snapshot suitable for the progress page
 - Record a separate transition window from 250 ms before a player chunk change until the desired resident set is complete and stable for 30 frames.
 - Count frames above 16.7 ms, 25 ms, and 50 ms.
 - Do not infer browser frame time from a synchronous test loop.
+- For grapple actions, separately aggregate each production press through its
+  30-frame settled tail. Report p50/p95/p99/max and counts above 25/33/50 ms.
+- The Slice 2A action gate is 20 ms p95 and zero action-window intervals above
+  25 ms. Full-run spikes remain disclosed separately even when outside actions.
 
 ### Renderer
 
@@ -140,6 +237,10 @@ Around the player collision/height query, record:
 - Queries per frame.
 - Collision CPU milliseconds per frame, plus rolling median and p95.
 - Corrections or blocked moves.
+- Grapple target-query and whole grapple-update CPU timing: retained last, mean,
+  p50, p95, and max. Slice 2A ceilings are 0.25 ms and 0.50 ms p95 respectively.
+- Cable and player sweep sample counts per attempt. Do not infer swept collision
+  from start/end points alone.
 
 ### Chunk transitions and stability
 
@@ -156,6 +257,21 @@ Every player chunk change emits a receipt with:
 
 Cross at least two boundaries and revisit one prior chunk in the representative run.
 
+### Action resource budgets
+
+At representative 1600 by 900 settlement, disclose:
+
+- Draw calls at or below 47.
+- Triangles at or below 16,500.
+- Live scene objects at or below 100.
+- Unique materials at or below 5.
+- Tether used-instance maximum at or below 24, exactly one pool construction,
+  and zero runtime tether allocation.
+
+Anchor brackets and tether voxels may be separate fixed batches because they have
+different lifetimes, but neither may become one object/material per voxel or per
+anchor. Terrain remains merged per chunk.
+
 ### Capture protocol
 
 - Browser viewport: exactly 1600 by 900 CSS pixels.
@@ -165,6 +281,37 @@ Cross at least two boundaries and revisit one prior chunk in the representative 
 - The accepted capture must show the player silhouette, two recognizable landmarks, layered depth, lighting, shadows, and no visible outer edge.
 - A human or vision-capable reviewer must inspect the images. File existence is not visual proof.
 
+## Current measured authority
+
+The authoritative Slice 2A report is ignored runtime output at
+`output/grapple-benchmark/final-slice2a-landing.json`. Headed system Chrome
+151.0.7922.109 on Apple M4 Metal at exact 1600 by 900 ran 120.287 measured
+seconds, one deliberate early-release recovery, and ten outbound/return pairs.
+
+- 21/21 expected receipts completed; zero unexpected receipt.
+- Literal prehistory minimum: 250.2 ms; settled tail: exactly 30 frames each.
+- Action window: 16.7 ms p50, 18.5 ms p95, 18.8 ms max, zero frames above 25 ms.
+- Target query: 0.20 ms p95. Whole grapple update: 0.30 ms p95.
+- Final rolling window: 59.49 FPS, 18.4 ms p95.
+- Representative resources: 45 calls, 12,076 triangles, 90 objects, four
+  materials, one 24-instance tether pool, and 16 used anchor/landing instances
+  in the existing batch, with zero runtime tether allocation.
+- Streaming: 25 active / 49 desired / 49 resident; zero visible missing terrain.
+- No console, page, crash, request, HTTP, external-origin, WebSocket, continuity,
+  focus, or visibility failure; no recorded long task.
+
+The full rolling window contained one disclosed 51.0 ms interval outside every
+action window. It is not erased or reclassified; the action gate passes because
+all production press-to-settlement intervals remained at or below 18.8 ms.
+
 ## Pass discipline
 
 The target is 60 FPS at 1600 by 900 on the development Mac. A green performance gate requires real-browser measurements, the hardware/browser identification, and disclosed transition spikes. Placeholder values and headless synthetic loops remain pending.
+
+Keyboard implementation is complete, but total Slice 2A closure remains blocked
+until native blur is observed in an environment that actually transfers document
+focus and physical-controller feel is played on real hardware. Three exact 1600
+by 900 source captures are selected and inspected. Fresh closure criticism is no
+longer pending: it fails the slice on uncoached route/action legibility, with
+Tunic winning blind. Synthetic controller or focus mutation is not acceptable
+substitute evidence.

@@ -1,21 +1,44 @@
-# Ardent Isle Slice 0/1 handoff
+# Ardent Isle Slice 0/1 + Slice 2A handoff
 
-Updated: 2026-08-12 00:32 EDT
+Updated: 2026-08-12 13:19 EDT
+
 Repository: https://github.com/b33fydan/ardent-isle
+
 Working directory: `/Volumes/beefybackup/ardent-isle`
-Branch: `codex/world-style-foundation`
-Base commit: `c07330c`
-Foundation checkpoint: `678a423`
-Slice 0/1 implementation checkpoint: `90bf3dd`
-Push status: not authorized; nothing was pushed
+
+Branch: `codex/player-grapple-proof`
+
+Slice 2A specification base: `b812cfa`
+
+Slice 2A implementation checkpoint: `68c4653`
+
+Browser acceptance and selected captures checkpoint: `56f101c`
+
+Push status: local-only and unpushed; pushing is not authorized
 
 ## Outcome
 
-Slice 0/1 is a working Three.js browser proof: an original strict-voxel style kernel, a deterministic finite island larger than the camera, worker-built chunk streaming, stable coordinate-keyed world state, cheap heightfield collision, a strict-cuboid debug Wayfarer, and an isometric follow camera. The accepted route moves from the Weeping Gate through the Unlit Road and secondary route beats to the Cinder Crown and its recessed upper court.
+The accepted Slice 0/1 Three.js foundation now carries a keyboard-complete Slice
+2A fixed-anchor grapple proof. The player can follow the Weeping Gate road to the
+authored cross-chunk Retrieval Span, acquire one stable world-space fork, fire a
+strict-voxel cable, pull along a deterministic collision-swept curve, land on the
+far pad, and return through the paired anchor. Releasing over the cut enters
+fall/recovery and restores the last supported safe point.
 
-This is not a claim that Ardent Isle is already a Tunic-scale complete game. Fresh blind comparisons consistently chose official Tunic media for authored density, atmosphere, and whole-frame finish. A final whole-slice reviewer nevertheless accepted the restored Wave 12 composition as the correct bounded foundation and rejected later terrain experiments because they introduced visible rails, trenches, or false perimeter returns.
+Slice 2A adds production movement and one action authority, not combat. Attack,
+dodge, enemies, damage, stamina, free swinging, jumping, object pulling, Tokens,
+crafting, construction, Hallucinations, Drift, day/night, and Generation
+progression remain absent.
 
-Combat, grapple, crafting, Hallucinations, Drift, day/night, and Generation progression remain intentionally absent.
+This is not a claim that Ardent Isle is a Tunic-scale complete game. Tunic remains
+the quality reference for composition, tactile legibility, mystery, and finish;
+no art, geometry, audio, names, text, or assets were copied. Fresh review remains
+an honest failure. After the fork/prompt repair, one critic completed the
+uncoached crossing, action, and recovery but found the landed route blended into
+its surroundings. Landing punctuation was added inside the existing anchor
+batch. The final landing-closure critic then failed to reach the Span at all;
+Tunic won the blind comparison and uncoached route/action legibility remains the
+single dominant gap.
 
 ## Run
 
@@ -31,7 +54,12 @@ Default local surfaces:
 - Live build record: http://127.0.0.1:5173/progress.html
 - Progress data: http://127.0.0.1:5173/progress.json
 
-The final verification server used port 5175 so it would not disturb other local work.
+The authority runs used port 5175 so other local work would not be disturbed.
+For a fresh run, use the port Vite prints and set `ARDENT_URL` to that port.
+
+Keyboard controls are WASD/arrows to move, Space to grapple, and F for
+fullscreen. The in-game accessibility card exposes Hold/Toggle grapple, reduced
+camera motion, and mute.
 
 ## Validation
 
@@ -41,93 +69,193 @@ npm ls --all
 npm run check
 npm run build
 npm run smoke:input
+ARDENT_URL='http://127.0.0.1:5175/?debug=1' npm run acceptance:grapple
+ARDENT_URL='http://127.0.0.1:5175/?debug=1' \
+  ARDENT_RUN_LABEL=final-slice2a-landing npm run benchmark:grapple
 npm ls --omit=dev --all
-ARDENT_URL=http://127.0.0.1:5175/?play=1 ARDENT_RUN_LABEL=final-runtime-ledger npm run benchmark
 git diff --check
 find . -name '._*' -not -path './node_modules/*' -not -path './.git/*'
 ~~~
 
-The final command above records the verification server's actual port, 5175. For a fresh `npm run dev`, use the port Vite prints and set `ARDENT_URL` to that same port; 5173 remains the default when it is free. The instrumented report is generated at `output/benchmark/final-runtime-ledger.json`; `output/` is intentionally ignored and is not source. The three visually accepted 1600 by 900 captures under `public/captures/` are the only generated images authorized for source control.
+The generated reports and review captures live under `output/` and are ignored.
+Only explicitly selected, visually inspected, exact 1600 by 900 Ardent captures
+under `public/captures/` may enter source control.
 
 ## Evidence ledger
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| Real entry | Pass | Real Vite canvas entered exploration at 1600 by 900; no console, page, request, HTTP, or crash error during the final run. |
-| Strict-voxel style | Pass | 46 focused tests cover cuboid, face-value, shared-material, lighting, fog, feedback, player, streaming, and receipt contracts; accepted captures were visually inspected. |
-| Chunk lifecycle | Pass | Deterministic generation/load-order/halo/state/revisit tests pass; final run held 25 visible and settled to 49 desired/resident chunks. |
-| Cross-boundary stability | Pass | 120.008-second production-key run crossed 17 chunk boundaries, visited 11 distinct chunks, and revisited 5 benchmark chunks with zero digest mismatch. The runtime finalized 11 exact stable receipts and superseded 6 fast successive crossings cleanly. |
-| Missing or duplicate world state | Pass | All completed receipts held zero visible-missing frames, 55/55 receipt revisit comparisons were equal, and live resident metadata covered all 6 authored landmark IDs with zero duplicate or transform mismatch. |
-| No visible outer edge | Pass | Start, final benchmark, Cinder Crown, and upper-court frames were visually inspected; none exposes the finite perimeter or a streaming void. |
-| 1600 by 900 presentation | Pass | Source-controlled captures show the Wayfarer, Gate/Crown route hierarchy, depth, lighting, shadows, and continuous surrounding terrain. |
-| Development-Mac 60 FPS target | Pass | Chrome 151 on Apple M4 Metal: final rolling-window 60.00 FPS, 16.70 ms p50, 18.30 ms p95, 18.60 ms p99, and 18.70 ms max. |
-| Dependency/network/provenance boundary | Pass | Runtime dependency is `three`; no service, CDN, telemetry, account, API key, runtime model, AgentVille source import, or MEGAVOX asset is present. |
-| Source hygiene | Pass | The explicit 37-file source/capture set passed staged diff and path audits; generated/dependency paths and AppleDouble sidecars were absent at commit; implementation checkpoint `90bf3dd` was created locally. |
+| Slice 0/1 foundation | Pass | Stable seed/chunk truth, worker streaming, shared voxel style, cheap heightfield collision, follow camera, and accepted Gate-to-Crown world remain intact. |
+| Focused source checks | Pass | 176 focused tests and the production TypeScript/Vite build pass at this documentation checkpoint. |
+| Production movement/action ownership | Pass | Keyboard movement and grapple edges enter one 60 Hz action controller; only the active state writes player motion. |
+| Fixed-anchor truth | Pass | Stable ordering, aim/range/occlusion/landing rejection, three-update candidate lock, cable sweep, pull sweep, landing, release, falling, and recovery are deterministic world-space decisions. |
+| Retrieval Span | Pass | Two stable anchors, two pads, two recovery volumes, the cut, and the authored Crown obstruction witness are serializable world facts with digest `retrieval-span-v1:6b157a89`. |
+| Runnable semantic scenarios | Pass | Five real-entry production-key scenarios passed and produced exactly five receipts: no candidate, release before latch, Toggle outbound, authored occlusion, and Toggle return. |
+| Native blur scenario | Blocked | macOS Finder focus transfer was attempted, but automated Chrome retained `document.hasFocus()` with the canvas active. No receipt or synthetic fallback was fabricated. |
+| Physical controller | Blocked | No controller was present. Synthetic gamepad evidence is explicitly not accepted as physical feel/parity evidence. |
+| Repeated action authority | Pass | 120.287 measured seconds completed one early-release recovery and ten outbound/return pairs: 21/21 exact receipts, no unexpected receipt, and no browser/runtime failure. |
+| Action performance | Pass | 0.20 ms target-query p95, 0.30 ms grapple-update p95, 18.5 ms action-window p95, 18.8 ms action-window max, and zero action-window intervals above 25 ms. |
+| Whole-frame performance | Pass | Chrome 151 / Apple M4 Metal at 1600 by 900: 59.49 final rolling FPS, 16.7 ms p50, 18.4 ms p95; two full-run intervals above 25 ms were outside all action receipts and no long task was recorded. |
+| Resource contract | Pass | 45 calls, 12,076 triangles, 90 objects, four materials, 25/49/49 active/desired/resident chunks, and zero visible missing terrain at the representative final sample. |
+| Fixed presentation batches | Pass | One 24-instance tether pool and one shared anchor/landing-punctuation batch using 16 instances at final settlement; no runtime tether allocation, added mesh, or added material. |
+| Fresh actual-play critic | Fail | The first post-repair critic completed crossing/action/recovery but rejected landed-path blending. After landing punctuation, the final fresh critic failed to reach the Span; Tunic won blind and uncoached route/action legibility remains the dominant gap. |
+| Final Slice 2A captures | Pass | Ready, action, and landed frames are selected, visually inspected, and exactly 1600 by 900 under `public/captures/`. |
+| Git/source closure | Pass | Removed 334 working-tree and 20 Git-metadata AppleDouble sidecars, ran `git fsck --full --no-reflogs` successfully, audited staged paths, and created narrow local implementation (`68c4653`) and browser-evidence (`56f101c`) checkpoints. Nothing has been pushed. |
 
-## Representative native-browser run
+## Semantic acceptance
 
-Report: `output/benchmark/final-runtime-ledger.json`
-Mode: headed system Google Chrome 151.0.7922.109
+Report: `output/playwright/slice2a-semantic-acceptance/report.json`
+
+Status: runnable scenarios passed; slice closure blocked
+
+Mode: fresh headed system Google Chrome 151.0.7922.109
+
 GPU: ANGLE Metal renderer on Apple M4, WebGL2
+
 Viewport: 1600 by 900 CSS/canvas pixels, device scale factor 1
-Started: 2026-08-12 00:22:24 EDT
-Measured duration: 120,007.717 ms after warm-up
+
+| Scenario | Result | Receipt |
+| --- | --- | --- |
+| No candidate | Pass | `grapple-attempt-1` |
+| Released before latch | Pass | `grapple-attempt-2` |
+| Native blur forced release | Blocked: automated Chrome retained document focus | none, correctly |
+| Toggle outbound, one press | Pass | `grapple-attempt-3` |
+| Authored occlusion witness | Pass: intended far anchor rejected only as `occluded` | `grapple-attempt-4` |
+| Toggle return, one press | Pass | `grapple-attempt-5` |
+
+The harness entered through the real UI, changed accessibility through the UI,
+sent production keyboard events, and recorded eight Space presses. It called no
+teleport, time-step, direct-start, traversal, metric-reset, or state-mutation API.
+The route crossed three initial boundaries, visited five unique chunks, and
+covered 51.092 world units. Console, page, crash, request, HTTP, external-origin,
+and WebSocket error lists were empty.
+
+The blocked blur probe is an instrumentation boundary, not an application pass.
+The harness attempted to focus Finder and restored Chrome, but the observed page
+never lost focus. It therefore created no synthetic blur event and no false
+forced-release receipt.
+
+## Representative repeated-action run
+
+Report: `output/grapple-benchmark/final-slice2a-landing.json`
+
+Status: passed
+
+Mode: headed system Google Chrome 151.0.7922.109
+
+GPU: ANGLE Metal renderer on Apple M4, WebGL2
+
+Viewport: 1600 by 900 CSS/canvas pixels, device scale factor 1
+
+Measured duration: 120,287.227 ms after route completion and warm-up
 
 | Measurement | Result |
 | --- | --- |
-| Traversal | 17 boundary crossings; 134.608 world units; 11 distinct chunks; 5 benchmark-revisited chunks |
-| Active / desired / resident | 25 / 49 / 49 at settled receipt; active minimum and maximum both 25 |
-| Streaming queue | Maximum observed 7; settled 0 building / 0 completed / 0 queued |
-| Frame timing | Final rolling window: 60.00 FPS; 16.70 ms p50; 18.30 ms p95; 18.60 ms p99; 18.70 ms max; 53.76 FPS one-percent low |
-| Frame thresholds | 3,170 measured intervals above 16.7 ms; 0 above 25, 33.3, or 50 ms; 0 long tasks |
-| Renderer | 43 calls; 14,652 triangles; 0 points; 0 lines; 63 geometries; 1 texture; 11 programs |
-| Scene | 88 objects; 71 meshes; 1 InstancedMesh; 4 unique live materials |
-| Instances | 96 allocated chip slots; 0 actually active at the final sample |
-| Collision | 5 walk cells/query; 102,066 total queries; 14.293 queries per measured frame; 5,850 blocked/corrected moves |
-| Collision CPU | 0.20 ms p50; 1.00 ms p95; 4.80 ms max |
-| Render submit CPU | 0.60 ms p50; 1.10 ms p95; 6.10 ms max |
-| Receipt worker build | 83.1 ms worst exact worker sample, off main thread |
-| Receipt geometry commit | 0.5 ms worst exact main-thread commit sample |
-| Stability | 0 sampled missing-ground episodes; 0 continuity/runtime errors; 0 revisit digest mismatches |
+| Schedule | One deliberate early-release recovery; 10 outbound + return pairs |
+| Receipts | 21 expected, 21 new, 0 unexpected; all completed |
+| Receipt frame evidence | 250.2 ms minimum literal prehistory; exactly 30 settled frames each; 1,900 unique post-press intervals; 0 duplicate frames |
+| Action frame timing | 16.7 ms p50; 18.5 ms p95; 18.7 ms p99; 18.8 ms max; 0 intervals above 25/33/50 ms |
+| Target query | 0.10 ms p50; 0.20 ms p95; 9.20 ms bounded retained maximum |
+| Full grapple update | 0.10 ms p50; 0.30 ms p95; 9.50 ms bounded retained maximum |
+| Final rolling frame window | 59.49 FPS; 16.7 ms p50; 18.4 ms p95; 18.7 ms p99; 51.0 ms max |
+| Full measured run | 7,095 measured frames; two intervals above 25/33 ms, one above 50 ms; 0 long tasks |
+| Renderer | 45 calls; 12,076 triangles; 65 geometries; 1 texture; 11 programs |
+| Scene | 90 objects; 73 meshes; 3 InstancedMesh nodes; 16 used instances at final settlement; 4 unique live materials |
+| Grapple batches | 24 maximum tether instances; capacity 24; one tether pool; anchor/landing batch uses 16 final instances without a new mesh or material |
+| Collision | 5 walk cells/query; 60,965 total queries; 8.593 queries/measured frame; 0.10 ms p95 |
+| Streaming | 25 active / 49 desired / 49 resident; queue/build/complete settled to 0; 0 visible missing terrain |
+| Build/commit timing | 340.5 ms worst worker build off main thread; 2.5 ms worst main-thread geometry commit |
+| Browser/runtime errors | 0 console, page, crash, request, HTTP, external-origin, WebSocket, continuity, focus, or visibility failures |
 
-The frame percentile snapshot is the required rolling 240-frame window after a 120-frame warm-up. Threshold counts are cumulative over 7,141 measured frames, so they are not percentages of the rolling window.
+The final rolling maximum includes a 51.0 ms interval. It is disclosed,
+but it does not fail the defined action gate: every production press-through-
+settlement window stayed at or below 18.8 ms and the browser recorded no long
+task. The prior autoplay benchmark report that exposed a cold audio-context spike
+is retained under ignored output; the authority run entered through the real UI
+and did not insert or exclude a sacrificial action.
 
-### Transition-receipt boundary
+## Action architecture
 
-The final report's transition ledger is runtime-owned. Production player chunk changes opened 17 receipts; 11 completed after exactly 30 contiguous stable rendered frames, 6 were cleanly superseded by faster subsequent crossings, none was cancelled, and no receipt remained active at the end. Every completed receipt retained a literal pre-crossing render window of at least 250.4 ms. The slowest crossing-to-stability completion was 915.5 ms; the worst receipt interval window was 18.6 ms p95 / 18.8 ms max with zero intervals above 25, 33.3, or 50 ms.
+~~~text
+Input.sample() -- one consumed edge --> PlayerActionController (60 Hz authority)
+                                      | Grounded / Seeking / Firing / Pulling
+                                      | Landing / Falling / Recovering
+                                      v
+pure resident anchor index --> target selection --> fixed cable/pull samples
+           |                       |                    |
+           |                       +--> voxel sweeps ---+
+           +--> stable route facts / digest             |
+                                                        v
+ProductionPlayerMotor <-------------------------- one position writer
+        |
+        +--> WorldView streaming / camera / batched presentation
+        +--> GrappleReceiptLedger / PerfMonitor / render_game_to_text
+~~~
 
-Visible terrain stayed complete throughout every finalized receipt. The off-camera desired resident halo was still filling for at most 28 frames in the worst receipt; that is background residency work, not a visible missing-ground frame. Receipt digest evidence recorded 55 equal revisit comparisons out of 55 and zero mismatches. Across the run, live resident landmark metadata named all six authored IDs with zero duplicate ID or owner-mesh transform mismatch.
+- Route, anchor, pad, blocker, and recovery truth are plain data independent of
+  Three.js objects. Resident object views are disposable.
+- `GrappleResidentEvidenceCache` invalidates only when the resident anchor
+  evidence revision changes. Immutable voxel and heightfield caches memoize exact
+  stable queries; they do not alter selection, trajectory, or collision answers.
+- Grounded and Seeking perform one post-move target query. Firing and Pulling lock
+  immutable target/socket/landing truth and do not recompute dynamic selection.
+- A receipt opens only on a real production Grounded-to-Seeking edge. It retains
+  input source/edges, considered anchors and closed rejection reasons, locked
+  descriptor digests, phase stamps, cable/player sweep counts, latch/landing
+  chunk snapshots, live anchor integrity, final position/failure, literal 250 ms
+  prehistory, and a 30-render-frame settled tail.
+- The cable uses one fixed-capacity `InstancedMesh` of at most 24 strict cuboids.
+  Socket brackets and landing punctuation share one existing geometry/material
+  batch, with 16 instances used at final settlement. Chips remain pooled. There
+  is no per-action tether construction, added landing mesh, or per-anchor material
+  allocation.
+- Local Web Audio is unlocked by the real entry click. It is optional and muted
+  by user setting; no network audio or external runtime call exists.
 
-Timing evidence retained its production provenance: 2 inherited-completed samples, 1 inherited-inflight sample, and 84 builds started during receipt windows. The largest exact worker sample was 83.1 ms off the main thread, and the largest exact geometry commit was 0.5 ms on the main thread. Rerun this benchmark after any lifecycle edit and treat the newest runtime-owned report as authority.
+## Foundation retained from Slice 0/1
+
+- World truth remains stable seed plus integer world/chunk coordinates.
+- Each chunk remains merged exposed-face `BufferGeometry` using shared
+  palette-role materials; no object/material exists per terrain voxel.
+- The 21 by 21 finite footprint remains larger than the camera/traversal envelope
+  while live cost stays bounded to 25 visible / 49 resident chunks.
+- Collision remains a deterministic height/occupancy model simpler than render
+  geometry. Slice 2A adds supported-contact and voxel-sweep truth without turning
+  scene objects into collision authority.
+- AgentVille contributes only audited visual relationships: strict cuboids, face
+  values, matte materials, warm/cool light, and voxel feedback. No farm, Skill
+  Forge, curriculum, work-order, fixed-grid architecture, source, or MEGAVOX asset
+  was copied.
 
 ## Captures
 
-- `public/captures/ardent-isle-start-1600x900.png` — starting Gate composition.
-- `public/captures/ardent-isle-cinder-crown-1600x900.png` — destination reveal after multiple production-key chunk transitions.
-- `public/captures/ardent-isle-upper-court-1600x900.png` — repaired upper-court sightline, causeway, and recessed tiers.
+The accepted Slice 0/1 captures remain:
 
-All three are exactly 1600 by 900 and were inspected at full size. Rejected comparison plates, official Tunic media, benchmark output, and temporary review captures remain ignored.
+- `public/captures/ardent-isle-start-1600x900.png`
+- `public/captures/ardent-isle-cinder-crown-1600x900.png`
+- `public/captures/ardent-isle-upper-court-1600x900.png`
 
-## Architecture and provenance notes
+The selected Slice 2A captures are:
 
-- World truth is stable seed plus integer world/chunk coordinates; live Three.js nodes are disposable views.
-- Each chunk is one exposed-face merged `BufferGeometry` using shared palette-role materials. There is no object or material per micro-voxel.
-- The 21 by 21 finite footprint remains larger than the representative camera/traversal envelope while live cost stays bounded to 25 visible / 49 resident chunks.
-- Collision samples the deterministic height/occupancy field and is simpler than render geometry.
-- `meadow`, `heath`, `wood`, `shoal`, and `ruin` are surface-region labels within the one Ardent Isle environment, not separately streamed biomes or a later content system.
-- AgentVille was used only for audited visual relationships: strict cuboids, face values, matte materials, warm/cool light, and voxel feedback. No farm, Skill Forge, curriculum, work-order, fixed-grid architecture, source file, or local MEGAVOX asset was copied.
-- Runtime uses only local module workers, same-origin progress JSON, and optional browser `localStorage`; there is no external runtime network call.
+- `public/captures/ardent-isle-retrieval-span-ready-1600x900.png`
+- `public/captures/ardent-isle-retrieval-span-action-1600x900.png`
+- `public/captures/ardent-isle-retrieval-span-landed-1600x900.png`
 
-## Honest residual gap
+All three are exactly 1600 by 900 and were visually inspected at full size. They
+show truthful staging, in-flight action, and landed states; they do not convert
+the fresh critic's legibility failure into a pass.
 
-Official Tunic remained the stronger blind frame. Ardent's quiet procedural upper field still lacks Tunic's authored density, material storytelling, and environmental specificity. That is a later content-depth opportunity, not evidence of a missing chunk or visible finite edge. Three attempts to solve it globally with terrain cuts were rejected and removed because they weakened the accepted place hierarchy.
+## Honest residual gates
 
-## Next bounded action after owner acceptance
+The keyboard implementation and repeated-action authority are complete, but the
+slice is not marked 100 percent or universally closed:
 
-Review and approve `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`. The contract deliberately
-splits the older broad Slice 2 into Slice 2A: production ground movement,
-deterministic fixed-anchor grapple traversal, one cross-chunk Retrieval Span,
-fall/recovery, tactile presentation, and exact action receipts. Attack, dodge,
-enemies, Tokens, grapple-combat, and later systems remain deferred. Do not begin
-implementation, push this branch, or broaden world content without explicit
-owner approval.
+1. Fresh closure criticism fails on uncoached route/action legibility; Tunic won
+   the blind comparison. This remains a known quality gap, not a pending verdict.
+2. Native blur forced release needs a focus environment that actually transfers
+   document focus away from Chrome.
+3. Physical-controller play needs real controller hardware.
+
+Preserve the failed critic verdict and its single dominant gap. The branch is
+cleanly checkpointed and remains local-only. Do not broaden the slice or push
+without owner approval.

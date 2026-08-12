@@ -7,31 +7,36 @@ These instructions apply to the entire repository.
 Resolve conflicts in this order:
 
 1. The owner's latest explicit request.
-2. The bounded Slice 0/1 mission in this file and docs/HANDOFF.md.
-3. docs/PRODUCT_SPEC.md for the wider product vision.
-4. AgentVille only as audited visual reference.
+2. The bounded Slice 2A mission in this file and
+   docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md.
+3. The completed Slice 0/1 handoff in docs/HANDOFF.md.
+4. docs/PRODUCT_SPEC.md for the wider product vision.
+5. AgentVille only as audited visual reference.
 
 The current platform override is authoritative: Slice 0 and Slice 1 are a Three.js, TypeScript, Vite browser proof. The source concept's Godot/native assumption is historical context, not an instruction for this branch.
 
 ## Bounded mission
 
-The owner has authorized writing the Slice 2A player/grapple specification at
-`docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`. That document is specification-only until
-the owner separately approves implementation. The shipped runtime remains
-bounded to Slice 0/1.
+The owner approved implementation of the Slice 2A player/fixed-anchor grapple
+proof on 2026-08-12. `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md` is the implementation
+contract. The accepted Slice 0/1 runtime remains the foundation.
 
 Build only:
 
-- Repository authority and provenance.
-- A reusable strict-voxel style kernel.
-- A finite deterministic world larger than the visible camera.
-- Chunk lifecycle and stable world-state proof.
-- The minimum debug player and isometric follow camera needed to cross chunk boundaries.
-- Focused automated checks, one 1600 by 900 visual capture, and honest browser performance evidence.
-- A live progress surface at /progress.html.
-- Documentation for the next bounded player/fixed-anchor grapple proof.
+- Production ground movement and a single-authority player-action state graph.
+- Deterministic fixed-anchor target selection, cable flight, controlled pull,
+  release, falling, landing, and safe recovery.
+- One authored cross-chunk Retrieval Span on the Gate-to-Crown road.
+- Strict-voxel grapple presentation, bounded camera composition, local audio,
+  controller parity, accessibility, action receipts, and honest performance
+  instrumentation.
+- Focused automated checks, observed keyboard and physical-controller play,
+  fresh running-build criticism, exact 1600 by 900 captures, and live progress.
 
-Do not implement combat, grapple, crafting, Hallucinations, Drift, day/night, Generation progression, a second biome, or broad content systems.
+Do not implement attack, dodge, combat, enemies, damage, stamina, grapple-combat,
+free swinging, jumping, object pulling, Tokens, crafting, construction,
+Hallucinations, Drift, day/night, Generation progression, a second environment,
+or broad content systems.
 
 ## Visual contract
 

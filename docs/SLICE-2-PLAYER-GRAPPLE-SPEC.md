@@ -1,14 +1,14 @@
 # Slice 2A — Player and fixed-anchor grapple proof
 
-Status: implementation-ready specification; implementation is not yet authorized
+Status: owner-approved implementation contract as of 2026-08-12
 
 Authority: this document narrows the broader Slice 2 entry in `docs/PRODUCT_SPEC.md`.
 Where they differ for the next implementation checkpoint, this document wins.
 
-Approval shorthand: if the owner approves this contract and says to begin,
-that authorizes only the implementation sequence and bounded Slice 2A scope
-below. Pushing, starting Slice 2B, or broadening later systems still requires
-separate approval.
+Approval scope: the owner approved this contract and said to begin. That
+authorizes only the implementation sequence and bounded Slice 2A scope below.
+Pushing, starting Slice 2B, or broadening later systems still requires separate
+approval.
 
 ## 1. Proof question
 
@@ -695,7 +695,7 @@ Do not implement in Slice 2A:
 
 ## 22. Implementation sequence
 
-After explicit owner approval to implement:
+Approved implementation sequence:
 
 1. Create `codex/player-grapple-proof` from the local Slice 2A specification
    checkpoint whose parent foundation is handoff commit `0638758`.

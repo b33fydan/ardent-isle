@@ -1,17 +1,21 @@
 # Ardent Isle
 
-Ardent Isle is a strict-voxel isometric action-survival mystery. This repository currently contains the browser-native Slice 0/1 proof: a reusable visual kernel and a deterministic, chunk-streamed world that feels larger than the camera.
+Ardent Isle is a strict-voxel isometric action-survival mystery. This repository
+contains the accepted browser-native Slice 0/1 world foundation and the
+keyboard-complete Slice 2A player/fixed-anchor grapple proof.
 
-The immediate question is deliberately narrow:
+The current question is deliberately narrow:
 
-> Can AgentVille's warm, tactile strict-voxel craft survive inside a larger player-controlled world without becoming a floating board?
+> Can one deterministic fixed-anchor grapple make the authored Retrieval Span
+> clear, tactile, repeatable, and worth crossing without combat or reward?
 
-Combat, grapple, crafting, Hallucinations, Drift, day/night, and Generation progression are later slices. They are described in the product vision, but they are not authorized in this build.
-
-The implementation-ready next-slice contract is
-[`docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`](docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md).
-It deliberately scopes Slice 2A to production movement and fixed-anchor grapple
-traversal; it does not authorize implementation or begin combat.
+[`docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`](docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md)
+is the implemented contract. Slice 2A includes production ground movement, one
+single-authority action graph, deterministic target/trajectory truth, an authored
+cross-chunk Retrieval Span, fall/recovery, strict-voxel feedback, local audio,
+accessibility, exact action receipts, and honest action-performance evidence.
+Attack, dodge, combat, enemies, crafting, Hallucinations, Drift, day/night, and
+Generation progression remain outside this build.
 
 ## Run
 
@@ -28,12 +32,19 @@ Open:
 - Live build record: http://127.0.0.1:5173/progress.html
 
 The in-game control card is the authority for controls in the current build.
+Keyboard uses WASD or arrow keys to move and Space to grapple. The accessibility
+card exposes Hold/Toggle grapple, reduced camera motion, and mute. Physical
+controller feel is not claimed: no controller was present for the current proof.
 
 ## Validate
 
 ~~~sh
 npm run check
 npm run build
+npm run smoke:input
+ARDENT_URL='http://127.0.0.1:5173/?debug=1' npm run acceptance:grapple
+ARDENT_URL='http://127.0.0.1:5173/?debug=1' \
+  ARDENT_RUN_LABEL=local-slice2a npm run benchmark:grapple
 git diff --check
 find . -name '._*' -not -path './node_modules/*' -not -path './.git/*'
 ~~~
@@ -48,6 +59,18 @@ The final command must print nothing before a checkpoint is staged. Generated ou
 - Terrain and repeated detail use batched or instanced geometry with shared palette-role materials.
 - Collision uses cheaper authored height/occupancy data than the render mesh.
 - An orthographic follow camera frames depth and landmarks while fog conceals, rather than exposes, the finite boundary.
+- Production input feeds one 60 Hz player-action authority: Grounded, Seeking,
+  Firing, Pulling, Landing, Falling, and Recovering.
+- Fixed-anchor selection and trajectory are pure world-space decisions. Live
+  Three.js objects never own target, landing, recovery, or route truth.
+- Resident-anchor evidence and immutable voxel/heightfield queries are cached by
+  stable world revision/input; caches do not change targeting or collision truth.
+- Every production attempt emits one immutable receipt with input edges, phase
+  stamps, selection, sweeps, chunk snapshots, anchor integrity, literal 250 ms
+  prehistory, and exactly 30 settled render frames.
+- The tether is one fixed-capacity 24-instance batch. Grapple brackets and the
+  landing punctuation share one existing fixed-capacity anchor batch and material;
+  the final settled sample uses 16 anchor instances without another mesh.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for contracts and exact instrumentation.
 
@@ -60,5 +83,27 @@ AgentVille is reference-only and must not be modified. Its farm, Skill Forge, cu
 ## Status
 
 [docs/HANDOFF.md](docs/HANDOFF.md) is the technical handoff. [progress.md](progress.md) is the human-readable work log, and the live page reads [public/progress.json](public/progress.json).
+
+The keyboard path is implementation-complete: 176 focused tests and the build
+pass; five runnable semantic scenarios pass; the 120-second headed Chrome 151 /
+Apple M4 Metal authority run passes 21 exact action receipts, 59.49 final rolling
+FPS, 18.4 ms frame p95, 18.5 ms action-window p95, 0.20 ms target-query p95, and
+0.30 ms grapple-update p95. Three exact 1600 by 900 Retrieval Span captures are
+selected and inspected under `public/captures/`.
+
+The final fresh critic still returns **FAIL**. One post-repair critic completed
+the uncoached crossing, action, and recovery but found the landed route blended
+into surrounding terrain; the landing-closure critic then failed to reach the
+Span at all. Tunic won the blind comparison, and the dominant remaining gap is
+uncoached route/action legibility. Native blur evidence is blocked because
+automated Chrome retained document focus, and physical-controller acceptance is
+blocked because no controller was present. These are reported as blocked, never
+inferred from synthetic input.
+
+The bounded implementation is checkpointed locally as `68c4653`; its browser
+acceptance harnesses and three inspected captures are checkpointed as `56f101c`.
+Final hygiene removed 334 working-tree AppleDouble metadata files plus 20 more
+from Git metadata, after which `git fsck --full --no-reflogs` passed with only
+ordinary unreachable work objects. The branch is intentionally unpushed.
 
 No push is authorized by the current mission.

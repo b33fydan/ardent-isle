@@ -1,30 +1,61 @@
-Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric browser game in Three.js, using independent builder/critic loops and a live progress page; for this checkpoint, implement only Slice 0/1—the repository/style kernel and deterministic world-scale streaming proof—and do not begin later gameplay systems.
+Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric browser game in Three.js, using independent builder/critic loops and a live progress page. Slice 0/1 is accepted; the owner approved the bounded Slice 2A player/fixed-anchor grapple proof on 2026-08-12.
 
 # Ardent Isle live build record
 
-Updated: 2026-08-12 08:44 EDT
+Updated: 2026-08-12 13:19 EDT
 
 ## Owner request, condensed
 
 Build Ardent Isle as a mysterious, tactile, beautiful, quietly unsettling strict-voxel isometric action-survival game for the browser, with Tunic as a quality bar rather than a copying target. Decompose quality into independently judged pieces, use separate builders and harsh fresh-context critics who inspect the actual running game, return the single biggest gap, and repeat. Maintain a live progress page.
 
-The authoritative bounded implementation prompt narrows this checkpoint to Slice 0 and Slice 1:
+The authoritative bounded implementation prompt narrows this checkpoint to the
+accepted Slice 0/1 foundation plus Slice 2A:
 
 - Repository authority, provenance, and strict-voxel style kernel.
 - Deterministic world-scale rendering and chunk streaming.
-- Minimum debug movement and isometric follow camera.
-- Two authored landmarks, no visible board edge, focused smokes, 1600 by 900 capture, and honest performance evidence.
-- No combat, grapple, crafting, Hallucinations, Drift, day/night, or Generation progression yet.
+- Production ground movement and a single-authority player action graph.
+- Deterministic fixed-anchor selection, cable, pull, landing, fall, and recovery.
+- One authored cross-chunk Retrieval Span with strict-voxel presentation, local
+  audio, accessibility, exact action receipts, and honest performance evidence.
+- No attack, dodge, combat, enemies, grapple-combat, crafting, Hallucinations,
+  Drift, day/night, or Generation progression.
 
 ## Current stage
 
-The Slice 2A player/fixed-anchor grapple specification is 100% ready for owner
-review; gameplay implementation remains at 0%. The contract isolates production
-movement, deterministic target truth, one controlled pull curve, an authored
-cross-chunk Retrieval Span, fall/recovery, tactile presentation, runtime action
-receipts, keyboard/controller proof, fresh criticism, and exact performance
-budgets. Attack, dodge, enemies, Tokens, grapple-combat, and every later
-mystery/survival system remain outside this slice.
+Slice 2A is keyboard-complete on `codex/player-grapple-proof`. The deterministic
+Retrieval Span, production input/action authority, fixed targeting and pull,
+fall/recovery truth, camera, strict-voxel tether and anchors, local audio,
+accessibility, live anchor integrity, and exact per-attempt receipts are
+implemented. One hundred seventy-six focused tests and the production build
+pass.
+
+The bounded implementation is checkpointed locally as `68c4653`; browser
+acceptance and the three selected captures are checkpointed as `56f101c`. The
+external-volume audit removed 334 working-tree plus 20 Git-metadata AppleDouble
+sidecars, and the final Git integrity check passes. Nothing is pushed.
+
+The fresh semantic run passes all five runnable scenarios: no candidate,
+release before latch, Toggle outbound, authored occlusion, and Toggle return.
+Its native blur scenario is honestly blocked because automated Chrome retained
+document focus even during the macOS Finder transfer attempt. Physical-controller
+feel is also blocked because no controller was present; synthetic evidence is not
+accepted.
+
+The final authoritative 120.287-second headed Chrome 151 / Apple M4 Metal run passes:
+one deliberate early-release recovery plus ten outbound/return pairs produced 21
+exact receipts. The final rolling window measured 59.49 FPS and 18.4 ms p95; the
+action-to-settlement windows measured 18.5 ms p95 and zero frames above 25 ms.
+Target selection measured 0.20 ms p95 and full grapple update 0.30 ms p95.
+
+Fresh criticism remains a hard failure. After a bounded fork/prompt repair, one
+critic completed the uncoached crossing, action, and recovery, then rejected the
+landed route because it blended into surrounding terrain. Landing punctuation was
+added inside the existing anchor batch: 16 final instances, still one mesh and
+material. The final landing-closure critic then failed to reach the Span at all.
+Tunic won the blind comparison; the dominant remaining gap is uncoached route/
+action legibility. Three exact 1600 by 900 source captures are selected and
+inspected. Attack, dodge, enemies, Tokens, grapple-combat, and every later system
+remain out.
 
 The accepted Slice 0/1 runtime remains unchanged and handoff ready. Forty-six
 focused tests pass, the final source-hygiene audit is clean, and implementation
@@ -59,8 +90,16 @@ runtime failures.
 - [x] Update docs/HANDOFF.md with final Slice 0/1 evidence.
 - [x] Specify the next player/fixed-anchor grapple proof as an independently
   judgeable Slice 2A.
-- [ ] Obtain explicit owner approval before creating the implementation branch
-  or changing the running game.
+- [x] Obtain explicit owner approval and create the bounded implementation branch.
+- [x] Pin and verify exact Retrieval Span world facts.
+- [x] Integrate production player/grapple action, return, and safe recovery.
+- [x] Pass the five runnable production-input semantic scenarios with exact receipts.
+- [x] Pass the authoritative 120-second / ten-pair action benchmark.
+- [x] Record the final fresh actual-play critic failure and single dominant gap.
+- [x] Select and inspect the three exact 1600 by 900 Slice 2A source captures.
+- [x] Finish source hygiene and create local checkpoints without pushing.
+- [ ] Observe native blur forced release in a focus environment automation can
+  actually transfer, and play the physical-controller path on real hardware.
 
 ## Checkpoints
 
@@ -225,8 +264,122 @@ runtime failures.
 - Kept all runtime source untouched. No attack, dodge, enemy, combat, Token,
   crafting, mystery, Drift, or Generation system has begun.
 
+### 2026-08-12 — Slice 2A implementation begins
+
+- Owner approval is recorded in repository authority and the active branch is
+  `codex/player-grapple-proof`, based on specification checkpoint `b812cfa`.
+- Parallel bounded work begins with three artifacts: Retrieval Span stable world
+  facts, production input/action authority, and pure deterministic grapple truth.
+- No combat, enemy, attack, dodge, Token, later mystery/survival system, push,
+  dependency, or AgentVille change is authorized.
+
+### 2026-08-12 — Slice 2A return loop and recovery truth
+
+- A fresh 1600 by 900 production-key critic traversed the shipped road, then
+  completed both outbound and return grapples. The route now needs no terrain
+  edits; its earlier failures were support-authority defects.
+- Deliberate release during Pulling exposed one precise mixed-height contact
+  bug at `(-22.513, 7, -16.710)`: clear body space was accepted as stable floor,
+  alternating Grounded and Falling and resetting the 1.2-second timeout.
+- Fall contact now requires genuinely supported clearance. Invalid attempts
+  retain their own `no-aim` or `no-candidate` reason and reset sweep counters;
+  receipts open only on the actual Grounded-to-Seeking production transition.
+- Local tension audio, Hold/Toggle parity, mute, reduced camera motion, and
+  source-specific first-use prompt controls are integrated without entering
+  target or trajectory truth. One hundred thirty-five tests and the production
+  build pass. Headed recovery and the 120-second repeated-action benchmark are
+  still pending.
+
+### 2026-08-12 — Headed recovery and accessibility pass; measured hot path fails
+
+- A fresh headed Apple-Metal diagnostic followed only production keyboard input
+  from spawn to the Span, released on the first pull beat, entered Falling then
+  Recovering, and restored the exact last safe pad. The recovery receipt retained
+  every expected phase, a complete 250 ms prehistory, 30 settled render frames,
+  25/49/49 latch chunk truth, and zero live anchor-integrity mismatch.
+
+### 2026-08-12 — Grapple hot path and terminal truth repaired
+
+- Cached immutable resident-anchor evidence by the actual resident-set revision,
+  and cached exact world occupancy/heightfield samples without changing movement,
+  targeting, trajectory, collision, or descriptor truth.
+- Grounded and Seeking now perform one post-move target query; locked phases never
+  recompute dynamic selection. Terminal Landing, Falling, Recovering, and Grounded
+  states expose no stale actionable socket cue while immutable receipt truth stays
+  intact.
+- Toggle mode now explicitly re-arms after automatic completion/cancellation or
+  recovery without fabricating a device release; a held R2 remains suppressed
+  until a real release and fresh press.
+- The fresh headed 1600 by 900 Apple-Metal diagnostic completed recovery plus one
+  outbound/return pair with exact receipts, zero browser/continuity failures,
+  59.99 FPS, 17.6 ms frame and action-window p95, and zero frames over 25 ms.
+- The target-query p95 fell from 2.30 to 0.20 ms; the full grapple-update p95 fell
+  from 5.40 to 0.30 ms. Rendering remained 45 calls, 11,980 triangles, 90 objects,
+  four materials, and one 24-instance tether pool.
+- At this interim checkpoint, 146 tests and the production build passed. This
+  15-second / one-pair diagnostic intentionally preceded the authoritative run;
+  the later semantic and 120-second sections supersede its pending status.
+
+### 2026-08-12 — Semantic acceptance and action authority pass
+
+- The fresh 1600 by 900 semantic run used the real entry and production keyboard
+  path, with eight Space presses and no teleport, time-step, state-mutation, or
+  direct start calls. Five runnable scenarios produced exactly five expected
+  receipts and no unexpected receipt: no candidate, release before latch, Toggle
+  outbound, authored occlusion, and Toggle return.
+- The authored obstruction witness rejected only `occluded` from its intended
+  stance, while the route crossed three initial boundaries, visited five unique
+  chunks, and covered 51.092 world units with no browser/runtime failure.
+- Native blur remains blocked, not failed or substituted: the macOS application
+  focus probe attempted Finder, but automated Chrome retained `document.hasFocus`
+  with the canvas active. The run created no blur receipt or synthetic fallback.
+- Physical controller remains blocked because hardware was absent; synthetic
+  controller evidence is explicitly rejected.
+
+### 2026-08-12 — Authoritative repeated-action benchmark passes
+
+- Headed system Chrome 151.0.7922.109 on Apple M4 Metal ran the real 1600 by 900
+  entry for 120.287 measured seconds after route/warm-up. The schedule completed
+  one deliberate early-release recovery and ten full outbound/return pairs.
+- All 21 expected action receipts completed with literal prehistory of at least
+  250.2 ms, exactly 30 settled frames, zero duplicate post-press frames, and no
+  unexpected receipt. Action-to-settlement timing was 16.7 ms p50, 18.5 ms p95,
+  18.8 ms max, and zero frames above 25 ms.
+- The final rolling window measured 59.49 FPS, 16.7 ms p50, and 18.4 ms p95.
+  Target-query p95 was 0.20 ms and grapple-update p95 was 0.30 ms. The two full-run
+  intervals above 25 ms were outside every action receipt; no long task was recorded.
+- The representative final sample held 45 calls, 12,076 triangles, 90 scene
+  objects, four materials, 25/49/49 active/desired/resident chunks, zero visible
+  missing terrain, one fixed 24-instance tether pool with no runtime allocation,
+  and 16 anchor/landing instances in the existing shared mesh/material batch.
+
+### 2026-08-12 — Final fresh critics reject route/action legibility
+
+- The first fresh whole-action critic reached the Span but could not identify the
+  staging pad's eligible aim direction quickly enough. It rejected discoverability,
+  not selection, pull, landing, return, recovery, streaming, or performance truth.
+- The focused repair changes presentation only: a more legible strict-cuboid fork,
+  a restrained pre-aim breath on the outbound bracket, and a first-use prompt tied
+  to near-pad plus visible-resident-anchor truth. Targeting, trajectory, collision,
+  route digest, materials, and batch architecture remain unchanged.
+- The first post-repair critic completed an uncoached crossing, outbound action,
+  and early-release recovery, then rejected the landing because its narrow path
+  blended into the surrounding terrain at the landed camera distance.
+- Landing punctuation was added within the existing anchor bracket batch rather
+  than as another mesh or material. The final settled authority sample uses 16
+  instances in that shared batch, and 176 tests/build pass.
+- The final landing-closure critic did not reach the Retrieval Span. Its verdict is
+  **FAIL**; Tunic won the blind comparison and the one dominant gap remains
+  uncoached route/action legibility. This verdict is final evidence, not pending.
+- Ready, action, and landed captures are selected under `public/captures/`, each
+  exactly 1600 by 900 and inspected at full size. The branch remains local-only
+  and unpushed. Implementation checkpoint `68c4653` and browser-evidence
+  checkpoint `56f101c` preserve the bounded source and proof separately.
+
 ### Next update
 
-Await owner review of `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`. If approved, create
-`codex/player-grapple-proof` from the accepted handoff and begin only Slice 2A.
-Do not implement or push without that approval.
+Preserve the failed critic verdict and its one largest remaining gap. Native blur
+and physical-controller closure remain blocked on honest external evidence. If
+the owner continues, the next bounded specification should target uncoached
+route/action legibility rather than expanding systems. Do not push without owner
+approval.

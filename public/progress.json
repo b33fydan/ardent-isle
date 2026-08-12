@@ -1,24 +1,23 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-12T08:44:00-04:00",
-  "branch": "codex/world-style-foundation",
+  "updatedAt": "2026-08-12T13:19:00-04:00",
+  "branch": "codex/player-grapple-proof",
   "stage": {
-    "kicker": "Slice 2A / Specification",
-    "title": "Player / grapple contract ready",
-    "summary": "The traversal-first Slice 2A contract is 100% ready for owner review; gameplay implementation is 0% and has not begun. It specifies production movement, deterministic fixed-anchor target truth, one controlled pull curve, the cross-chunk Retrieval Span, fall/recovery, tactile presentation, action receipts, controller parity, fresh criticism, and exact performance gates. Slice 0/1 remains the accepted runtime foundation.",
-    "percent": 100
+    "kicker": "Slice 2A / Evidence closure",
+    "title": "Technical proof passes; critic rejects legibility",
+    "summary": "One hundred seventy-six focused tests, five runnable semantic scenarios, and the final 120-second / 21-receipt Apple-Metal action run pass. Three exact 1600 × 900 captures are selected and inspected. Fresh closure criticism still fails: Tunic wins blind, and the final critic cannot reliably reach the Span uncoached. Native blur and physical-controller evidence remain honestly blocked.",
+    "percent": 97
   },
-  "mission": "Freeze one implementation-ready player/fixed-anchor grapple proof before changing the accepted Slice 0/1 runtime.",
+  "mission": "Make one deterministic fixed-anchor grapple so clear, tactile, and repeatable that the Retrieval Span is fun without combat or reward.",
   "scope": {
     "in": [
       "Accepted Slice 0/1 world, style, streaming, and instrumentation foundation",
       "Production movement and single-authority player action state contract",
       "Camera-independent fixed-anchor targeting and controlled pull trajectory",
       "One cross-chunk Retrieval Span with fall and recovery truth",
-      "Keyboard/controller, runtime-receipt, critic, and performance acceptance"
+      "Keyboard, runtime-receipt, critic, performance, and honest controller acceptance"
     ],
     "out": [
-      "Runtime implementation before separate owner approval",
       "Attack, dodge, combat, enemies, damage, and grapple-combat",
       "Free swinging, jumping, object pulling, and grapple upgrades",
       "Crafting and construction",
@@ -50,7 +49,7 @@
     {
       "label": "Chunk lifecycle",
       "status": "pass",
-      "detail": "46 focused tests pass; worker-built chunks returned complete visible sets and exact runtime-owned transition receipts with zero digest failures."
+      "detail": "The accepted worker-built foundation remains deterministic and complete. The current Slice 0/1 + 2A source set passes 176 focused tests and the production build."
     },
     {
       "label": "Cross-boundary stability",
@@ -65,25 +64,59 @@
     {
       "label": "1600 × 900 performance",
       "status": "pass",
-      "detail": "Headed Chrome 151 on Apple M4 Metal, 1600 × 900, 120.008 s: final rolling 60.00 FPS, 18.3 ms p95, 43 calls, 14,652 triangles, and zero measured interval above 25 ms."
+      "detail": "Headed Chrome 151 on Apple M4 Metal, 1600 × 900, 120.287 s: 59.49 final rolling FPS, 18.4 ms frame p95, 18.5 ms action-window p95, and zero action-window interval above 25 ms."
     },
     {
       "label": "Fresh critic comparison",
-      "status": "pass",
-      "detail": "Review protocol completed honestly: official Tunic remained the stronger blind reference. Fresh whole-slice review accepted Wave 12 for this bounded proof and rejected further comparison-frame terrain surgery as harmful overfitting."
+      "status": "fail",
+      "detail": "One post-repair critic completed crossing/action/recovery but rejected landed-path blending. The final landing-closure critic failed to reach the Span; Tunic won blind and uncoached route/action legibility remains the dominant gap."
     },
     {
       "label": "Source hygiene and local commit",
       "status": "pass",
-      "detail": "The explicit 37-file staged set passed diff and path audits; generated/dependency paths and AppleDouble sidecars were absent at commit; local implementation checkpoint 90bf3dd was created and nothing was pushed."
+      "detail": "Removed 334 working-tree and 20 Git-metadata AppleDouble sidecars, passed the final Git integrity audit, reviewed narrow staged paths, and created local Slice 2A implementation 68c4653 plus browser-evidence 56f101c checkpoints. Nothing is pushed."
     },
     {
       "label": "Slice 2A player / grapple contract",
       "status": "pass",
-      "detail": "The next proof is split from combat and specified as deterministic fixed-anchor traversal with an authored span, fall/recovery, action receipts, controller parity, critic gates, and explicit performance budgets. Runtime implementation has not begun."
+      "detail": "The next proof is split from combat and specified as deterministic fixed-anchor traversal with an authored span, fall/recovery, action receipts, controller parity, critic gates, and explicit performance budgets. Owner approval is recorded."
+    },
+    {
+      "label": "Slice 2A implementation",
+      "status": "pass",
+      "detail": "Keyboard implementation is complete: 176 tests/build pass; five runnable semantic scenarios pass; the 120-second authority completed recovery plus ten outbound/return pairs with 21 exact receipts and clean 0.20/0.30 ms target/action p95."
+    },
+    {
+      "label": "Native blur forced release",
+      "status": "blocked",
+      "detail": "The macOS Finder focus transfer was attempted, but automated Chrome retained document focus with the canvas active. No synthetic blur or false receipt was substituted."
+    },
+    {
+      "label": "Physical controller",
+      "status": "blocked",
+      "detail": "No physical controller was present. Synthetic gamepad evidence is not accepted as a controller-feel gate."
+    },
+    {
+      "label": "Final Slice 2A captures",
+      "status": "pass",
+      "detail": "Ready, action, and landed source frames are each exactly 1600 × 900 and were visually inspected at full size."
     }
   ],
   "metrics": [
+    {
+      "label": "Grapple target query p95",
+      "value": 0.2,
+      "unit": "ms",
+      "target": "Target ≤ 0.25 ms",
+      "status": "pass"
+    },
+    {
+      "label": "Grapple update p95",
+      "value": 0.3,
+      "unit": "ms",
+      "target": "Target ≤ 0.50 ms",
+      "status": "pass"
+    },
     {
       "label": "Frame time p50",
       "value": 16.7,
@@ -93,28 +126,35 @@
     },
     {
       "label": "Frame time p95",
-      "value": 18.3,
+      "value": 18.4,
       "unit": "ms",
       "target": "Report actual",
       "status": "pass"
     },
     {
+      "label": "Action window p95",
+      "value": 18.5,
+      "unit": "ms",
+      "target": "Target ≤ 20 ms; 0 frames > 25 ms",
+      "status": "pass"
+    },
+    {
       "label": "Draw calls",
-      "value": 43,
+      "value": 45,
       "unit": "",
       "target": "Measured at 1600 × 900",
       "status": "pass"
     },
     {
       "label": "Triangles",
-      "value": 14652,
+      "value": 12076,
       "unit": "",
       "target": "Measured at 1600 × 900",
       "status": "pass"
     },
     {
       "label": "Scene objects",
-      "value": 88,
+      "value": 90,
       "unit": "",
       "target": "Instances counted separately",
       "status": "pass"
@@ -128,7 +168,7 @@
     },
     {
       "label": "Collision p95",
-      "value": 1,
+      "value": 0.1,
       "unit": "ms",
       "target": "Production movement path",
       "status": "pass"
@@ -141,14 +181,63 @@
       "status": "pass"
     },
     {
-      "label": "Stable transition receipts",
-      "value": 11,
+      "label": "Exact action receipts",
+      "value": 21,
       "unit": "",
-      "target": "30 stable frames; 0 visible-missing",
+      "target": "21 expected; 250 ms prehistory; 30 settled frames",
+      "status": "pass"
+    },
+    {
+      "label": "Focused tests",
+      "value": 176,
+      "unit": "",
+      "target": "Current Slice 0/1 + 2A suite",
+      "status": "pass"
+    },
+    {
+      "label": "Anchor / landing instances",
+      "value": 16,
+      "unit": "",
+      "target": "Existing one-mesh / one-material batch",
       "status": "pass"
     }
   ],
   "critics": [
+    {
+      "scope": "Slice 2A final landing-closure actual play and blind comparison",
+      "round": 5,
+      "status": "revise",
+      "verdict": "FAIL. The fresh critic did not reach the Retrieval Span uncoached, and Tunic won the anonymous visual comparison.",
+      "biggestGap": "Uncoached route/action legibility. The route still does not reliably communicate where to go and how to begin the fixed-anchor action before traversal can be judged."
+    },
+    {
+      "scope": "Slice 2A post-fork-repair action and landing comparison",
+      "round": 4,
+      "status": "revise",
+      "verdict": "NO. The fresh critic completed the uncoached crossing, outbound action, and early-release recovery, but the landed composition still lost the route.",
+      "biggestGap": "At the landed camera distance, the narrow ochre return path blended into surrounding terrain instead of clearly punctuating where the action had delivered the player."
+    },
+    {
+      "scope": "Slice 2A fresh staging-pad discoverability",
+      "round": 3,
+      "status": "revise",
+      "verdict": "NO. The route reached the Retrieval Span and the underlying grapple worked, but the uncoached first crossing did not begin inside the acceptance window.",
+      "biggestGap": "The staging pad and eligible aim direction did not make the outbound fork readable quickly enough. Enlarge and subtly animate the existing batched fork and tie the first-use prompt to truthful pad/visibility state."
+    },
+    {
+      "scope": "Slice 2A fresh whole-action route, return, and failure gate",
+      "round": 2,
+      "status": "revise",
+      "verdict": "NO. Outbound and return both work, but an early release over the cut can alternate Grounded and Falling on a mixed-height footprint instead of entering recovery.",
+      "biggestGap": "Fall contact treated clear body space as stable support. Require genuinely supported contact, preserve the 1.2-second airborne timeout, and prevent stray Falling presses from opening inherited receipts."
+    },
+    {
+      "scope": "Slice 2A fresh actual-play route and grapple gate",
+      "round": 1,
+      "status": "revise",
+      "verdict": "NO. In a fresh headed 1600 × 900 production-key session, the critic never reached the Retrieval Span; plausible terrain and route continuations caused repeated unsupported falls and recovery before any grapple attempt.",
+      "biggestGap": "The world does not truthfully guide an uncoached player from spawn to the new traversal fixture. Repair only the authored marked route and its collision/readability truth before judging grapple feel."
+    },
     {
       "scope": "Whole-slice rollback sanity",
       "round": 16,
@@ -271,9 +360,59 @@
   ],
   "updates": [
     {
+      "at": "2026-08-12T13:09:00-04:00",
+      "title": "Final critic fails uncoached route/action legibility",
+      "detail": "After landing punctuation, the final fresh critic did not reach the Retrieval Span and returned FAIL. Tunic won the blind comparison. The dominant gap is still uncoached route/action legibility, despite the deterministic mechanic and benchmark passing. Three exact 1600 × 900 source captures are selected and inspected."
+    },
+    {
+      "at": "2026-08-12T12:59:26-04:00",
+      "title": "Final landing authority passes",
+      "detail": "Chrome 151 on Apple M4 Metal ran 120.287 seconds with 21/21 exact receipts, 59.49 final rolling FPS, 18.4 ms frame p95, 18.5 ms action p95, zero action intervals above 25 ms, 45 calls, 12,076 triangles, 90 objects, four materials, and 16 final anchor/landing instances in the existing shared batch."
+    },
+    {
+      "at": "2026-08-12T12:38:00-04:00",
+      "title": "Discoverability repair integrated for fresh review",
+      "detail": "The first fresh whole-action critic reached the Span but could not read the staging pad's eligible direction quickly enough. One bounded presentation-only repair enlarged and subtly breathed the existing fork and made the first-use prompt depend on true near-pad, visibility, and residency state. Targeting, trajectory, collision, route digest, materials, and batch architecture stayed unchanged."
+    },
+    {
+      "at": "2026-08-12T12:36:00-04:00",
+      "title": "Pre-landing 120-second authority passes",
+      "detail": "The pre-landing-punctuation authority completed one deliberate early-release recovery plus ten outbound/return pairs with 21/21 exact receipts and no browser/runtime failure. The later final-slice2a-landing report supersedes its representative resource snapshot."
+    },
+    {
+      "at": "2026-08-12T11:58:00-04:00",
+      "title": "Five semantic scenarios pass; two honest gates block closure",
+      "detail": "No-candidate, release-before-latch, Toggle outbound, authored occlusion, and Toggle return all passed through production keyboard input with exactly five receipts. Native blur is blocked because automated Chrome retained document focus during the Finder probe; physical-controller play is blocked because hardware was absent. No synthetic substitute is accepted."
+    },
+    {
+      "at": "2026-08-12T10:47:56-04:00",
+      "title": "Recovery and accessibility pass; performance does not",
+      "detail": "Headed Apple-Metal Chrome completed the spawn route, early-release fall/recovery, outbound, and return with exact clean receipts and no runtime errors. Hold and Toggle modes also passed. The short diagnostic held 60.01 FPS / 18.4 ms frame p95, but target selection measured 2.30 ms p95 against 0.25 ms, so the authoritative 120-second run is correctly withheld for a focused hot-path repair."
+    },
+    {
+      "at": "2026-08-12T10:38:05-04:00",
+      "title": "Fresh critic proves the return and isolates recovery chatter",
+      "detail": "The uncoached production route, outbound grapple, and return grapple now pass. A deliberate Pulling release exposed one mixed-height support bug at (-22.513, 7, -16.710): clear space was mistaken for stable ground, resetting fall time. The action now requires supported contact, invalid attempts reset their own evidence, and receipts open only on Grounded-to-Seeking. One hundred thirty-five tests and the build pass."
+    },
+    {
+      "at": "2026-08-12T09:45:09-04:00",
+      "title": "First fresh grapple critic finds the route lie",
+      "detail": "The integrated browser action is green and the complete near-to-far smoke has no runtime errors, but the clean fresh critic could not reach the fixture with the one-line prompt. Plausible ochre and terrain continuations produced fall-timeout recovery. One world-authoring builder is repairing only that route truth while a separate builder fills receipt evidence omissions."
+    },
+    {
+      "at": "2026-08-12T09:31:00-04:00",
+      "title": "First complete fixed-anchor action receipt",
+      "detail": "A fresh headed 1600 × 900 browser smoke completed near pad to far landing through seeking, fire, latch, pull, and landing. The settled runtime held 25 active chunks, queue 0, no console/page errors, 45 calls, 11,972 triangles, 90 scene objects, 4 materials, and a single bounded 24-instance voxel tether submission. Ninety-eight tests and the production build pass."
+    },
+    {
+      "at": "2026-08-12T08:56:00-04:00",
+      "title": "Slice 2A implementation approved",
+      "detail": "The owner approved the traversal-first contract. Branch codex/player-grapple-proof is active; world-fixture, action-authority, and grapple-truth pieces are being built independently. Combat and later systems remain excluded, and nothing will be pushed without approval."
+    },
+    {
       "at": "2026-08-12T08:44:00-04:00",
       "title": "Slice 2A traversal-first contract ready",
-      "detail": "The implementation-ready player/fixed-anchor grapple specification is complete. It isolates one repeatable cross-chunk retrieval verb and defers attack, dodge, enemies, Tokens, grapple-combat, and later systems. The accepted runtime is unchanged; implementation still requires explicit owner approval."
+      "detail": "At this checkpoint the implementation-ready player/fixed-anchor grapple specification was complete and still awaited owner approval. Approval arrived later that morning; the active implementation evidence is recorded above."
     },
     {
       "at": "2026-08-12T00:32:00-04:00",
@@ -408,22 +547,22 @@
   ],
   "captures": [
     {
-      "label": "Starting composition · 1600 × 900",
+      "label": "Retrieval Span staging · 1600 × 900",
       "status": "pass",
-      "note": "Full-size inspection confirms the Wayfarer, Weeping Gate, route, layered terrain, lighting, shadows, and no outer edge.",
-      "href": "/captures/ardent-isle-start-1600x900.png"
+      "note": "Exact full-size inspection confirms the staging pad, Wayfarer, outbound fork, layered world, and no exposed finite edge.",
+      "href": "/captures/ardent-isle-retrieval-span-ready-1600x900.png"
     },
     {
-      "label": "Traversal composition · 1600 × 900",
+      "label": "Outbound action · 1600 × 900",
       "status": "pass",
-      "note": "Production-key destination view after multiple boundaries; full Crown, raised causeway, continuous terrain, and no visible edge.",
-      "href": "/captures/ardent-isle-cinder-crown-1600x900.png"
+      "note": "Inspected action frame shows the strict-voxel tether, player, anchor, cross-chunk cut, lighting, and complete surrounding terrain.",
+      "href": "/captures/ardent-isle-retrieval-span-action-1600x900.png"
     },
     {
-      "label": "Upper-court composition · 1600 × 900",
+      "label": "Far-pad landing · 1600 × 900",
       "status": "pass",
-      "note": "Repaired natural Wayfarer sightline with both recessed court tiers and the authored signal separated from the player.",
-      "href": "/captures/ardent-isle-upper-court-1600x900.png"
+      "note": "Inspected landed frame records the far pad and existing-batch landing punctuation; the failed critic verdict remains separate and unchanged.",
+      "href": "/captures/ardent-isle-retrieval-span-landed-1600x900.png"
     }
   ]
 }
