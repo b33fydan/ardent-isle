@@ -2,7 +2,7 @@ Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric bro
 
 # Ardent Isle live build record
 
-Updated: 2026-08-12 00:24 EDT
+Updated: 2026-08-12 00:32 EDT
 
 ## Owner request, condensed
 
@@ -18,7 +18,7 @@ The authoritative bounded implementation prompt narrows this checkpoint to Slice
 
 ## Current stage
 
-Slice 0/1 implementation and runtime evidence are 100% handoff ready; only the final source-hygiene and local-commit audit remains. Forty-six focused tests pass. The deterministic footprint is 21 by 21 chunks while streaming remains 25 visible / 49 resident. Three broad terrain bands, Crown masonry courses, the Gate centerline, two-tier processional court, Gate collision truth, and repaired upper-court sightline all pass fresh live review. Three bounded experiments after Wave 12 tried to force extra sectional depth; fresh critics found visible rails, trenches, or perimeter returns, so every experimental terrain rule and focused test was removed. A fresh whole-slice reviewer chose KEEP WAVE12 AND FINALIZE: the accepted route reads as one coherent strict-voxel place, and the remaining quiet upper field is future content depth rather than a streaming or finite-world defect. The final runtime-owned 120.008-second headed Metal proof held 60.00 FPS / 18.3 ms p95, crossed 17 boundaries through 11 distinct chunks, finalized 11 exact 30-stable-frame receipts, and recorded zero visible-missing, continuity, digest, console, or runtime failures.
+Slice 0/1 is 100% handoff ready. Forty-six focused tests pass, the final source-hygiene audit is clean, and implementation checkpoint `90bf3dd` exists locally with nothing pushed. The deterministic footprint is 21 by 21 chunks while streaming remains 25 visible / 49 resident. Three broad terrain bands, Crown masonry courses, the Gate centerline, two-tier processional court, Gate collision truth, and repaired upper-court sightline all pass fresh live review. Three bounded experiments after Wave 12 tried to force extra sectional depth; fresh critics found visible rails, trenches, or perimeter returns, so every experimental terrain rule and focused test was removed. A fresh whole-slice reviewer chose KEEP WAVE12 AND FINALIZE: the accepted route reads as one coherent strict-voxel place, and the remaining quiet upper field is future content depth rather than a streaming or finite-world defect. The final runtime-owned 120.008-second headed Metal proof held 60.00 FPS / 18.3 ms p95, crossed 17 boundaries through 11 distinct chunks, finalized 11 exact 30-stable-frame receipts, and recorded zero visible-missing, continuity, digest, console, or runtime failures.
 
 ## Pieces and gates
 
@@ -41,7 +41,7 @@ Slice 0/1 implementation and runtime evidence are 100% handoff ready; only the f
 - [x] Apply focused whole-slice coherence polish passes, reject harmful experiments, and freeze Wave 12.
 - [x] Run clean install, npm checks, production build, input smoke, dependency/network audit, and full 120-second browser proof.
 - [x] Capture runtime-owned transition receipts with a literal 250 ms prehistory and exactly 30 stable render frames.
-- [ ] Complete the final git diff, AppleDouble, staged-path, and local-commit audit.
+- [x] Complete the final git diff, AppleDouble, staged-path, and local-commit audit.
 - [x] Update docs/HANDOFF.md with final evidence and next player-action/grapple deep dive.
 
 ## Checkpoints
@@ -185,6 +185,13 @@ Slice 0/1 implementation and runtime evidence are 100% handoff ready; only the f
 - Visually inspected both final benchmark frames and three source-controlled 1600 by 900 proof captures. The Gate, road, Crown, court, Wayfarer, lighting, shadows, and continuous terrain read without a finite edge.
 - Exact numbers and runtime-owned receipt evidence are recorded in `docs/HANDOFF.md`; benchmark output remains ignored.
 
+### 2026-08-12 — Source hygiene and local checkpoint
+
+- Audited the explicit 37-file staged set: source, tests, benchmark harness, handoff/progress records, favicon, and only the three accepted 1600 by 900 captures.
+- Confirmed no staged `node_modules`, `dist`, `output`, AppleDouble, MEGAVOX, or unexpected binary path; no nonignored untracked file remained.
+- Removed external-volume AppleDouble metadata and verified `git diff --cached --check` before committing.
+- Created local implementation checkpoint `90bf3dd` (`feat: complete Ardent Isle world proof`). Nothing was pushed.
+
 ### Next update
 
-Complete only the final diff, AppleDouble, staged-path, and coherent local-commit audit. Do not push without owner approval or begin the player-action/grapple slice.
+Await owner acceptance. The next bounded design action is the player-action/grapple deep dive described in `docs/HANDOFF.md`; do not implement it or push this branch without owner approval.

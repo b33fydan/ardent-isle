@@ -1,11 +1,11 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-12T00:24:00-04:00",
+  "updatedAt": "2026-08-12T00:32:00-04:00",
   "branch": "codex/world-style-foundation",
   "stage": {
     "kicker": "Slice 0 / Slice 1",
     "title": "Slice 0/1 handoff ready",
-    "summary": "The accepted Wave 12 world is frozen. Forty-six focused tests, production input, visually inspected captures, and a runtime-owned 120-second headed Metal proof all pass. Eleven exact receipts finalized after 30 stable frames with zero visible-missing frames, digest mismatch, duplicate landmark, or transform mismatch. Only the final source-hygiene and local-commit audit remains; no later slice has begun.",
+    "summary": "The accepted Wave 12 world is frozen and Slice 0/1 is handoff ready. Forty-six focused tests, production input, visually inspected captures, a runtime-owned 120-second headed Metal proof, and the final source-hygiene audit all pass. Eleven exact receipts finalized after 30 stable frames with zero visible-missing frames, digest mismatch, duplicate landmark, or transform mismatch. Implementation checkpoint 90bf3dd exists locally; nothing was pushed and no later slice has begun.",
     "percent": 100
   },
   "mission": "Prove strict-voxel beauty, deterministic chunk streaming, stable traversal, two authored landmarks, and honest 1600 by 900 browser performance before building later game systems.",
@@ -73,8 +73,8 @@
     },
     {
       "label": "Source hygiene and local commit",
-      "status": "active",
-      "detail": "Runtime, build, dependency, and provenance evidence pass. Final diff, AppleDouble, staged-path, and coherent local-commit audit remains pending and is not falsely claimed."
+      "status": "pass",
+      "detail": "The explicit 37-file staged set passed diff and path audits; generated/dependency paths and AppleDouble sidecars were absent at commit; local implementation checkpoint 90bf3dd was created and nothing was pushed."
     }
   ],
   "metrics": [
@@ -264,6 +264,11 @@
     }
   ],
   "updates": [
+    {
+      "at": "2026-08-12T00:32:00-04:00",
+      "title": "Source hygiene checkpoint complete",
+      "detail": "The explicit 37-file source/capture set passed staged diff and path audits with no generated, dependency, AppleDouble, MEGAVOX, or unexpected binary path. Local implementation checkpoint 90bf3dd was created; nothing was pushed. Slice 0/1 is ready for owner acceptance."
+    },
     {
       "at": "2026-08-12T00:24:00-04:00",
       "title": "Runtime-owned final ledger passes",

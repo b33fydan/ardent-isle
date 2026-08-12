@@ -1,11 +1,12 @@
 # Ardent Isle Slice 0/1 handoff
 
-Updated: 2026-08-12 00:24 EDT
+Updated: 2026-08-12 00:32 EDT
 Repository: https://github.com/b33fydan/ardent-isle
 Working directory: `/Volumes/beefybackup/ardent-isle`
 Branch: `codex/world-style-foundation`
 Base commit: `c07330c`
 Foundation checkpoint: `678a423`
+Slice 0/1 implementation checkpoint: `90bf3dd`
 Push status: not authorized; nothing was pushed
 
 ## Outcome
@@ -61,7 +62,7 @@ The final command above records the verification server's actual port, 5175. For
 | 1600 by 900 presentation | Pass | Source-controlled captures show the Wayfarer, Gate/Crown route hierarchy, depth, lighting, shadows, and continuous surrounding terrain. |
 | Development-Mac 60 FPS target | Pass | Chrome 151 on Apple M4 Metal: final rolling-window 60.00 FPS, 16.70 ms p50, 18.30 ms p95, 18.60 ms p99, and 18.70 ms max. |
 | Dependency/network/provenance boundary | Pass | Runtime dependency is `three`; no service, CDN, telemetry, account, API key, runtime model, AgentVille source import, or MEGAVOX asset is present. |
-| Source hygiene | Pending local commit audit | Build, test, input, dependency, provenance, and runtime evidence pass. The final diff, AppleDouble, staged-path, and coherent local-commit audit is deliberately not yet claimed. |
+| Source hygiene | Pass | The explicit 37-file source/capture set passed staged diff and path audits; generated/dependency paths and AppleDouble sidecars were absent at commit; implementation checkpoint `90bf3dd` was created locally. |
 
 ## Representative native-browser run
 
