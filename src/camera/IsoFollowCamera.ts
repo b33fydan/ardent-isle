@@ -39,6 +39,29 @@ export interface IsoCameraOptions {
   followSharpness?: number;
 }
 
+export interface IsoCameraMotionProfile {
+  readonly velocityLookAhead: number;
+  readonly maximumLookAhead: number;
+  readonly followSharpness: number;
+}
+
+export function resolveIsoCameraMotionProfile(
+  reducedMotion: boolean,
+  followSharpness: number,
+): IsoCameraMotionProfile {
+  return Object.freeze(reducedMotion
+    ? {
+        velocityLookAhead: 0,
+        maximumLookAhead: 0,
+        followSharpness: Math.min(followSharpness, 5.25),
+      }
+    : {
+        velocityLookAhead: 0.42,
+        maximumLookAhead: 2.4,
+        followSharpness,
+      });
+}
+
 export class IsoFollowCamera {
   readonly camera: OrthographicCamera;
   readonly focus = new Vector3();
@@ -48,11 +71,14 @@ export class IsoFollowCamera {
   private readonly lookAhead = new Vector3();
   private readonly verticalSpan: number;
   private readonly followSharpness: number;
+  private motionProfile: IsoCameraMotionProfile;
+  private reducedMotion = false;
   private aspect = 16 / 9;
 
   constructor(options: IsoCameraOptions = {}) {
     this.verticalSpan = options.verticalSpan ?? 24;
     this.followSharpness = options.followSharpness ?? 8.5;
+    this.motionProfile = resolveIsoCameraMotionProfile(false, this.followSharpness);
     const yaw = MathUtils.degToRad(options.yawDegrees ?? 45);
     const elevation = MathUtils.degToRad(options.elevationDegrees ?? 40);
     const distance = options.distance ?? 31;
@@ -77,15 +103,27 @@ export class IsoFollowCamera {
     this.camera.updateProjectionMatrix();
   }
 
+  setReducedMotion(reducedMotion: boolean): void {
+    if (reducedMotion === this.reducedMotion) return;
+    this.reducedMotion = reducedMotion;
+    this.motionProfile = resolveIsoCameraMotionProfile(reducedMotion, this.followSharpness);
+  }
+
   snap(target: Readonly<Vector3>): void {
     this.focus.set(target.x, target.y + 0.9, target.z);
     this.placeCamera();
   }
 
   update(target: Readonly<Vector3>, velocity: Readonly<Vector3>, deltaSeconds: number): void {
-    this.lookAhead.set(velocity.x * 0.42, 0, velocity.z * 0.42).clampLength(0, 2.4);
+    this.lookAhead
+      .set(
+        velocity.x * this.motionProfile.velocityLookAhead,
+        0,
+        velocity.z * this.motionProfile.velocityLookAhead,
+      )
+      .clampLength(0, this.motionProfile.maximumLookAhead);
     this.desiredFocus.set(target.x, target.y + 0.9, target.z).add(this.lookAhead);
-    const blend = 1 - Math.exp(-this.followSharpness * Math.min(deltaSeconds, 0.1));
+    const blend = 1 - Math.exp(-this.motionProfile.followSharpness * Math.min(deltaSeconds, 0.1));
     this.focus.lerp(this.desiredFocus, blend);
     this.placeCamera();
   }

@@ -1,0 +1,153 @@
+export type GrappleAudioEvent =
+  | 'candidate-valid'
+  | 'invalid'
+  | 'fire'
+  | 'latch'
+  | 'release'
+  | 'landing'
+  | 'recovery';
+
+interface ToneShape {
+  readonly frequency: number;
+  readonly endFrequency: number;
+  readonly duration: number;
+  readonly gain: number;
+  readonly type: OscillatorType;
+}
+
+export interface GrappleAudioTransition {
+  readonly tensionActive: boolean;
+  readonly detached: boolean;
+}
+
+export type GrappleAudioContextFactory = () => AudioContext | null;
+
+const TONES: Readonly<Record<GrappleAudioEvent, ToneShape>> = Object.freeze({
+  'candidate-valid': { frequency: 510, endFrequency: 620, duration: 0.075, gain: 0.025, type: 'sine' },
+  invalid: { frequency: 145, endFrequency: 110, duration: 0.11, gain: 0.022, type: 'triangle' },
+  fire: { frequency: 235, endFrequency: 590, duration: 0.09, gain: 0.035, type: 'square' },
+  latch: { frequency: 720, endFrequency: 420, duration: 0.12, gain: 0.04, type: 'triangle' },
+  release: { frequency: 330, endFrequency: 170, duration: 0.09, gain: 0.025, type: 'sine' },
+  landing: { frequency: 120, endFrequency: 78, duration: 0.16, gain: 0.045, type: 'triangle' },
+  recovery: { frequency: 180, endFrequency: 390, duration: 0.24, gain: 0.03, type: 'sine' },
+});
+
+/** Firing and Pulling own the audible cable; Seeking is only a visual preview. */
+export function resolveGrappleAudioTransition(
+  previousState: string,
+  currentState: string,
+): GrappleAudioTransition {
+  const previousOwnsTether = previousState === 'Firing' || previousState === 'Pulling';
+  const currentOwnsTether = currentState === 'Firing' || currentState === 'Pulling';
+  return Object.freeze({
+    tensionActive: currentState === 'Pulling',
+    detached: previousOwnsTether && !currentOwnsTether,
+  });
+}
+
+/**
+ * Tiny local Web Audio event voice. It is presentation only: failure to create
+ * or resume an AudioContext never changes action timing or target truth.
+ */
+export class GrappleAudio {
+  private readonly contextFactory: GrappleAudioContextFactory;
+  private context: AudioContext | null = null;
+  private muted = false;
+  private tensionRequested = false;
+  private tensionOscillator: OscillatorNode | null = null;
+  private tensionGain: GainNode | null = null;
+
+  constructor(contextFactory: GrappleAudioContextFactory = createBrowserAudioContext) {
+    this.contextFactory = contextFactory;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (muted) this.stopTensionVoice();
+    else if (this.tensionRequested) this.startTensionVoice();
+  }
+
+  unlock(): void {
+    const context = this.getContext();
+    if (context?.state === 'suspended') void context.resume().catch(() => undefined);
+  }
+
+  play(event: GrappleAudioEvent): void {
+    if (this.muted) return;
+    const context = this.getContext();
+    if (!context || context.state !== 'running') return;
+    const shape = TONES[event];
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = shape.type;
+    oscillator.frequency.setValueAtTime(shape.frequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(shape.endFrequency, now + shape.duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(shape.gain, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + shape.duration);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + shape.duration + 0.02);
+  }
+
+  /** Presentation-only loop synchronization. It never feeds action timing or truth. */
+  setTensionActive(active: boolean): void {
+    this.tensionRequested = active;
+    if (active && !this.muted) this.startTensionVoice();
+    else this.stopTensionVoice();
+  }
+
+  dispose(): void {
+    this.tensionRequested = false;
+    this.stopTensionVoice();
+    if (this.context) void this.context.close().catch(() => undefined);
+    this.context = null;
+  }
+
+  private getContext(): AudioContext | null {
+    if (this.context) return this.context;
+    try {
+      this.context = this.contextFactory();
+      return this.context;
+    } catch {
+      return null;
+    }
+  }
+
+  private startTensionVoice(): void {
+    if (this.tensionOscillator) return;
+    const context = this.getContext();
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(92, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.012, now + 0.045);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(now);
+    this.tensionOscillator = oscillator;
+    this.tensionGain = gain;
+  }
+
+  private stopTensionVoice(): void {
+    const oscillator = this.tensionOscillator;
+    const gain = this.tensionGain;
+    if (!oscillator || !gain || !this.context) return;
+    const now = this.context.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+    gain.gain.linearRampToValueAtTime(0.0001, now + 0.04);
+    oscillator.stop(now + 0.05);
+    this.tensionOscillator = null;
+    this.tensionGain = null;
+  }
+}
+
+function createBrowserAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Constructor = window.AudioContext;
+  return Constructor ? new Constructor({ latencyHint: 'interactive' }) : null;
+}

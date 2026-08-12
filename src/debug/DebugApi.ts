@@ -1,10 +1,23 @@
 import type { PerfSnapshot } from '../perf/PerfMonitor.ts';
 import type { ChunkTransitionLedger, WorldViewStats } from '../app/WorldView.ts';
+import type { GrappleReceiptLedgerSnapshot } from '../perf/GrappleReceiptLedger.ts';
+import type { PlayerActionSnapshot } from '../player/action/index.ts';
+import type { PlayerInputSnapshot } from '../player/Input.ts';
 
 export interface InstrumentationSnapshot {
   performance: PerfSnapshot;
   streaming: WorldViewStats;
   transitions: ChunkTransitionLedger;
+  grapple: GrappleReceiptLedgerSnapshot;
+  grapplePerformance: {
+    readonly status: 'measured' | 'pending';
+    readonly targetQuery: PerfSnapshot['timings'][string] | null;
+    readonly grappleUpdate: PerfSnapshot['timings'][string] | null;
+    readonly gatesP95Ms: {
+      readonly targetQuery: 0.25;
+      readonly grappleUpdate: 0.5;
+    };
+  };
 }
 
 export interface ArdentTextState {
@@ -18,6 +31,26 @@ export interface ArdentTextState {
     velocityZ: number;
     chunkX: number;
     chunkZ: number;
+  };
+  action: {
+    state: PlayerActionSnapshot['state'];
+    grounded: boolean;
+    facing: { x: number; z: number };
+    aim: { x: number; z: number };
+    input: PlayerInputSnapshot['grapple'];
+    source: PlayerInputSnapshot['source'];
+    selectedAnchorId: string | null;
+    selectedSocket: { x: number; y: number; z: number } | null;
+    selectedLanding: { x: number; y: number; z: number } | null;
+    distance: number | null;
+    eligible: boolean;
+    lockedTargetId: string | null;
+    pullProgress: number;
+    cableProgress: number;
+    tetherPhase: 'hidden' | 'preview' | 'flight' | 'taut';
+    latestFailure: PlayerActionSnapshot['failureReason'];
+    safeRecoveryPoint: { x: number; y: number; z: number };
+    nearbyEligibleAnchorIds: string[];
   };
   world: {
     seed: number;

@@ -16,6 +16,7 @@ import {
   landmarkBaseY,
   worldToChunk,
   type ChunkCoord,
+  type GrappleAnchorDefinition,
   type WorldSeed,
 } from '../world/index.ts';
 import type { ChunkBuildPayload } from './chunk.worker.ts';
@@ -48,6 +49,21 @@ export interface WorldViewStats {
   retiringStatus: 'synchronous-disposal';
   pooledChunks: null;
   pooledStatus: 'not-used';
+}
+
+/** Plain evidence copied from a live committed resident mesh. */
+export interface ResidentGrappleAnchorEvidence {
+  readonly sourceChunkKey: string;
+  readonly meshChunkKey: string | null;
+  readonly geometryChunkKey: string | null;
+  readonly geometryDigest: string | null;
+  readonly registeredGeometryDigest: string | null;
+  readonly meshOrigin: Readonly<{ x: number; y: number; z: number }>;
+  readonly definition: GrappleAnchorDefinition;
+  readonly socketChunkKey: string;
+  readonly landingChunkKey: string;
+  readonly socketResident: boolean;
+  readonly landingResident: boolean;
 }
 
 export interface TransitionPlayerState {
@@ -268,6 +284,7 @@ export class WorldView extends Group {
     receiptId: string | null;
     provenance: 'inherited-inflight' | 'started-during-receipt';
   }>();
+  private grappleEvidenceRevision = 0;
 
   constructor(seed: WorldSeed, material: Material) {
     super();
@@ -332,6 +349,68 @@ export class WorldView extends Group {
       ...this.workers.flatMap((slot) => slot.key ? [slot.key] : []),
       ...this.completed.map((payload) => payload.key),
     ].sort();
+  }
+
+  /** Plain resident facts only; callers never receive scene objects. */
+  getResidentGrappleAnchors(): GrappleAnchorDefinition[] {
+    return this.getResidentGrappleAnchorEvidence().map((record) => record.definition);
+  }
+
+  /** Monotonic invalidation token for live resident anchor evidence. */
+  getGrappleEvidenceRevision(): number {
+    return this.grappleEvidenceRevision;
+  }
+
+  /**
+   * Scene objects never escape this method. Each record preserves which live
+   * resident mesh supplied it and independently resolves socket/landing
+   * residency so callers can reject synthetic or stale ownership claims.
+   */
+  getResidentGrappleAnchorEvidence(): ResidentGrappleAnchorEvidence[] {
+    const residentKeys = new Set(this.residents.keys());
+    const records: ResidentGrappleAnchorEvidence[] = [];
+    for (const [sourceChunkKey, mesh] of this.residents) {
+      const anchors = mesh.userData.ownedGrappleAnchors;
+      if (!Array.isArray(anchors)) continue;
+      for (const source of anchors as GrappleAnchorDefinition[]) {
+        const definition = structuredClone(source);
+        const socketChunkKey = chunkKey(worldToChunk(
+          Math.floor(definition.socket.x),
+          Math.floor(definition.socket.z),
+        ));
+        const landingChunkKey = chunkKey(worldToChunk(
+          Math.floor(definition.landing.x),
+          Math.floor(definition.landing.z),
+        ));
+        records.push(Object.freeze({
+          sourceChunkKey,
+          meshChunkKey: typeof mesh.userData.chunkKey === 'string'
+            ? mesh.userData.chunkKey
+            : null,
+          geometryChunkKey: typeof mesh.geometry.userData.chunkKey === 'string'
+            ? mesh.geometry.userData.chunkKey
+            : null,
+          geometryDigest: typeof mesh.geometry.userData.digest === 'string'
+            ? mesh.geometry.userData.digest
+            : null,
+          registeredGeometryDigest: this.knownDigests.get(sourceChunkKey) ?? null,
+          meshOrigin: Object.freeze({
+            x: mesh.position.x,
+            y: mesh.position.y,
+            z: mesh.position.z,
+          }),
+          definition,
+          socketChunkKey,
+          landingChunkKey,
+          socketResident: residentKeys.has(socketChunkKey),
+          landingResident: residentKeys.has(landingChunkKey),
+        }));
+      }
+    }
+    return records.sort((left, right) => (
+      left.definition.id.localeCompare(right.definition.id)
+      || left.sourceChunkKey.localeCompare(right.sourceChunkKey)
+    ));
   }
 
   getStats(): WorldViewStats {
@@ -516,6 +595,7 @@ export class WorldView extends Group {
         mesh.geometry.dispose();
         this.residents.delete(key);
         this.unloadCount += 1;
+        this.grappleEvidenceRevision += 1;
       } else {
         mesh.visible = this.desiredVisible.has(key);
         if (mesh.visible) {
@@ -620,8 +700,11 @@ export class WorldView extends Group {
       ownerChunk: { ...landmark.ownerChunk },
       worldAnchor: { ...landmark.worldAnchor },
     }));
+    mesh.userData.ownedGrappleAnchors = (payload.ownedGrappleAnchors ?? [])
+      .map((anchor) => structuredClone(anchor));
     this.add(mesh);
     this.residents.set(payload.key, mesh);
+    this.grappleEvidenceRevision += 1;
     if (!mesh.visible) this.enqueuePrewarm(payload.key);
     this.loadCount += 1;
     this.lastCommitMs = performance.now() - startedAt;

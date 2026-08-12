@@ -110,3 +110,37 @@ test('Wayfarer gait articulates pivots and follows an absolute heading', () => {
   player.dispose();
   materials.dispose();
 });
+
+test('Wayfarer grapple states remain strict-cuboid poses with distinct silhouettes', () => {
+  const materials = createVoxelMaterials();
+  const player = new PlayerView({ material: materials.voxel });
+  const leftArm = player.getObjectByName('Ardent/Wayfarer/LeftArmPivot');
+  const leftLeg = player.getObjectByName('Ardent/Wayfarer/LeftLegPivot');
+  assert.ok(leftArm);
+  assert.ok(leftLeg);
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    grounded: false,
+    actionState: 'pulling',
+    actionProgress: 0.5,
+  });
+  assert.ok(leftArm.rotation.x < -1);
+  assert.ok(leftLeg.rotation.x < -0.3);
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    grounded: true,
+    actionState: 'landing',
+    actionProgress: 1,
+  });
+  assert.ok(leftLeg.rotation.x > 0.4);
+
+  player.traverse((child) => {
+    if (child instanceof Mesh) assert.equal(child.userData.strictVoxel, true);
+  });
+  player.dispose();
+  materials.dispose();
+});

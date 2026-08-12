@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Input } from '../src/player/Input.ts';
+import { Input, resolvePlayerInput } from '../src/player/Input.ts';
 
 function keyboardEvent(type: 'keydown' | 'keyup', code: string, repeat = false): Event {
   const event = new Event(type, { cancelable: true });
@@ -107,5 +107,495 @@ test('disable and blur clear held and buffered movement without accepting disabl
   target.dispatchEvent(new Event('blur'));
   assert.deepEqual(input.getMove(), { screenX: 0, screenY: 0, active: false });
 
+  input.detach(target as unknown as Window);
+});
+
+test('Space press, hold, release, and tap edges are consumed exactly once', () => {
+  const { input, target } = createAttachedInput();
+  dispatchKey(target, 'keydown', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: false, released: false, forcedRelease: 'none' });
+  dispatchKey(target, 'keyup', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: false, pressed: false, released: true, forcedRelease: 'none' });
+  assert.deepEqual(input.sample().grapple, { held: false, pressed: false, released: false, forcedRelease: 'none' });
+
+  dispatchKey(target, 'keydown', 'Space');
+  dispatchKey(target, 'keyup', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: false, pressed: true, released: true, forcedRelease: 'none' });
+  assert.equal(input.sample().grapple.pressed, false);
+  assert.equal(input.sample().grapple.released, false);
+  input.detach(target as unknown as Window);
+});
+
+test('pure gamepad snapshot maps sticks, D-pad, R2, and disconnect release', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  buttons[7] = { pressed: true, value: 1 };
+  buttons[15] = { pressed: true, value: 1 };
+  const first = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: false,
+    gamepad: { connected: true, axes: [0, 0, 1, 0], buttons },
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: false,
+    forcedRelease: 'none',
+  });
+  assert.deepEqual(first.snapshot.move, { screenX: 1, screenY: 0, active: true });
+  assert.ok(Math.abs(first.snapshot.grappleAimWorld.x - Math.SQRT1_2) < 1e-12);
+  assert.ok(Math.abs(first.snapshot.grappleAimWorld.z + Math.SQRT1_2) < 1e-12);
+  assert.deepEqual(first.snapshot.grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+  assert.equal(first.snapshot.source, 'gamepad');
+
+  const disconnected = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: false,
+    gamepad: null,
+    previousGamepadGrappleHeld: true,
+    previousGrappleHeld: true,
+    forcedRelease: 'input-disconnected',
+  });
+  assert.deepEqual(disconnected.snapshot.grapple, { held: false, pressed: false, released: true, forcedRelease: 'input-disconnected' });
+});
+
+test('keyboard and R2 form one grapple union with no partial-source release', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  buttons[7] = { pressed: true, value: 1 };
+  const stillHeld = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: true,
+    gamepad: { connected: true, axes: [0, 0, 0, 0], buttons },
+    previousGamepadGrappleHeld: true,
+    previousGrappleHeld: true,
+    forcedRelease: 'none',
+  }).snapshot.grapple;
+  assert.deepEqual(stillHeld, { held: true, pressed: false, released: false, forcedRelease: 'none' });
+
+  buttons[7] = { pressed: false, value: 0 };
+  const keyboardContinues = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: true,
+    keyboardPressed: false,
+    keyboardReleased: false,
+    gamepad: { connected: true, axes: [0, 0, 0, 0], buttons },
+    previousGamepadGrappleHeld: true,
+    previousGrappleHeld: true,
+    forcedRelease: 'none',
+  }).snapshot.grapple;
+  assert.deepEqual(keyboardContinues, { held: true, pressed: false, released: false, forcedRelease: 'none' });
+
+  const unionReleased = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: true,
+    gamepad: { connected: true, axes: [0, 0, 0, 0], buttons },
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: true,
+    forcedRelease: 'none',
+  }).snapshot.grapple;
+  assert.deepEqual(unionReleased, { held: false, pressed: false, released: true, forcedRelease: 'none' });
+});
+
+test('toggle mode maps two physical Space presses to the same logical attach and detach edges', () => {
+  const first = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: true,
+    keyboardReleased: true,
+    gamepad: null,
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: false,
+    forcedRelease: 'none',
+    grappleMode: 'toggle',
+  });
+  assert.deepEqual(first.snapshot.grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+
+  const idle = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: false,
+    gamepad: null,
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: true,
+    forcedRelease: 'none',
+    grappleMode: 'toggle',
+  });
+  assert.deepEqual(idle.snapshot.grapple, { held: true, pressed: false, released: false, forcedRelease: 'none' });
+
+  const second = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: true,
+    keyboardReleased: true,
+    gamepad: null,
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: true,
+    forcedRelease: 'none',
+    grappleMode: 'toggle',
+  });
+  assert.deepEqual(second.snapshot.grapple, { held: false, pressed: false, released: true, forcedRelease: 'none' });
+});
+
+test('toggle R2 matches keyboard, simultaneous presses toggle once, and forced release remains authoritative', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  buttons[7] = { pressed: true, value: 1 };
+  const r2 = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: false,
+    gamepad: { connected: true, axes: [0, 0, 0, 0], buttons },
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: false,
+    forcedRelease: 'none',
+    grappleMode: 'toggle',
+  });
+  assert.deepEqual(r2.snapshot.grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+  assert.equal(r2.snapshot.source, 'gamepad');
+
+  const simultaneous = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: true,
+    keyboardPressed: true,
+    keyboardReleased: false,
+    gamepad: { connected: true, axes: [0, 0, 0, 0], buttons },
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: false,
+    forcedRelease: 'none',
+    grappleMode: 'toggle',
+  });
+  assert.deepEqual(simultaneous.snapshot.grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+
+  const disconnected = resolvePlayerInput({
+    keyboardMove: { screenX: 0, screenY: 0, active: false },
+    keyboardGrappleHeld: false,
+    keyboardPressed: false,
+    keyboardReleased: false,
+    gamepad: null,
+    previousGamepadGrappleHeld: false,
+    previousGrappleHeld: true,
+    forcedRelease: 'input-disconnected',
+    grappleMode: 'toggle',
+  });
+  assert.deepEqual(disconnected.snapshot.grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disconnected',
+  });
+});
+
+test('changing grapple mode while logically attached yields one safe forced release', () => {
+  const { input, target } = createAttachedInput();
+  input.setGrappleMode('toggle');
+  dispatchKey(target, 'keydown', 'Space');
+  dispatchKey(target, 'keyup', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+
+  input.setGrappleMode('hold');
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disabled',
+  });
+  assert.equal(input.sample().grapple.released, false);
+  input.detach(target as unknown as Window);
+});
+
+test('a toggle owned by R2 disconnects safely after the physical trigger was released', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  input.setGrappleMode('toggle');
+  input.setEnabled(true);
+
+  buttons[7] = { pressed: true, value: 1 };
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+  buttons[7] = { pressed: false, value: 0 };
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: false, released: false, forcedRelease: 'none' });
+
+  provider.pads = [];
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disconnected',
+  });
+});
+
+test('keyboard movement cannot steal ownership from an R2-initiated toggle', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  const target = new EventTarget();
+  input.attach(target as unknown as Window);
+  input.setGrappleMode('toggle');
+  input.setEnabled(true);
+
+  dispatchKey(target, 'keydown', 'KeyW');
+  buttons[7] = { pressed: true, value: 1 };
+  const attached = input.sample();
+  assert.equal(attached.source, 'keyboard', 'movement remains the overall input source');
+  assert.deepEqual(attached.grapple, {
+    held: true,
+    pressed: true,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  buttons[7] = { pressed: false, value: 0 };
+  assert.deepEqual(input.sample().grapple, {
+    held: true,
+    pressed: false,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  provider.pads = [];
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disconnected',
+  });
+  assert.equal(input.sample().grapple.released, false, 'disconnect release is consumed once');
+
+  dispatchKey(target, 'keyup', 'KeyW');
+  input.detach(target as unknown as Window);
+});
+
+test('toggle mode browser events stay attached through keyup, detach on second press, and blur safely', () => {
+  const { input, target } = createAttachedInput();
+  input.setGrappleMode('toggle');
+
+  dispatchKey(target, 'keydown', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: true, released: false, forcedRelease: 'none' });
+  dispatchKey(target, 'keyup', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: true, pressed: false, released: false, forcedRelease: 'none' });
+  dispatchKey(target, 'keydown', 'Space');
+  assert.deepEqual(input.sample().grapple, { held: false, pressed: false, released: true, forcedRelease: 'none' });
+  dispatchKey(target, 'keyup', 'Space');
+  assert.equal(input.sample().grapple.released, false);
+
+  dispatchKey(target, 'keydown', 'Space');
+  assert.equal(input.sample().grapple.held, true);
+  target.dispatchEvent(new Event('blur'));
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disabled',
+  });
+  assert.equal(input.sample().grapple.released, false);
+  input.detach(target as unknown as Window);
+});
+
+test('settled toggle acknowledgement makes the next distinct press a fresh attach', () => {
+  const { input, target } = createAttachedInput();
+  input.setGrappleMode('toggle');
+
+  dispatchKey(target, 'keydown', 'Space');
+  assert.deepEqual(input.sample().grapple, {
+    held: true,
+    pressed: true,
+    released: false,
+    forcedRelease: 'none',
+  });
+  dispatchKey(target, 'keyup', 'Space');
+  assert.equal(input.sample().grapple.held, true);
+
+  input.acknowledgeActionSettled();
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  dispatchKey(target, 'keydown', 'Space');
+  assert.deepEqual(input.sample().grapple, {
+    held: true,
+    pressed: true,
+    released: false,
+    forcedRelease: 'none',
+  });
+  input.detach(target as unknown as Window);
+});
+
+test('settled toggle acknowledgement does not fabricate a blur release while Space remains held', () => {
+  const { input, target } = createAttachedInput();
+  input.setGrappleMode('toggle');
+  dispatchKey(target, 'keydown', 'Space');
+  assert.equal(input.sample().grapple.pressed, true);
+
+  input.acknowledgeActionSettled();
+  target.dispatchEvent(new Event('blur'));
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  dispatchKey(target, 'keydown', 'Space');
+  assert.equal(input.sample().grapple.pressed, true);
+  input.detach(target as unknown as Window);
+});
+
+test('settled R2 toggle suppresses reconnect-held until a physical release and fresh press', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  input.setGrappleMode('toggle');
+  input.setEnabled(true);
+
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
+  input.acknowledgeActionSettled();
+  provider.pads = [];
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  provider.pads = [pad];
+  assert.equal(input.sample().grapple.pressed, false, 'reconnect-held cannot attach');
+  buttons[7] = { pressed: false, value: 0 };
+  assert.equal(input.sample().grapple.pressed, false);
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true, 'fresh R2 press attaches');
+});
+
+test('hold R2 cannot reattach after blur until a physical release and fresh press', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { getGamepads: () => [pad] };
+  const input = new Input(provider as never);
+  const target = new EventTarget();
+  input.attach(target as unknown as Window);
+  input.setEnabled(true);
+
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
+  target.dispatchEvent(new Event('blur'));
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disabled',
+  });
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  buttons[7] = { pressed: false, value: 0 };
+  assert.equal(input.sample().grapple.pressed, false);
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
+  input.detach(target as unknown as Window);
+});
+
+test('hold R2 cannot reattach after disconnect and reconnect-held', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  input.setEnabled(true);
+
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
+  provider.pads = [];
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disconnected',
+  });
+  provider.pads = [pad];
+  assert.equal(input.sample().grapple.pressed, false);
+  assert.equal(input.sample().grapple.held, false);
+  buttons[7] = { pressed: false, value: 0 };
+  input.sample();
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
+});
+
+test('hold mode preserves disconnect truth after keyboard hands the union to R2', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  const target = new EventTarget();
+  input.attach(target as unknown as Window);
+  input.setEnabled(true);
+
+  dispatchKey(target, 'keydown', 'Space');
+  assert.equal(input.sample().grapple.pressed, true);
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.held, true);
+  dispatchKey(target, 'keyup', 'Space');
+  assert.deepEqual(input.sample().grapple, {
+    held: true,
+    pressed: false,
+    released: false,
+    forcedRelease: 'none',
+  });
+
+  provider.pads = [];
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disconnected',
+  });
+  input.detach(target as unknown as Window);
+});
+
+test('toggle event disconnect suppresses reconnect-held after R2 was already released', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  const target = new EventTarget();
+  input.attach(target as unknown as Window);
+  input.setGrappleMode('toggle');
+  input.setEnabled(true);
+
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
+  buttons[7] = { pressed: false, value: 0 };
+  assert.equal(input.sample().grapple.held, true);
+  provider.pads = [];
+  target.dispatchEvent(new Event('gamepaddisconnected'));
+  assert.deepEqual(input.sample().grapple, {
+    held: false,
+    pressed: false,
+    released: true,
+    forcedRelease: 'input-disconnected',
+  });
+
+  buttons[7] = { pressed: true, value: 1 };
+  provider.pads = [pad];
+  assert.equal(input.sample().grapple.pressed, false);
+  assert.equal(input.sample().grapple.held, false);
+  buttons[7] = { pressed: false, value: 0 };
+  input.sample();
+  buttons[7] = { pressed: true, value: 1 };
+  assert.equal(input.sample().grapple.pressed, true);
   input.detach(target as unknown as Window);
 });

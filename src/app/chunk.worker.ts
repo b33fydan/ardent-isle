@@ -1,5 +1,5 @@
 import { buildChunkGeometry, generateChunk, getChunkGeometryStats } from '../world/index.ts';
-import type { ChunkCoord, WorldSeed } from '../world/index.ts';
+import type { ChunkCoord, GrappleAnchorDefinition, WorldSeed } from '../world/index.ts';
 
 interface ChunkBuildRequest {
   id: number;
@@ -23,6 +23,7 @@ export interface ChunkBuildPayload {
     ownerChunk: ChunkCoord;
     worldAnchor: { x: number; y: number; z: number };
   }>;
+  ownedGrappleAnchors: GrappleAnchorDefinition[];
   workerTimingProvenance?: {
     milliseconds: number;
     provenance: 'inherited-inflight' | 'started-during-receipt';
@@ -67,6 +68,7 @@ workerScope.onmessage = (event: MessageEvent<ChunkBuildRequest>) => {
       ownerChunk: { ...landmark.ownerChunk },
       worldAnchor: { ...landmark.anchor },
     })),
+    ownedGrappleAnchors: chunk.grappleAnchors.map((anchor) => structuredClone(anchor)),
   };
   workerScope.postMessage(payload, [
     positions.buffer,

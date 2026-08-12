@@ -20,6 +20,11 @@ import {
   landmarkAtCell,
   landmarkOwnsAnchor,
 } from "./landmarks.ts";
+import {
+  getGrappleAnchorsForChunk,
+  getRecoveryVolumesForChunk,
+  getRetrievalSpanTerrainCell,
+} from "./retrievalSpan.ts";
 import type {
   ChunkCoord,
   ChunkData,
@@ -196,6 +201,10 @@ function sampleHeight(
   worldX: number,
   worldZ: number,
 ): number {
+  const traversalCell = getRetrievalSpanTerrainCell(worldX, worldZ);
+  // The pinned span belongs to the shipped authored world. Alternate seeds are
+  // generator fixtures and retain their own landmark shelves.
+  if (seed === DEFAULT_WORLD_SEED && traversalCell) return traversalCell.height;
   const authoredHeight = sampleAuthoredHeight(seed, worldX, worldZ);
   if (!isPathCell(worldX, worldZ)) return authoredHeight;
 
@@ -249,6 +258,15 @@ function surfaceFor(surfaceRegion: TerrainSurfaceRegion, path: boolean): VoxelMa
   }
 }
 
+function retrievalSpanSurfaceFor(
+  kind: NonNullable<ReturnType<typeof getRetrievalSpanTerrainCell>>["kind"],
+): VoxelMaterialRole {
+  // The authored facts already distinguish staging pads from the lowered cut.
+  // Reusing that semantic split for top-face value makes the traversal fixture
+  // readable without changing its cells, heights, path flags, or collision.
+  return kind === "cut" ? "dark-stone" : "pale-stone";
+}
+
 export function sampleWorldCell(
   seed: WorldSeed = DEFAULT_WORLD_SEED,
   worldX: number,
@@ -259,9 +277,13 @@ export function sampleWorldCell(
   }
   if (!isCellInWorld(worldX, worldZ)) return null;
 
+  const traversalCell = seed === DEFAULT_WORLD_SEED
+    ? getRetrievalSpanTerrainCell(worldX, worldZ)
+    : null;
   const landmark = landmarkAtCell(worldX, worldZ);
   const landmarkId = landmark?.id ?? null;
-  const path = isPathCell(worldX, worldZ);
+  const path = isPathCell(worldX, worldZ)
+    || traversalCell?.path === true;
   const surfaceRegion = sampleSurfaceRegion(seed, worldX, worldZ, landmarkId);
 
   let blocker: WorldCell["blocker"] = null;
@@ -275,7 +297,9 @@ export function sampleWorldCell(
     x: worldX,
     z: worldZ,
     height: sampleHeight(seed, worldX, worldZ),
-    surface: surfaceFor(surfaceRegion, path),
+    surface: traversalCell
+      ? retrievalSpanSurfaceFor(traversalCell.kind)
+      : surfaceFor(surfaceRegion, path),
     surfaceRegion,
     path,
     blocker,
@@ -328,6 +352,8 @@ export function generateChunk(
     sampleSize,
     cells: Object.freeze(cells),
     landmarks: getLandmarksForChunk(seed, coord),
+    grappleAnchors: getGrappleAnchorsForChunk(coord),
+    recoveryVolumes: getRecoveryVolumesForChunk(coord),
   });
 }
 

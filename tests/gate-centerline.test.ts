@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { LANDMARKS, isPathCell } from "../src/world/index.ts";
 
-const PLAYER_RADIUS = 0.32;
+const PLAYER_RADIUS = 0.34;
 
 function distanceFromUnitCellToSpawnGateCenterline(worldX: number, worldZ: number): number {
   const xMin = worldX;
@@ -62,7 +62,7 @@ test("Weeping Gate ground course preserves a clear marked centerline", () => {
       assert.equal(
         conflictsWithDirectPlayerCorridor,
         false,
-        `processional stone ${block.dx},${block.dz} overlaps the 0.32-radius hold-only corridor`,
+        `processional stone ${block.dx},${block.dz} overlaps the 0.34-radius hold-only corridor`,
       );
     }
   }

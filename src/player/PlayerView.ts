@@ -25,6 +25,8 @@ export interface PlayerLocomotionPose {
   /** Absolute world-space heading around +Y. The figure's forward is -Z. */
   readonly facingRadians: number;
   readonly grounded?: boolean;
+  readonly actionState?: 'grounded' | 'seeking' | 'firing' | 'pulling' | 'landing' | 'falling' | 'recovering';
+  readonly actionProgress?: number;
 }
 
 interface LimbPair {
@@ -117,7 +119,8 @@ export class PlayerView extends Group {
 
   update(deltaSeconds: number, pose: PlayerLocomotionPose): void {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
-    const grounded = pose.grounded ?? true;
+    const actionState = pose.actionState ?? (pose.grounded === false ? 'falling' : 'grounded');
+    const grounded = pose.grounded ?? !['pulling', 'falling', 'recovering'].includes(actionState);
     const targetGait = grounded ? MathUtils.clamp(pose.moveSpeed / 4.2, 0, 1) : 0;
     this.#gaitWeight = damp(this.#gaitWeight, targetGait, targetGait > this.#gaitWeight ? 13 : 9, dt);
     this.#time += dt;
@@ -138,14 +141,40 @@ export class PlayerView extends Group {
     this.#capeTails.left.rotation.x = capeDrag + Math.sin(this.#gaitPhase - 0.5) * 0.08 * this.#gaitWeight;
     this.#capeTails.right.rotation.x = capeDrag + Math.sin(this.#gaitPhase + 0.35) * 0.07 * this.#gaitWeight;
 
-    if (!grounded) {
+    if (actionState === 'seeking') {
+      this.#arms.left.rotation.x = damp(this.#arms.left.rotation.x, -0.68, 18, dt);
+      this.#arms.right.rotation.x = damp(this.#arms.right.rotation.x, -0.18, 18, dt);
+      this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, -0.08, 16, dt);
+    } else if (actionState === 'firing') {
+      this.#arms.left.rotation.x = damp(this.#arms.left.rotation.x, -1.12, 24, dt);
+      this.#arms.right.rotation.x = damp(this.#arms.right.rotation.x, -0.42, 24, dt);
+      this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, -0.14, 20, dt);
+    } else if (actionState === 'pulling') {
+      this.#arms.left.rotation.x = -1.28;
+      this.#arms.right.rotation.x = -1.05;
+      this.#legs.left.rotation.x = -0.46;
+      this.#legs.right.rotation.x = -0.38;
+      this.#capeTails.left.rotation.x = 0.62;
+      this.#capeTails.right.rotation.x = 0.55;
+      this.#motionRoot.rotation.x = -0.18;
+      this.#motionRoot.position.y += Math.sin(Math.PI * (pose.actionProgress ?? 0)) * 0.05;
+    } else if (actionState === 'landing') {
+      this.#arms.left.rotation.x = -0.32;
+      this.#arms.right.rotation.x = -0.28;
+      this.#legs.left.rotation.x = 0.52;
+      this.#legs.right.rotation.x = 0.52;
+      this.#motionRoot.position.y -= 0.13;
+      this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, 0.12, 22, dt);
+    } else if (!grounded) {
       this.#arms.left.rotation.z = -0.22;
       this.#arms.right.rotation.z = 0.22;
       this.#legs.left.rotation.x = -0.25;
       this.#legs.right.rotation.x = -0.25;
+      this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, actionState === 'recovering' ? 0 : 0.18, 12, dt);
     } else {
       this.#arms.left.rotation.z = damp(this.#arms.left.rotation.z, 0, 12, dt);
       this.#arms.right.rotation.z = damp(this.#arms.right.rotation.z, 0, 12, dt);
+      this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, 0, 14, dt);
     }
   }
 
