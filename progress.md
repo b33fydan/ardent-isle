@@ -2,7 +2,7 @@ Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric bro
 
 # Ardent Isle live build record
 
-Updated: 2026-08-12 00:32 EDT
+Updated: 2026-08-12 08:44 EDT
 
 ## Owner request, condensed
 
@@ -18,7 +18,21 @@ The authoritative bounded implementation prompt narrows this checkpoint to Slice
 
 ## Current stage
 
-Slice 0/1 is 100% handoff ready. Forty-six focused tests pass, the final source-hygiene audit is clean, and implementation checkpoint `90bf3dd` exists locally with nothing pushed. The deterministic footprint is 21 by 21 chunks while streaming remains 25 visible / 49 resident. Three broad terrain bands, Crown masonry courses, the Gate centerline, two-tier processional court, Gate collision truth, and repaired upper-court sightline all pass fresh live review. Three bounded experiments after Wave 12 tried to force extra sectional depth; fresh critics found visible rails, trenches, or perimeter returns, so every experimental terrain rule and focused test was removed. A fresh whole-slice reviewer chose KEEP WAVE12 AND FINALIZE: the accepted route reads as one coherent strict-voxel place, and the remaining quiet upper field is future content depth rather than a streaming or finite-world defect. The final runtime-owned 120.008-second headed Metal proof held 60.00 FPS / 18.3 ms p95, crossed 17 boundaries through 11 distinct chunks, finalized 11 exact 30-stable-frame receipts, and recorded zero visible-missing, continuity, digest, console, or runtime failures.
+The Slice 2A player/fixed-anchor grapple specification is 100% ready for owner
+review; gameplay implementation remains at 0%. The contract isolates production
+movement, deterministic target truth, one controlled pull curve, an authored
+cross-chunk Retrieval Span, fall/recovery, tactile presentation, runtime action
+receipts, keyboard/controller proof, fresh criticism, and exact performance
+budgets. Attack, dodge, enemies, Tokens, grapple-combat, and every later
+mystery/survival system remain outside this slice.
+
+The accepted Slice 0/1 runtime remains unchanged and handoff ready. Forty-six
+focused tests pass, the final source-hygiene audit is clean, and implementation
+checkpoint `90bf3dd` exists locally with nothing pushed. Its final runtime-owned
+120.008-second headed Metal proof held 60.00 FPS / 18.3 ms p95, crossed 17
+boundaries through 11 distinct chunks, finalized 11 exact 30-stable-frame
+receipts, and recorded zero visible-missing, continuity, digest, console, or
+runtime failures.
 
 ## Pieces and gates
 
@@ -42,7 +56,11 @@ Slice 0/1 is 100% handoff ready. Forty-six focused tests pass, the final source-
 - [x] Run clean install, npm checks, production build, input smoke, dependency/network audit, and full 120-second browser proof.
 - [x] Capture runtime-owned transition receipts with a literal 250 ms prehistory and exactly 30 stable render frames.
 - [x] Complete the final git diff, AppleDouble, staged-path, and local-commit audit.
-- [x] Update docs/HANDOFF.md with final evidence and next player-action/grapple deep dive.
+- [x] Update docs/HANDOFF.md with final Slice 0/1 evidence.
+- [x] Specify the next player/fixed-anchor grapple proof as an independently
+  judgeable Slice 2A.
+- [ ] Obtain explicit owner approval before creating the implementation branch
+  or changing the running game.
 
 ## Checkpoints
 
@@ -192,6 +210,23 @@ Slice 0/1 is 100% handoff ready. Forty-six focused tests pass, the final source-
 - Removed external-volume AppleDouble metadata and verified `git diff --cached --check` before committing.
 - Created local implementation checkpoint `90bf3dd` (`feat: complete Ardent Isle world proof`). Nothing was pushed.
 
+### 2026-08-12 — Slice 2A player/grapple specification
+
+- Split the older broad Slice 2 into a focused traversal-first Slice 2A and a
+  contingent combat Slice 2B.
+- Specified hold-to-seek input, camera-independent world-space target truth,
+  stable anchor ordering, fixed-step cable/pull motion, collision sweeps,
+  falling, safe-point recovery, and closed failure reasons.
+- Located one proposed cross-chunk Retrieval Span on the accepted Gate-to-Crown
+  road and bounded any preflight coordinate movement to two cells.
+- Defined strict-voxel tether/pose cues, local audio events, controller parity,
+  accessibility, runtime text, per-attempt receipts, unit/playable tests, fresh
+  critic loops, and explicit performance ceilings.
+- Kept all runtime source untouched. No attack, dodge, enemy, combat, Token,
+  crafting, mystery, Drift, or Generation system has begun.
+
 ### Next update
 
-Await owner acceptance. The next bounded design action is the player-action/grapple deep dive described in `docs/HANDOFF.md`; do not implement it or push this branch without owner approval.
+Await owner review of `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`. If approved, create
+`codex/player-grapple-proof` from the accepted handoff and begin only Slice 2A.
+Do not implement or push without that approval.

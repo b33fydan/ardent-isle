@@ -124,4 +124,10 @@ Official Tunic remained the stronger blind frame. Ardent's quiet procedural uppe
 
 ## Next bounded action after owner acceptance
 
-Commission the player-action and grapple deep dive before Slice 2 implementation. Specify the movement/action state graph, target-selection truth, attach/pull/release invariants, interruption rules, camera dependencies, tuning variables, and deterministic human/automated acceptance tests. Do not begin that slice, push this branch, or broaden world content without owner approval.
+Review and approve `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`. The contract deliberately
+splits the older broad Slice 2 into Slice 2A: production ground movement,
+deterministic fixed-anchor grapple traversal, one cross-chunk Retrieval Span,
+fall/recovery, tactile presentation, and exact action receipts. Attack, dodge,
+enemies, Tokens, grapple-combat, and later systems remain deferred. Do not begin
+implementation, push this branch, or broaden world content without explicit
+owner approval.

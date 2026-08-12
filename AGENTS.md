@@ -15,6 +15,11 @@ The current platform override is authoritative: Slice 0 and Slice 1 are a Three.
 
 ## Bounded mission
 
+The owner has authorized writing the Slice 2A player/grapple specification at
+`docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`. That document is specification-only until
+the owner separately approves implementation. The shipped runtime remains
+bounded to Slice 0/1.
+
 Build only:
 
 - Repository authority and provenance.
@@ -24,6 +29,7 @@ Build only:
 - The minimum debug player and isometric follow camera needed to cross chunk boundaries.
 - Focused automated checks, one 1600 by 900 visual capture, and honest browser performance evidence.
 - A live progress surface at /progress.html.
+- Documentation for the next bounded player/fixed-anchor grapple proof.
 
 Do not implement combat, grapple, crafting, Hallucinations, Drift, day/night, Generation progression, a second biome, or broad content systems.
 

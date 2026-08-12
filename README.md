@@ -8,6 +8,11 @@ The immediate question is deliberately narrow:
 
 Combat, grapple, crafting, Hallucinations, Drift, day/night, and Generation progression are later slices. They are described in the product vision, but they are not authorized in this build.
 
+The implementation-ready next-slice contract is
+[`docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`](docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md).
+It deliberately scopes Slice 2A to production movement and fixed-anchor grapple
+traversal; it does not authorize implementation or begin combat.
+
 ## Run
 
 Requirements: a current Node.js LTS release and npm.

@@ -1,25 +1,26 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-12T00:32:00-04:00",
+  "updatedAt": "2026-08-12T08:44:00-04:00",
   "branch": "codex/world-style-foundation",
   "stage": {
-    "kicker": "Slice 0 / Slice 1",
-    "title": "Slice 0/1 handoff ready",
-    "summary": "The accepted Wave 12 world is frozen and Slice 0/1 is handoff ready. Forty-six focused tests, production input, visually inspected captures, a runtime-owned 120-second headed Metal proof, and the final source-hygiene audit all pass. Eleven exact receipts finalized after 30 stable frames with zero visible-missing frames, digest mismatch, duplicate landmark, or transform mismatch. Implementation checkpoint 90bf3dd exists locally; nothing was pushed and no later slice has begun.",
+    "kicker": "Slice 2A / Specification",
+    "title": "Player / grapple contract ready",
+    "summary": "The traversal-first Slice 2A contract is 100% ready for owner review; gameplay implementation is 0% and has not begun. It specifies production movement, deterministic fixed-anchor target truth, one controlled pull curve, the cross-chunk Retrieval Span, fall/recovery, tactile presentation, action receipts, controller parity, fresh criticism, and exact performance gates. Slice 0/1 remains the accepted runtime foundation.",
     "percent": 100
   },
-  "mission": "Prove strict-voxel beauty, deterministic chunk streaming, stable traversal, two authored landmarks, and honest 1600 by 900 browser performance before building later game systems.",
+  "mission": "Freeze one implementation-ready player/fixed-anchor grapple proof before changing the accepted Slice 0/1 runtime.",
   "scope": {
     "in": [
-      "Strict cuboid style kernel and shared palette roles",
-      "Deterministic chunk descriptors and world state",
-      "Batched world rendering and cheap collision",
-      "Minimum traversal player and isometric follow camera",
-      "Runtime checks, captures, metrics, and fresh criticism"
+      "Accepted Slice 0/1 world, style, streaming, and instrumentation foundation",
+      "Production movement and single-authority player action state contract",
+      "Camera-independent fixed-anchor targeting and controlled pull trajectory",
+      "One cross-chunk Retrieval Span with fall and recovery truth",
+      "Keyboard/controller, runtime-receipt, critic, and performance acceptance"
     ],
     "out": [
-      "Combat and enemies",
-      "Grapple mechanics",
+      "Runtime implementation before separate owner approval",
+      "Attack, dodge, combat, enemies, damage, and grapple-combat",
+      "Free swinging, jumping, object pulling, and grapple upgrades",
       "Crafting and construction",
       "Hallucinations, Drift, and day/night",
       "Generation progression and broader content"
@@ -75,6 +76,11 @@
       "label": "Source hygiene and local commit",
       "status": "pass",
       "detail": "The explicit 37-file staged set passed diff and path audits; generated/dependency paths and AppleDouble sidecars were absent at commit; local implementation checkpoint 90bf3dd was created and nothing was pushed."
+    },
+    {
+      "label": "Slice 2A player / grapple contract",
+      "status": "pass",
+      "detail": "The next proof is split from combat and specified as deterministic fixed-anchor traversal with an authored span, fall/recovery, action receipts, controller parity, critic gates, and explicit performance budgets. Runtime implementation has not begun."
     }
   ],
   "metrics": [
@@ -264,6 +270,11 @@
     }
   ],
   "updates": [
+    {
+      "at": "2026-08-12T08:44:00-04:00",
+      "title": "Slice 2A traversal-first contract ready",
+      "detail": "The implementation-ready player/fixed-anchor grapple specification is complete. It isolates one repeatable cross-chunk retrieval verb and defers attack, dodge, enemies, Tokens, grapple-combat, and later systems. The accepted runtime is unchanged; implementation still requires explicit owner approval."
+    },
     {
       "at": "2026-08-12T00:32:00-04:00",
       "title": "Source hygiene checkpoint complete",

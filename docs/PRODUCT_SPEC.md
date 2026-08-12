@@ -7,10 +7,11 @@
 > The working identity is now **Ardent Isle**. The current owner request overrides the
 > source document's Godot/native assumption for **Slice 0 and Slice 1 only**: this proof
 > is implemented in Three.js, TypeScript, and Vite for desktop-class browsers. The
-> later-slice action-survival, mystery, grapple, construction, Drift, and Generation
-> vision is preserved here as product direction, but none of those later systems is
-> authorized by the current bounded mission. AgentVille is visual reference only and
-> must not be modified.
+> later-slice action-survival, mystery, construction, Drift, and Generation vision is
+> preserved here as product direction. The owner has authorized an implementation-ready
+> **Slice 2A player/fixed-anchor grapple specification**, but not its implementation;
+> `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md` is the narrow authority for that next proof.
+> AgentVille is visual reference only and must not be modified.
 
 - **Status:** Concept checkpoint for a new game
 - **Working title:** Ardent Isle
@@ -578,6 +579,12 @@ The first agent assignment should be the grapple and player-action contract. It 
 - Build one traversal route and one grapple-combat interaction.
 - Tune through repeated controller and keyboard play.
 
+Implementation-sequencing note: the next proof is narrowed by
+`docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md` to Slice 2A—production movement,
+fixed-anchor traversal, falling/recovery, and one authored span. Attack, dodge,
+enemies, and grapple-combat move to contingent Slice 2B so the highest-risk verb
+can be judged without combat hiding its weaknesses.
+
 ### Slice 3 — Expedition and return
 
 - Add enemy, gathering, Context choice, home construction, dusk, and one night.
@@ -610,4 +617,4 @@ Before implementation begins:
 - Commission the player-action and grapple deep dive.
 - Create only Slice 0 and Slice 1 tasks; later slices remain contingent on their evidence.
 
-The current implementation milestone is not “make the game.” It is: **prove that AgentVille's strict-voxel beauty survives a streamed, player-crossable browser world.** The responsive player-action and grapple contract is the next bounded deep dive, not part of Slice 0/1.
+The completed implementation milestone was: **prove that AgentVille's strict-voxel beauty survives a streamed, player-crossable browser world.** The next bounded deep dive is now specified in `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md`; implementation remains subject to separate owner approval.
