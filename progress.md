@@ -1,6 +1,8 @@
+Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric browser game in Three.js, using independent builder/critic loops and a live progress page; for this checkpoint, implement only Slice 0/1—the repository/style kernel and deterministic world-scale streaming proof—and do not begin later gameplay systems.
+
 # Ardent Isle live build record
 
-Updated: 2026-08-11 17:31 EDT
+Updated: 2026-08-12 00:24 EDT
 
 ## Owner request, condensed
 
@@ -16,7 +18,7 @@ The authoritative bounded implementation prompt narrows this checkpoint to Slice
 
 ## Current stage
 
-World/style foundation is running on codex/world-style-foundation. Seventeen focused tests, typecheck, production build, and diff checks pass. The first browser harness crossed eight boundaries with zero missing ground or digest failures. Wave 1's fresh critic found a real production input hard failure: quick key taps can be lost between fixed updates. That one gap is in focused repair before visual parity work resumes.
+Slice 0/1 implementation and runtime evidence are 100% handoff ready; only the final source-hygiene and local-commit audit remains. Forty-six focused tests pass. The deterministic footprint is 21 by 21 chunks while streaming remains 25 visible / 49 resident. Three broad terrain bands, Crown masonry courses, the Gate centerline, two-tier processional court, Gate collision truth, and repaired upper-court sightline all pass fresh live review. Three bounded experiments after Wave 12 tried to force extra sectional depth; fresh critics found visible rails, trenches, or perimeter returns, so every experimental terrain rule and focused test was removed. A fresh whole-slice reviewer chose KEEP WAVE12 AND FINALIZE: the accepted route reads as one coherent strict-voxel place, and the remaining quiet upper field is future content depth rather than a streaming or finite-world defect. The final runtime-owned 120.008-second headed Metal proof held 60.00 FPS / 18.3 ms p95, crossed 17 boundaries through 11 distinct chunks, finalized 11 exact 30-stable-frame receipts, and recorded zero visible-missing, continuity, digest, console, or runtime failures.
 
 ## Pieces and gates
 
@@ -27,13 +29,20 @@ World/style foundation is running on codex/world-style-foundation. Seventeen foc
 - [x] Boot the real Three.js entry without console or script errors.
 - [x] Verify strict cuboid geometry, shared palette-role materials, face shading, lighting, shadow, and fog contracts in focused tests.
 - [x] Verify deterministic chunk descriptor hashes and idempotent lifecycle.
-- [ ] Repair quick-tap sampling, then re-run a fresh production-input two-boundary traversal.
-- [ ] Inspect starting and traversal views for a player silhouette, two landmarks, depth, and no outer edge.
-- [ ] Record the complete 1600 by 900 browser metrics ledger.
-- [ ] Run a fresh paired visual critic under docs/REVIEW_PROTOCOL.md.
-- [ ] Apply one focused whole-slice coherence polish pass.
-- [ ] Run npm checks, production build, git diff --check, dependency/network audit, and AppleDouble staged-path audit.
-- [ ] Update docs/HANDOFF.md with final evidence and next player-action/grapple deep dive.
+- [x] Repair quick-tap sampling and cross at least two boundaries through production keyboard events.
+- [x] Inspect starting and two-boundary traversal views for a player silhouette, five distinct landmark beats, and layered depth.
+- [x] Remove the finite-world border from a 67-cell / six-boundary north traversal.
+- [x] Preserve player readability through dense forest and Bell/Choir foreground occlusion.
+- [x] Carry authored hierarchy through the Gate to a dominant second-boundary destination.
+- [x] Land the Cinder Crown reveal with full silhouette headroom and decisive player separation.
+- [x] Give the batched Crown environment deterministic surface history and readable dark planes.
+- [x] Record the complete 1600 by 900 browser metrics ledger.
+- [x] Run fresh paired visual critics under docs/REVIEW_PROTOCOL.md and record the honest result.
+- [x] Apply focused whole-slice coherence polish passes, reject harmful experiments, and freeze Wave 12.
+- [x] Run clean install, npm checks, production build, input smoke, dependency/network audit, and full 120-second browser proof.
+- [x] Capture runtime-owned transition receipts with a literal 250 ms prehistory and exactly 30 stable render frames.
+- [ ] Complete the final git diff, AppleDouble, staged-path, and local-commit audit.
+- [x] Update docs/HANDOFF.md with final evidence and next player-action/grapple deep dive.
 
 ## Checkpoints
 
@@ -54,6 +63,128 @@ World/style foundation is running on codex/world-style-foundation. Seventeen foc
 - Wave 1 fresh critic reported one hard gap: quick production key presses can rotate/animate without dependable movement because they can fall between fixed samples.
 - Sent that exact gap to a dedicated input builder. No later-slice system was added.
 
+### 2026-08-11 — Production input repair and visual Wave 1
+
+- Added a bounded three-sample tap latch; held input, normalized diagonals, repeat suppression, blur, disable, and detach behavior are covered.
+- Passed 22/22 tests and the production input smoke. Taps moved to chunk `(-1,-1)` and a held key reached `(0,-2)` with no continuity failures.
+- A fresh visual critic inspected the actual 1600 by 900 render and returned a hard failure on authored focal hierarchy.
+- The single repair brief is: make player and intended destination identifiable within two seconds at spawn and two chunks away, with distinct strict-cuboid landmarks and without repetitive scatter dominating either view.
+
+### 2026-08-11 — Authored hierarchy and blind Wave 3
+
+- Retuned the maritime palette, face values, lighting, fog, camera span, and player scale; rebuilt the Gate and Bell as distinct strict-cuboid silhouettes.
+- Added three deterministic, non-interactive secondary beats: Ash Stair, Salt Coil, and Shuttered Choir. The ochre road now bends through them without adding a later-slice gameplay system.
+- Inspected three 1600 by 900 route views. The Choir was initially hidden behind the Bell, so it was moved laterally and the road was threaded through its open fold.
+- Ran the prescribed web-game client through three chunk crossings: 25 active chunks, no queue, no continuity failure, and no console-error artifact. Its SwiftShader timing is intentionally excluded from performance evidence.
+- Built an anonymous paired plate from current official Tunic footage and the running Ardent spawn. The fresh critic chose Tunic, then played Ardent and named one hard failure: a long north run exposes the finite square coast as a diagonal board edge.
+- Reproduced the failure at roughly `(4.5, -59.5)` with zero missing chunks. This is the finite footprint entering the frustum, not a streaming hole.
+
+### 2026-08-11 — Coverage repair and whole-slice review
+
+- Expanded the finite deterministic footprint from 15 by 15 to 21 by 21 chunks; the visible/resident budgets remain 25/49, so draw and streaming cost did not expand with world size.
+- Replayed a 67-cell north route using real production keys: six crossings, 38 draws, 8,690 triangles, zero queued/missing chunks, and zero runtime/continuity errors.
+- Inspected long north plus cardinal/diagonal 1600 by 900 captures. The straight outer coast no longer enters the representative camera envelope.
+- Fresh whole-slice review found the next single gap: at the Bell/Choir forest, the Wayfarer can disappear completely behind opaque canopies or monument masses while still moving.
+- Final repair brief: an occluded-only strict-voxel readability treatment, absent when unobstructed, with no two consecutive 100 ms samples fully hiding the player.
+
+### 2026-08-11 — Wayfarer visibility and blind Wave 6
+
+- Added one shared GreaterDepth material and four geometry-sharing cues for only the mask, torso, and boots. A camera-forward comparison bias keeps them absent on the unobstructed player while revealing them behind opaque batched geometry.
+- Replayed Gate, forest, Ash Stair, Salt Coil, Bell, and Choir at 100 ms sampling: ten crossings, 25 active chunks throughout, zero continuity/console errors, and no consecutive fully hidden movement samples.
+- Blind Wave 6 chose the official Tunic frame. Ardent's opening and runtime held, but the second-boundary route frame was sparse and had no destination.
+- Root cause is authored path topology: the Gate invites continued southwest travel, while all later landmark beats are northeast of spawn. The focused builder is repairing only that deterministic hierarchy break.
+
+### 2026-08-11 — Cinder Crown and blind Wave 7
+
+- Re-knotted the existing southwest path through one new major destination, the Cinder Crown at `(-32,-26)`. Its 310 unique authored voxel cells remain one batched chunk stamp.
+- Normal WASD crossed four chunk transitions and staged the Crown with a continuous route, 25 active chunks, zero queue, and no runtime or continuity error.
+- Blind Wave 7 again chose the official Tunic frame. The critic confirmed that the route and streaming now work, then isolated only the reveal: Crown headroom is cropped and the small dark player shares too much value with the terrain.
+- The final focused builder may adjust only deterministic major-landmark framing, restrained player scale/value, and darkest shared face response; no new world content is being added.
+
+### 2026-08-11 — Cinder Crown focal repair
+
+- Added a deterministic vertical framing lift only for nearby major landmarks taller than the established eight-voxel Gate scale. The Cinder Crown eases to 3.2 world units of headroom inside 12 units; the Gate and Bell receive zero lift.
+- Increased the Wayfarer presentation scale from 1.22 to 1.30 and lifted the shared wet-slate value from `0x24383e` to `0x2c4348`. Geometry, routes, collision, streaming, batching, and the GreaterDepth occlusion material are unchanged.
+- Replayed the proven route from a normal entry with production WASD at 1600 by 900. The stopped reveal at `(-29.408,-23.760)` shows the full Crown and layered road after six transitions, with 25 active chunks, no queue, and no continuity, page, or request failure.
+- Final headless WebGL counts were 43 calls, 11,234 triangles, 63 geometries, one texture, 88 scene objects, 71 meshes, and one instanced mesh. Headless frame timing is excluded from hardware-performance evidence; the only console output was the expected screenshot `ReadPixels` stall warning.
+
+### 2026-08-11 — Blind Wave 8 material-memory gap
+
+- Blind Wave 8 again chose the official Tunic frame after first locking the anonymous side. It confirmed that the Crown is fully staged and that the normal-WASD route, player, streaming state, and console all hold.
+- The single remaining gap is no longer framing or topology: large uniform surface fields and crushed dark masses keep the Crown context from feeling materially lived-in.
+- The active builder may change only stable-input baked vertex colors/value bands and, if live inspection proves it necessary, one bounded Crown ground-context treatment. No new objects, materials, systems, or world-scale changes are authorized.
+
+### 2026-08-11 — Material memory and blind Wave 9
+
+- Added stable world-coordinate weathering only to emitted voxel colors. Buried voxels do not pay the noise cost, and neighboring chunks sample identical world positions.
+- Added one Crown-only mid-slate body role while preserving all 310 coordinates, solids, collision, pale caps, ember signals, route, camera, draw calls, and mesh topology. The coordinate/solid digest remains `3c0d0ca9aa66601142bf4189477f8defbfb54aea43e27785e106bc7a04b072d8`.
+- Thirty-five tests and the production build pass. Four representative Crown chunks remained 2,520 triangles; median generation plus meshing was 358.27 ms versus 360.35 ms for the flat-color control.
+- The fresh anonymous critic still chose the official Tunic half. Its locked reason is stronger terrain/shoreline layering, atmospheric depth, and a route embedded in a cohesive place; live traversal review is in progress to identify exactly one next gap.
+- The same critic completed a production-key route to `(-31.323,-27.399)`: five transitions, 25 active chunks, zero settled queue, zero continuity/page/request failures, and no visible edge. Headed Apple M4 Metal Chrome measured 59.66 FPS mean, 18.5 ms p95, and 18.6 ms p99.
+- Final Wave 9 verdict is NO. The single gap remains the gameplay-scale material read: broad terrain and Crown planes need three deliberate within-role value/color bands that survive the 1600 by 900 view without noise or added renderer cost.
+
+### 2026-08-11 — Material bands pass; Blind Wave 10 finds Gate collision lie
+
+- Quantized only the existing baked vertex colors into broad 11-cell terrain terraces and three Crown masonry courses. The actual 1600 by 900 and 800 by 450 views retain a continuous ochre route without checkerboard noise.
+- Thirty-seven tests and the production build pass. Four Crown chunks mesh in 315.67 ms median / 348.76 ms p95 with unchanged 2,520-triangle topology; the stopped destination remains 43 calls, 10,804 triangles, 25 active chunks, queue zero, and continuity zero.
+- Blind Wave 10 still chose official Tunic for whole-frame topographic depth, but explicitly passed the new ground/Crown banding. Its live five-boundary run held 25 active chunks and ended queue/continuity/error free.
+- The critic's one integration failure is tactile truth: the Gate's local `(3,0,3)` processional stone sits at world `(-5,-5)` on the ochre centerline, so holding only W stalls before the visually open threshold. The focused acceptance is a fresh unsteered W hold to `x,z <= -7.5` within four seconds.
+- A separate read-only diagnosis found the Crown's broad-phase footprint flattens 195 terrain columns although most are empty. One deterministic two-tier court is being carved only into unsupported, non-road columns to replace the tabletop read with real shadowed depth.
+
+### 2026-08-11 — Gate truth and Crown depth pass; Blind Wave 11
+
+- Relocated only the Gate's local `(3,0,3)` unit cuboid to `(5,0,3)`, keeping all other geometry and processional parallax. A fresh 1600 by 900 system-Chrome run held only W and reached `(-8.163,-8.163)` in 2.027 seconds, with 2.821–3.178 units of progress per 500 ms sample.
+- Carved a deterministic Crown-only processional court: 162 base columns, 22 one-voxel ring columns, and 11 two-voxel interior columns. Crown blocks, solids, route cells, supports, materials, objects, and draw architecture are unchanged.
+- A real four-boundary route reached `(-29.223,-23.757)` with 25 active chunks, queue zero, continuity zero, browser errors zero, 42 calls, 11,006 triangles, 59.09 FPS, and 18.4 ms p95. The controlled court cost is exactly 100 triangles across its four chunks.
+- Thirty-nine tests, TypeScript, production Vite build, and `git diff --check` pass. Exact 1600 by 900 court captures show both recess risers, the raised ochre causeway, full Crown/player, and no outer edge.
+- Blind Wave 11 still chose official Tunic for the anonymous frame's stronger layered shore, vertical route, atmosphere, and environmental story. The same fresh critic is now testing the actual integrated build before returning one verdict.
+- The headed Apple M4 Metal acceptance corrected an invalid SwiftShader timing sample: hold-only W cleared the Gate in 1.905 seconds with a 62 ms maximum movement gap. The five-boundary route settled at 25 active / queue zero / continuity zero / errors zero, 59.41 FPS mean, and 18.4 ms p95.
+- Wave 11 final verdict is NO for one visual integration seam only: at the upper-court stop near `(-35.3,-30.7)`, canopy and monument depth overlap obscure the full player silhouette and flatten the causeway/court arrival sequence.
+
+### 2026-08-11 — Upper-court sightline repair; Blind Wave 12
+
+- An independent camera-ray audit identified exactly two nearest occluders at the failed upper-court stop: the Cinder Crown rear-tooth column at local `(-4,-4)` and its non-colliding ember signal at local `(0,-2)`.
+- Removed the complete six-voxel tooth column so no pale cap floats, and moved all four signal voxels intact to local `(2,-2)`. No terrain tier, route, collision input, material, object, draw call, or dependency changed.
+- Replayed the full route with production keyboard events in headed system Chrome 151 on Apple M4 Metal at 1600 by 900. The final stop at `(-35.543,-30.994)` held 25 active chunks, queue zero, five crossings, continuity zero, and zero console/page/request errors.
+- The repaired frame shows the full normally rendered Wayfarer from mask through both boots; the signal is more than one body-width away, and the raised causeway plus both sunken court tiers remain visible. Crown topology changes by exactly minus six voxels / minus twelve triangles.
+- Forty tests, TypeScript, the production Vite build, and `git diff --check` pass. Blind Wave 12 locked the official Tunic frame from the anonymous plate and is now inspecting the actual repaired runtime before returning exactly one whole-slice verdict.
+
+### 2026-08-11 — Blind Wave 12 passes sightline; isolates sectional depth
+
+- Blind Wave 12 chose official Tunic for its layered cliff/stair/island composition, richer surface lighting, and stronger tactile desire to explore.
+- The fresh critic passed every targeted integration gate: W-only Gate in 1.906 seconds, complete natural upper-court player, separated ember signal, raised causeway, both court tiers, five clean boundary transitions, 25 active / queue zero / continuity zero, and no browser failures.
+- Headed Apple M4 Metal finished at 59.94 FPS mean, 18.5 ms p95, 41 calls, 10,150 triangles, 63 geometries, and one texture.
+- Its single whole-slice rejection is authored sectional terrain depth. The active builder may add only two connected deterministic strict-voxel elevation breaks across the broad upper/background field; pass requires no uninterrupted top-plane run wider than one third of the 1600-pixel frame.
+
+### 2026-08-11 — Wave 13 rejects mechanical section rails
+
+- The first sectional candidate plus one bounded tune changed 190 terrain cells by one voxel, preserving the complete 337-cell route, Crown court, landmarks, open one-voxel adjacency, deterministic chunk order, and every renderer object/material contract.
+- Headed Apple M4 Metal remained stable at 60.07 FPS / 18.5 ms p95, 41 calls, 10,366 triangles, 25 active / queue zero / continuity zero / browser errors zero.
+- Two visible section lines reduced the largest unbroken top-plane run to roughly 407 pixels, below the 533-pixel numeric gate, but the fresh blind critic still chose Tunic and rejected the treatment as repetitive zipper rails across a broad plane.
+- The candidate is not accepted. A replacement topology pass must remove the uniform bands, form two connected asymmetric/non-uniform faces, preserve all route and Crown contracts, avoid a far return wall, and remain at or below 10,250 upper-court triangles (+100 over Wave 12) with 41 calls.
+
+### 2026-08-11 — Waves 13–15 rejected and rolled back
+
+- Wave 13 met a numeric top-plane-width target but introduced parallel zipper rails and added 216 upper-stop triangles.
+- Wave 14 replaced them with asymmetric cuts; the result still read as a bounded trench/collar. Wave 15 removed a return cutoff, but the far view retained sawtooth slab perimeters and rose to 10,456 triangles / 42 calls.
+- The experiments were diagnostic only. All sectional constants, samplers, wrappers, and their untracked focused test were removed. The clean Wave 12 topology is restored, with 40/40 tests, the production build, and `git diff --check` passing.
+- A fresh read-only whole-slice reviewer chose KEEP WAVE12 AND FINALIZE. It found the Gate → Road → causeway → Crown → upper-court journey coherent and distinguished normal attached strict-voxel contours from chunk seams or a finite edge.
+- The largest residual gap is quiet procedural upper-field content. It is deferred to later authored world expansion; further global terrain surgery would degrade this bounded proof.
+
+### 2026-08-12 — Final runtime-owned native-browser proof
+
+- Reinstalled from the lockfile with `COPYFILE_DISABLE=1`; the dependency tree resolves cleanly and the runtime dependency remains Three.js only.
+- Passed 46/46 focused tests, strict TypeScript, the production multipage Vite build, and the real production-input smoke.
+- Ran the headed system-Chrome benchmark for 120.008 seconds at exactly 1600 by 900 on ANGLE Metal / Apple M4: the final rolling window held 60.00 FPS, 16.70 ms p50, 18.30 ms p95, 18.60 ms p99, 18.70 ms max, and no measured interval exceeded 25 ms.
+- Production keyboard traversal crossed 17 chunk boundaries, covered 134.608 world units and 11 distinct chunks, revisited five benchmark chunks, held exactly 25 visible chunks, and ended at 49 desired / 49 resident / zero queued.
+- Runtime-owned evidence finalized 11 of 17 receipts after exactly 30 stable frames; six faster crossings superseded earlier receipts cleanly. The minimum literal prehistory was 250.4 ms and the slowest completion was 915.5 ms.
+- Every completed receipt held zero visible-missing frames. The worst off-camera resident-halo fill occupied 28 frames; 55/55 receipt revisit comparisons matched, and six live landmark IDs had zero duplicate or transform mismatch.
+- Receipt timing provenance covered 2 inherited-completed, 1 inherited-inflight, and 84 newly started builds; exact worker/commit maxima were 83.1 ms off-main-thread and 0.5 ms on-main-thread.
+- Recorded zero sampled missing-ground episodes, continuity failures, revisit digest mismatches, console/page/request/crash errors, or long tasks across 7,141 measured frames.
+- Final rendering ledger: 43 calls, 14,652 triangles, 63 geometries, one texture, 11 programs, 88 objects, 71 meshes, one InstancedMesh, four live materials, 96 allocated chip slots, and zero active at the final sample.
+- Visually inspected both final benchmark frames and three source-controlled 1600 by 900 proof captures. The Gate, road, Crown, court, Wayfarer, lighting, shadows, and continuous terrain read without a finite edge.
+- Exact numbers and runtime-owned receipt evidence are recorded in `docs/HANDOFF.md`; benchmark output remains ignored.
+
 ### Next update
 
-Re-run Wave 1 acceptance after the input buffer lands, then start a fresh visual critic on the actual running traversal and repair only its single highest-leverage presentation gap.
+Complete only the final diff, AppleDouble, staged-path, and coherent local-commit audit. Do not push without owner approval or begin the player-action/grapple slice.

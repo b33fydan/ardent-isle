@@ -48,7 +48,7 @@ export function createIsleLighting(
   const group = new Group();
   group.name = 'Ardent/MaritimeLightRig';
 
-  const key = new DirectionalLight(0xffd4a0, 3.1);
+  const key = new DirectionalLight(0xffd3a2, 2.65);
   key.name = 'Ardent/WarmKey';
   key.position.set(-16, 28, 12);
   key.castShadow = true;
@@ -63,11 +63,11 @@ export function createIsleLighting(
   key.shadow.normalBias = 0.025;
   key.shadow.radius = 2;
 
-  const fill = new DirectionalLight(0x7da4b8, 0.9);
+  const fill = new DirectionalLight(0x88afba, 1.2);
   fill.name = 'Ardent/CoolFill';
   fill.position.set(14, 9, -18);
 
-  const ambient = new HemisphereLight(0xa7c1bd, 0x18272c, 1.05);
+  const ambient = new HemisphereLight(0xb6ccc2, 0x2d4142, 1.45);
   ambient.name = 'Ardent/SkyGroundAmbient';
 
   key.target.name = 'Ardent/WarmKeyTarget';

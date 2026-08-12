@@ -18,6 +18,16 @@ export interface ChunkBuildPayload {
   digest: string;
   buildMs: number;
   stats: Record<string, number>;
+  ownedLandmarks: Array<{
+    id: string;
+    ownerChunk: ChunkCoord;
+    worldAnchor: { x: number; y: number; z: number };
+  }>;
+  workerTimingProvenance?: {
+    milliseconds: number;
+    provenance: 'inherited-inflight' | 'started-during-receipt';
+    receiptId: string | null;
+  };
 }
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
@@ -52,6 +62,11 @@ workerScope.onmessage = (event: MessageEvent<ChunkBuildRequest>) => {
     digest,
     buildMs: performance.now() - startedAt,
     stats: { ...stats },
+    ownedLandmarks: chunk.landmarks.map((landmark) => ({
+      id: landmark.id,
+      ownerChunk: { ...landmark.ownerChunk },
+      worldAnchor: { ...landmark.anchor },
+    })),
   };
   workerScope.postMessage(payload, [
     positions.buffer,
@@ -72,4 +87,3 @@ function digestArrays(...arrays: Array<Float32Array | Uint32Array>): string {
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
-

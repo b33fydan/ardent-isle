@@ -9,14 +9,16 @@ export const VOXEL_MATERIAL_ROLES = [
   "stone",
   "pale-stone",
   "dark-stone",
+  "cinder-stone",
   "dark-wood",
   "leaf",
   "ember",
 ] as const;
 
 export type VoxelMaterialRole = (typeof VOXEL_MATERIAL_ROLES)[number];
-export type TerrainBiome = "meadow" | "heath" | "wood" | "shoal" | "ruin";
+export type TerrainSurfaceRegion = "meadow" | "heath" | "wood" | "shoal" | "ruin";
 export type BlockerKind = "tree" | "boulder" | "landmark";
+export type LandmarkProminence = "major" | "secondary";
 export type WorldSeed = number | string;
 
 export interface ChunkCoord {
@@ -38,7 +40,7 @@ export interface WorldCell extends CellCoord {
   /** Count of solid terrain voxels. The walkable terrain plane is at this Y. */
   readonly height: number;
   readonly surface: VoxelMaterialRole;
-  readonly biome: TerrainBiome;
+  readonly surfaceRegion: TerrainSurfaceRegion;
   readonly path: boolean;
   readonly blocker: Exclude<BlockerKind, "landmark"> | null;
   readonly landmarkId: string | null;
@@ -55,6 +57,8 @@ export interface LandmarkBlock {
 export interface LandmarkDefinition {
   readonly id: string;
   readonly title: string;
+  /** Major landmarks may influence camera/HUD framing; secondary ones author the route. */
+  readonly prominence: LandmarkProminence;
   readonly anchor: CellCoord;
   /** Inclusive X/Z offsets whose terrain is authored by the stamp. */
   readonly footprint: Readonly<{
@@ -97,4 +101,3 @@ export interface VoxelSample {
 }
 
 export type VoxelSampler = (worldX: number, y: number, worldZ: number) => VoxelSample | null;
-

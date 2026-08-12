@@ -1,17 +1,22 @@
 // @ts-nocheck -- Node 22 strips test types; browser dependencies do not ship @types/node.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 
 import {
   CHUNK_SIZE,
   LANDMARKS,
+  PRESENTATION_ROUTE_POINTS,
   WORLD_CHUNKS_PER_AXIS,
+  WORLD_MAX_CELL_EXCLUSIVE,
+  WORLD_MIN_CELL,
   WorldStateStore,
   chunkKey,
   enumerateWorldChunks,
   generateChunk,
   getChunkCell,
   getInteriorCells,
+  isPathCell,
   sampleVoxel,
   sampleWorldCell,
   worldToChunk,
@@ -25,12 +30,19 @@ import {
 
 const SEED = "world-foundation-smoke";
 
-test("finite world is 15x15 chunks and negative coordinates map without drift", () => {
+test("finite world enumerates its square footprint without coordinate drift", () => {
   const chunks = enumerateWorldChunks();
   assert.equal(chunks.length, WORLD_CHUNKS_PER_AXIS ** 2);
   assert.deepEqual(worldToChunk(-1, -1), { x: -1, z: -1 });
   assert.deepEqual(worldToLocal(-1, -1), { x: CHUNK_SIZE - 1, z: CHUNK_SIZE - 1 });
   assert.equal(new Set(chunks.map(chunkKey)).size, chunks.length);
+});
+
+test("representative traversal retains terrain beyond the 1600x900 camera footprint", () => {
+  const representativeTravel = 65;
+  const cameraCoverageEnvelope = 38;
+  assert.ok(WORLD_MIN_CELL <= -representativeTravel - cameraCoverageEnvelope);
+  assert.ok(WORLD_MAX_CELL_EXCLUSIVE > representativeTravel + cameraCoverageEnvelope);
 });
 
 test("chunk generation is independent of load order", () => {
@@ -76,6 +88,16 @@ test("authored landmarks have stable unique ownership while stamps cross seams",
   assert.deepEqual(new Set(ownedIds), new Set(LANDMARKS.map((landmark) => landmark.id)));
 
   for (const landmark of LANDMARKS) {
+    const blockCoordinates = landmark.blocks.map((block) => `${block.dx}:${block.dy}:${block.dz}`);
+    assert.equal(
+      new Set(blockCoordinates).size,
+      blockCoordinates.length,
+      `${landmark.id} must not contain duplicate authored voxel coordinates`,
+    );
+    for (const block of landmark.blocks) {
+      assert.ok(block.dx >= landmark.footprint.minX && block.dx <= landmark.footprint.maxX);
+      assert.ok(block.dz >= landmark.footprint.minZ && block.dz <= landmark.footprint.maxZ);
+    }
     const owner = worldToChunk(landmark.anchor.x, landmark.anchor.z);
     const ownerChunk = generated.find((chunk) => chunk.key === chunkKey(owner));
     assert.ok(ownerChunk?.landmarks.some((instance) => instance.id === landmark.id));
@@ -98,6 +120,121 @@ test("authored landmarks have stable unique ownership while stamps cross seams",
       landmark.anchor.z + firstBlock.dz,
     );
     assert.equal(voxel?.landmarkId, landmark.id);
+  }
+});
+
+test("presentation route gives spawn and the two-chunk destination distinct landmark silhouettes", () => {
+  const gate = LANDMARKS.find((landmark) => landmark.id === "weeping-gate");
+  const bell = LANDMARKS.find((landmark) => landmark.id === "hollow-bell");
+  assert.ok(gate);
+  assert.ok(bell);
+  assert.ok(Math.hypot(gate.anchor.x, gate.anchor.z) < 13, "gate should dominate the spawn tableau");
+  assert.ok(
+    Math.hypot(bell.anchor.x - 24, bell.anchor.z - 24) < 8,
+    "bell should dominate the positive two-chunk tableau",
+  );
+  assert.ok(Math.max(...gate.blocks.map((block) => block.dy)) >= 8);
+  assert.ok(Math.max(...bell.blocks.map((block) => block.dy)) >= 8);
+  assert.notEqual(
+    JSON.stringify(gate.blocks.map(({ dx, dy, dz }) => [dx, dy, dz])),
+    JSON.stringify(bell.blocks.map(({ dx, dy, dz }) => [dx, dy, dz])),
+  );
+
+  const routeViews = [
+    { x: 0.5, z: 0.5, landmarkId: "ash-stair" },
+    { x: 12.5, z: 8.5, landmarkId: "salt-coil" },
+    { x: 24.5, z: 18.5, landmarkId: "shuttered-choir" },
+  ] as const;
+  const secondary = LANDMARKS.filter((landmark) => landmark.prominence === "secondary");
+  assert.deepEqual(secondary.map((landmark) => landmark.id), routeViews.map((view) => view.landmarkId));
+  assert.equal(new Set(secondary.map((landmark) => chunkKey(worldToChunk(
+    landmark.anchor.x,
+    landmark.anchor.z,
+  )))).size, routeViews.length);
+
+  for (const view of routeViews) {
+    const expected = secondary.find((landmark) => landmark.id === view.landmarkId);
+    assert.ok(expected);
+    const distance = Math.hypot(expected.anchor.x - view.x, expected.anchor.z - view.z);
+    assert.ok(distance < 13, `${expected.id} should read in its 1600x900 route view`);
+    const nearest = [...secondary].sort((a, b) => (
+      Math.hypot(a.anchor.x - view.x, a.anchor.z - view.z) -
+      Math.hypot(b.anchor.x - view.x, b.anchor.z - view.z)
+    ))[0];
+    assert.equal(nearest?.id, expected.id);
+  }
+
+  const silhouettes = new Set(secondary.map((landmark) => JSON.stringify(
+    landmark.blocks.map(({ dx, dy, dz }) => [dx, dy, dz]),
+  )));
+  assert.equal(silhouettes.size, secondary.length);
+  assert.ok(
+    Math.max(...LANDMARKS.find((landmark) => landmark.id === "shuttered-choir")!.blocks.map((block) => block.dy)) >= 4,
+    "the final folding screen must be tall enough to conceal part of the onward road",
+  );
+
+  for (const point of PRESENTATION_ROUTE_POINTS.slice(1, -1)) {
+    const collision = sampleHeightfieldCollision(SEED, point.x + 0.5, point.z + 0.5);
+    assert.equal(collision.blocked, false, `authored route point ${point.x},${point.z} must stay walkable`);
+  }
+});
+
+test("post-Gate route sustains one deterministic boundary-two destination and walkable cleft", () => {
+  const crown = LANDMARKS.find((landmark) => landmark.id === "cinder-crown");
+  assert.ok(crown);
+  assert.equal(crown.prominence, "major");
+
+  const postGateMajors = LANDMARKS.filter((landmark) => (
+    landmark.prominence === "major" && landmark.anchor.x < -8 && landmark.anchor.z < -8
+  ));
+  assert.deepEqual(postGateMajors.map((landmark) => landmark.id), ["cinder-crown"]);
+
+  const crownChunk = worldToChunk(crown.anchor.x, crown.anchor.z);
+  assert.deepEqual(crownChunk, { x: -3, z: -3 });
+  assert.ok(
+    Math.max(Math.abs(crownChunk.x), Math.abs(crownChunk.z)) > 2,
+    "the destination must remain outside the 5x5 spawn-visible chunk set",
+  );
+  assert.ok(
+    Math.hypot(crown.anchor.x - -24, crown.anchor.z - -19) < 12,
+    "the crown must dominate the second post-Gate chunk tableau",
+  );
+
+  const occupiedX = crown.blocks.map((block) => block.dx);
+  const occupiedZ = crown.blocks.map((block) => block.dz);
+  assert.ok(Math.max(...occupiedX) - Math.min(...occupiedX) >= 14);
+  assert.ok(Math.max(...occupiedZ) - Math.min(...occupiedZ) >= 11);
+  assert.ok(Math.max(...crown.blocks.map((block) => block.dy)) >= 10);
+  assert.ok(crown.blocks.some((block) => block.dz <= -4 && block.dy >= 7), "rear crown plane");
+  assert.ok(crown.blocks.some((block) => block.dz >= -1 && block.dz <= 3), "middle shoulder plane");
+  assert.ok(crown.blocks.some((block) => block.dz >= 5), "foreground witness plane");
+
+  const shape = JSON.stringify(crown.blocks.map(({ dx, dy, dz, solid }) => [dx, dy, dz, solid]));
+  assert.equal(crown.blocks.length, 304);
+  assert.equal(
+    createHash("sha256").update(shape).digest("hex"),
+    "6bfdc11c22692e16af64a6d6f0a1a65fa7b78c7016ae8747ac0bbbe878cbc81a",
+    "the Crown topology may change only through the pinned sightline repair",
+  );
+  assert.ok(crown.blocks.some((block) => block.material === "cinder-stone"));
+  assert.ok(crown.blocks.every((block) => block.material !== "cinder-stone" || block.dy > 0));
+
+  const routeToGate = PRESENTATION_ROUTE_POINTS.slice(0, 7);
+  for (let index = 0; index < routeToGate.length - 1; index += 1) {
+    const start = routeToGate[index]!;
+    const end = routeToGate[index + 1]!;
+    assert.ok(
+      Math.hypot(end.x - start.x, end.z - start.z) < 11,
+      `post-Gate route segment ${index} must not leave an unreadable gap`,
+    );
+  }
+
+  for (let z = crown.anchor.z + crown.footprint.minZ; z <= crown.anchor.z + crown.footprint.maxZ; z += 1) {
+    for (let x = crown.anchor.x + crown.footprint.minX; x <= crown.anchor.x + crown.footprint.maxX; x += 1) {
+      if (!isPathCell(x, z)) continue;
+      const collision = sampleHeightfieldCollision(SEED, x + 0.5, z + 0.5);
+      assert.equal(collision.blocked, false, `Cinder Crown road cleft ${x},${z} must stay open`);
+    }
   }
 });
 

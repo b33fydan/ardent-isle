@@ -22,11 +22,17 @@ export class HeightfieldTerrainProbe implements TerrainProbe {
   constructor(
     private readonly seed: WorldSeed,
     private readonly perf?: PerfMonitor,
-  ) {}
+  ) {
+    // Five cells are sampled for each clearance-aware move probe. The count is
+    // reported as the direct active-neighborhood walk-cell footprint rather
+    // than inventing a separate collision-proxy structure.
+    this.perf?.setCollisionWalkCellCount(PROBE_DIRECTIONS.length);
+  }
 
   getHeight(worldX: number, worldZ: number): number {
     const startedAt = performance.now();
     const sample = sampleHeightfieldCollision(this.seed, worldX, worldZ);
+    this.perf?.recordCollisionActivity(1, false);
     this.perf?.record('collision', performance.now() - startedAt);
     return sample.insideWorld ? sample.groundY : 0;
   }
@@ -39,6 +45,7 @@ export class HeightfieldTerrainProbe implements TerrainProbe {
     const startedAt = performance.now();
     const direct = this.tryMove(from, desired.x, desired.z, radius, this.directResult);
     if (direct !== null) {
+      this.perf?.recordCollisionActivity(PROBE_DIRECTIONS.length, false);
       this.perf?.record('collision', performance.now() - startedAt);
       return this.result.set(direct.x, direct.y, direct.z);
     }
@@ -48,6 +55,7 @@ export class HeightfieldTerrainProbe implements TerrainProbe {
     const xDistance = xOnly ? Math.abs(xOnly.x - from.x) : 0;
     const zDistance = zOnly ? Math.abs(zOnly.z - from.z) : 0;
     const selected = xDistance >= zDistance ? xOnly : zOnly;
+    this.perf?.recordCollisionActivity(PROBE_DIRECTIONS.length * 3, true);
     this.perf?.record('collision', performance.now() - startedAt);
     return selected
       ? this.result.set(selected.x, selected.y, selected.z)

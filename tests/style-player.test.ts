@@ -2,26 +2,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Mesh } from 'three';
+import { GreaterDepth, Mesh } from 'three';
 
-import { PlayerView } from '../src/player/PlayerView.ts';
+import {
+  PlayerView,
+  WAYFARER_PRESENTATION_SCALE,
+} from '../src/player/PlayerView.ts';
 import { CuboidGeometryCache, createVoxelMaterials } from '../src/style/index.ts';
 
 test('Wayfarer silhouette uses only strict cuboids and shared resources', () => {
+  assert.equal(WAYFARER_PRESENTATION_SCALE, 1.3);
   const cache = new CuboidGeometryCache();
   const materials = createVoxelMaterials();
-  const player = new PlayerView({ material: materials.voxel, geometryCache: cache });
+  const player = new PlayerView({
+    material: materials.voxel,
+    occlusionMaterial: materials.occludedWayfarer,
+    geometryCache: cache,
+  });
   let meshCount = 0;
+  let cueCount = 0;
 
   player.traverse((child) => {
     if (!(child instanceof Mesh)) return;
     meshCount += 1;
     assert.equal(child.geometry.type, 'BoxGeometry');
-    assert.equal(child.material, materials.voxel);
     assert.equal(child.userData.strictVoxel, true);
+    if (child.userData.occlusionCue === 'greater-depth-only') {
+      cueCount += 1;
+      assert.equal(child.material, materials.occludedWayfarer);
+      assert.equal(child.castShadow, false);
+      assert.equal(child.receiveShadow, false);
+      assert.equal(child.renderOrder, 1_000);
+    } else {
+      assert.equal(child.material, materials.voxel);
+    }
   });
 
   assert.ok(meshCount >= 12, 'silhouette should read as a constructed figure');
+  assert.equal(cueCount, 4, 'only mask, torso, and both boots receive depth cues');
   assert.ok(cache.size < meshCount, 'geometry roles should be shared between parts');
   assert.equal(player.getObjectByName('Ardent/Wayfarer/LeftArmPivot')?.children.length, 1);
 
@@ -29,6 +47,48 @@ test('Wayfarer silhouette uses only strict cuboids and shared resources', () => 
   assert.ok(cache.size > 0, 'the caller-owned cache remains caller-owned');
   cache.dispose();
   materials.dispose();
+});
+
+test('Wayfarer occlusion cues are depth-only clones with caller-owned resources', () => {
+  const cache = new CuboidGeometryCache();
+  const materials = createVoxelMaterials();
+  const player = new PlayerView({
+    material: materials.voxel,
+    occlusionMaterial: materials.occludedWayfarer,
+    geometryCache: cache,
+  });
+
+  assert.equal(materials.occludedWayfarer.depthTest, true);
+  assert.equal(materials.occludedWayfarer.depthWrite, false);
+  assert.equal(materials.occludedWayfarer.depthFunc, GreaterDepth);
+  assert.equal(materials.occludedWayfarer.transparent, true);
+  assert.equal(materials.occludedWayfarer.polygonOffset, true);
+  assert.equal(materials.occludedWayfarer.polygonOffsetFactor, -32);
+  assert.equal(materials.occludedWayfarer.polygonOffsetUnits, -32);
+
+  const cues: Mesh[] = [];
+  player.traverse((child) => {
+    if (child instanceof Mesh && child.userData.occlusionCue === 'greater-depth-only') cues.push(child);
+  });
+  assert.equal(cues.length, 4);
+  for (const cue of cues) {
+    const sourceName = cue.name.replace('/OcclusionCue', '');
+    const source = player.getObjectByName(sourceName);
+    assert.ok(source instanceof Mesh, `${sourceName} source should exist`);
+    assert.equal(cue.geometry, source.geometry, 'cue must share source geometry');
+    assert.notEqual(cue.material, source.material, 'cue must not mutate the normal material');
+  }
+
+  let materialDisposeCount = 0;
+  materials.occludedWayfarer.addEventListener('dispose', () => {
+    materialDisposeCount += 1;
+  });
+  player.dispose();
+  assert.equal(materialDisposeCount, 0, 'PlayerView does not own the shared cue material');
+  assert.ok(cache.size > 0, 'PlayerView does not own the shared cuboid cache');
+  cache.dispose();
+  materials.dispose();
+  assert.equal(materialDisposeCount, 1, 'the shared material set disposes the cue once');
 });
 
 test('Wayfarer gait articulates pivots and follows an absolute heading', () => {

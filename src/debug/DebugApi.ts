@@ -1,4 +1,11 @@
 import type { PerfSnapshot } from '../perf/PerfMonitor.ts';
+import type { ChunkTransitionLedger, WorldViewStats } from '../app/WorldView.ts';
+
+export interface InstrumentationSnapshot {
+  performance: PerfSnapshot;
+  streaming: WorldViewStats;
+  transitions: ChunkTransitionLedger;
+}
 
 export interface ArdentTextState {
   mode: 'intro' | 'exploring' | 'error';
@@ -26,6 +33,7 @@ export interface ArdentTextState {
 export interface ArdentDebugApi {
   getState(): ArdentTextState;
   getMetrics(): PerfSnapshot;
+  getInstrumentation(): InstrumentationSnapshot;
   resetMetrics(): void;
   startPlaying(): void;
   teleport(worldX: number, worldZ: number): void;

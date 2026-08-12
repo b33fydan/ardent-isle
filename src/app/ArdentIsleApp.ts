@@ -7,12 +7,18 @@ import {
   WebGLRenderer,
 } from 'three';
 
-import { IsoFollowCamera } from '../camera/IsoFollowCamera.ts';
+import {
+  IsoFollowCamera,
+  resolveTallLandmarkCameraLift,
+} from '../camera/IsoFollowCamera.ts';
 import { installDebugApi, type ArdentTextState } from '../debug/DebugApi.ts';
 import { PerfMonitor } from '../perf/PerfMonitor.ts';
 import { DebugPlayerMotor } from '../player/DebugPlayerMotor.ts';
 import { Input } from '../player/Input.ts';
-import { PlayerView } from '../player/PlayerView.ts';
+import {
+  PlayerView,
+  WAYFARER_PRESENTATION_SCALE,
+} from '../player/PlayerView.ts';
 import {
   ARDENT_PALETTE,
   CuboidGeometryCache,
@@ -31,7 +37,7 @@ import {
 import { GameLoop } from './GameLoop.ts';
 import { createIsleBackdrop } from './IsleBackdrop.ts';
 import { HeightfieldTerrainProbe } from './TerrainProbe.ts';
-import { WorldView } from './WorldView.ts';
+import { WorldView, type TransitionPlayerState } from './WorldView.ts';
 
 const STATE_STORAGE_KEY = 'ardent-isle.slice-1.world-state';
 
@@ -59,6 +65,7 @@ export class ArdentIsleApp {
   private readonly locationName: HTMLElement;
   private readonly perfPanel: HTMLElement | null;
   private readonly interpolatedPosition = new Vector3();
+  private readonly cameraAnchor = new Vector3();
   private readonly params = new URLSearchParams(window.location.search);
   private readonly deterministic = this.params.get('test') === '1';
   private readonly autoPlay = this.params.get('play') === '1' || this.params.get('benchmark') === '1';
@@ -97,8 +104,8 @@ export class ArdentIsleApp {
     this.perf = new PerfMonitor(this.renderer);
     this.scene.background = new Color(ARDENT_PALETTE.deepSea);
     this.lighting = createIsleLighting(this.scene, {
-      fogNear: 34,
-      fogFar: 82,
+      fogNear: 30,
+      fogFar: 68,
       shadowRadius: 25,
       shadowMapSize: 2048,
     });
@@ -114,14 +121,19 @@ export class ArdentIsleApp {
       radius: 0.32,
     });
     this.motor.spawn(0.5, 0.5);
-    this.player = new PlayerView({ material: this.materials.voxel, geometryCache: this.geometryCache });
+    this.player = new PlayerView({
+      material: this.materials.voxel,
+      occlusionMaterial: this.materials.occludedWayfarer,
+      geometryCache: this.geometryCache,
+    });
+    this.player.scale.setScalar(WAYFARER_PRESENTATION_SCALE);
     this.scene.add(this.player);
     this.chips = new VoxelChipPool({ material: this.materials.voxel, capacity: 96 });
     this.scene.add(this.chips.object);
     this.motor.onFootstep((position) => {
       this.chips.burst({ origin: position, role: 'moss', seed: Math.floor(this.elapsedSeconds * 1000), count: 3, force: 0.8 });
     });
-    this.camera.snap(this.motor.position);
+    this.camera.snap(this.resolveCameraAnchor());
     this.world.update(this.motor.position.x, this.motor.position.z);
     this.lastChunkKey = chunkKey(worldToChunk(Math.floor(this.motor.position.x), Math.floor(this.motor.position.z)));
 
@@ -138,6 +150,11 @@ export class ArdentIsleApp {
     installDebugApi({
       getState: () => this.getTextState(),
       getMetrics: () => this.perf.snapshot(),
+      getInstrumentation: () => ({
+        performance: this.perf.snapshot(),
+        streaming: this.world.getStats(),
+        transitions: this.world.getTransitionLedger(),
+      }),
       resetMetrics: () => this.perf.reset(),
       startPlaying: () => this.startPlaying(),
       teleport: (x, z) => this.teleport(x, z),
@@ -188,6 +205,20 @@ export class ArdentIsleApp {
         Math.floor(this.motor.position.z),
       ));
       if (currentChunk !== this.lastChunkKey) {
+        const previousChunk = this.lastChunkKey;
+        const beforeCrossing = this.toTransitionPlayer(this.motor.previousPosition);
+        const [previousChunkX = beforeCrossing.chunkX, previousChunkZ = beforeCrossing.chunkZ] = previousChunk
+          .split(':')
+          .map(Number);
+        beforeCrossing.chunkX = previousChunkX;
+        beforeCrossing.chunkZ = previousChunkZ;
+        this.world.beginChunkTransition(
+          previousChunk,
+          currentChunk,
+          beforeCrossing,
+          this.toTransitionPlayer(this.motor.position),
+          performance.now(),
+        );
         this.crossedBoundaries += 1;
         this.lastChunkKey = currentChunk;
         this.stateStore.setCellState(
@@ -210,7 +241,7 @@ export class ArdentIsleApp {
     });
     this.chips.update(fixedSeconds);
     this.backdrop.update(this.elapsedSeconds);
-    this.camera.update(this.motor.position, this.motor.velocity, fixedSeconds);
+    this.camera.update(this.resolveCameraAnchor(), this.motor.velocity, fixedSeconds);
     this.lighting.follow(this.camera.focus);
   }
 
@@ -221,6 +252,7 @@ export class ArdentIsleApp {
     this.motor.getInterpolated(alpha, this.interpolatedPosition);
     this.player.position.copy(this.interpolatedPosition);
     this.perf.measure('renderSubmit', () => this.renderer.render(this.scene, this.camera.camera));
+    this.world.noteRenderedFrame(this.toTransitionPlayer(this.motor.position), nowMs);
     this.frameCounter += 1;
 
     if (this.frameCounter % 20 === 0) {
@@ -234,12 +266,30 @@ export class ArdentIsleApp {
     let objects = 0;
     let meshes = 0;
     let instancedMeshes = 0;
+    let visibleInstanceCapacity = 0;
+    let usedInstances = 0;
+    const materials = new Set<unknown>();
     this.scene.traverse((object) => {
       objects += 1;
       if (object instanceof Mesh) meshes += 1;
-      if (object instanceof InstancedMesh) instancedMeshes += 1;
+      if (object instanceof Mesh) {
+        const meshMaterials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of meshMaterials) materials.add(material);
+      }
+      if (object instanceof InstancedMesh) {
+        instancedMeshes += 1;
+        if (object.visible) visibleInstanceCapacity += object.instanceMatrix.count;
+        usedInstances += object === this.chips.mesh ? this.chips.activeCount : object.count;
+      }
     });
-    this.perf.setSceneCounts({ objects, meshes, instancedMeshes });
+    this.perf.setSceneCounts({
+      objects,
+      meshes,
+      instancedMeshes,
+      visibleInstanceCapacity,
+      usedInstances,
+      uniqueMaterials: materials.size,
+    });
   }
 
   private updateLocation(): void {
@@ -248,6 +298,7 @@ export class ArdentIsleApp {
     let nearestName = 'The Unlit Road';
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (const landmark of LANDMARKS) {
+      if (landmark.prominence !== 'major') continue;
       const distance = Math.hypot(x - landmark.anchor.x, z - landmark.anchor.z);
       if (distance < nearestDistance) {
         nearestDistance = distance;
@@ -312,10 +363,57 @@ export class ArdentIsleApp {
     };
   }
 
+  private toTransitionPlayer(position: Readonly<Vector3>): TransitionPlayerState {
+    const chunk = worldToChunk(Math.floor(position.x), Math.floor(position.z));
+    return {
+      worldX: round(position.x),
+      worldY: round(position.y),
+      worldZ: round(position.z),
+      chunkX: chunk.x,
+      chunkZ: chunk.z,
+    };
+  }
+
   private teleport(worldX: number, worldZ: number): void {
     this.motor.spawn(worldX, worldZ);
-    this.camera.snap(this.motor.position);
+    const teleportedPlayer = this.toTransitionPlayer(this.motor.position);
+    this.world.cancelActiveTransition('debug-teleport', teleportedPlayer);
+    this.lastChunkKey = chunkKey({ x: teleportedPlayer.chunkX, z: teleportedPlayer.chunkZ });
+    this.camera.snap(this.resolveCameraAnchor());
     this.world.update(worldX, worldZ);
+  }
+
+  /**
+   * Frame the nearest authored destination with the player when it is close
+   * enough to matter. This is composition only: world and player coordinates
+   * remain untouched and the camera never snaps between landmarks.
+   */
+  private resolveCameraAnchor(): Vector3 {
+    this.cameraAnchor.copy(this.motor.position);
+    let nearest = LANDMARKS[0];
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const landmark of LANDMARKS) {
+      if (landmark.prominence !== 'major') continue;
+      const distance = Math.hypot(
+        landmark.anchor.x - this.motor.position.x,
+        landmark.anchor.z - this.motor.position.z,
+      );
+      if (distance < nearestDistance) {
+        nearest = landmark;
+        nearestDistance = distance;
+      }
+    }
+    if (!nearest || nearestDistance >= 24) return this.cameraAnchor;
+    const maxAuthoredDy = Math.max(...nearest.blocks.map((block) => block.dy));
+    this.cameraAnchor.y += resolveTallLandmarkCameraLift(maxAuthoredDy, nearestDistance);
+    // Far landmarks receive more shared frame space; once the player reaches
+    // one, the pull relaxes so the Wayfarer remains the readable focal point.
+    if (nearestDistance > 0.001) {
+      const pull = Math.min(6.5, Math.max(1.5, nearestDistance - 4));
+      this.cameraAnchor.x += ((nearest.anchor.x - this.motor.position.x) / nearestDistance) * pull;
+      this.cameraAnchor.z += ((nearest.anchor.z - this.motor.position.z) / nearestDistance) * pull;
+    }
+    return this.cameraAnchor;
   }
 
   private async runTraversal(): Promise<Record<string, unknown>> {
@@ -327,7 +425,13 @@ export class ArdentIsleApp {
     await holdKey('KeyD', 5_000);
     await holdKey('KeyS', 5_000);
     const after = this.getTextState();
-    return { before, after, metrics: this.perf.snapshot(), streaming: this.world.getStats() };
+    return {
+      before,
+      after,
+      metrics: this.perf.snapshot(),
+      streaming: this.world.getStats(),
+      transitions: this.world.getTransitionLedger(),
+    };
   }
 
   private readonly resize = (): void => {

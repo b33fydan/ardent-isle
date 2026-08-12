@@ -25,20 +25,48 @@ import type {
   ChunkData,
   LandmarkDefinition,
   LandmarkInstance,
-  TerrainBiome,
+  TerrainSurfaceRegion,
   VoxelMaterialRole,
   VoxelSample,
   WorldCell,
   WorldSeed,
 } from "./types.ts";
 
-const PATH_POINTS = Object.freeze([
-  Object.freeze({ x: -72, z: 38 }),
-  Object.freeze({ x: -25, z: -19 }),
+export const PRESENTATION_ROUTE_POINTS = Object.freeze([
+  Object.freeze({ x: -48, z: -38 }),
+  Object.freeze({ x: -42, z: -35 }),
+  Object.freeze({ x: -34, z: -33 }),
+  Object.freeze({ x: -32, z: -26 }),
+  Object.freeze({ x: -27, z: -21 }),
+  Object.freeze({ x: -23, z: -16 }),
+  Object.freeze({ x: -16, z: -14 }),
+  Object.freeze({ x: -8, z: -8 }),
   Object.freeze({ x: 0, z: 0 }),
-  Object.freeze({ x: 35, z: 24 }),
-  Object.freeze({ x: 74, z: -42 }),
+  Object.freeze({ x: 7, z: 5 }),
+  Object.freeze({ x: 11, z: 7 }),
+  Object.freeze({ x: 10, z: 11 }),
+  Object.freeze({ x: 12, z: 14 }),
+  Object.freeze({ x: 21, z: 14 }),
+  Object.freeze({ x: 28, z: 20 }),
+  Object.freeze({ x: 34, z: 22 }),
+  Object.freeze({ x: 37, z: 23 }),
+  Object.freeze({ x: 41, z: 25 }),
+  Object.freeze({ x: 67, z: 42 }),
 ]);
+
+function requireLandmark(id: string): LandmarkDefinition {
+  const landmark = LANDMARKS.find((candidate) => candidate.id === id);
+  if (!landmark) throw new Error(`${id} landmark definition is required`);
+  return landmark;
+}
+
+const CINDER_CROWN = requireLandmark("cinder-crown");
+
+const CINDER_CROWN_SOLID_BASE_COLUMNS: ReadonlySet<string> = new Set(
+  CINDER_CROWN.blocks
+    .filter((block) => block.dy === 0 && block.solid)
+    .map((block) => `${block.dx}:${block.dz}`),
+);
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -64,9 +92,9 @@ function distanceSquaredToSegment(
 }
 
 export function isPathCell(worldX: number, worldZ: number): boolean {
-  for (let index = 0; index < PATH_POINTS.length - 1; index += 1) {
-    const start = PATH_POINTS[index];
-    const end = PATH_POINTS[index + 1];
+  for (let index = 0; index < PRESENTATION_ROUTE_POINTS.length - 1; index += 1) {
+    const start = PRESENTATION_ROUTE_POINTS[index];
+    const end = PRESENTATION_ROUTE_POINTS[index + 1];
     if (!start || !end) continue;
     if (distanceSquaredToSegment(worldX, worldZ, start.x, start.z, end.x, end.z) <= 1.2) {
       return true;
@@ -94,29 +122,102 @@ export function sampleRawTerrainHeight(seed: WorldSeed, worldX: number, worldZ: 
 }
 
 export function landmarkBaseY(seed: WorldSeed, landmark: LandmarkDefinition): number {
-  return sampleRawTerrainHeight(seed, landmark.anchor.x, landmark.anchor.z);
+  // Authored forms occupy raised, walkable shelves rather than sitting on the
+  // procedural field like scattered props.
+  return clamp(
+    sampleRawTerrainHeight(seed, landmark.anchor.x, landmark.anchor.z) + 2,
+    MIN_TERRAIN_HEIGHT,
+    MAX_TERRAIN_HEIGHT,
+  );
 }
 
-function sampleHeight(seed: WorldSeed, worldX: number, worldZ: number): number {
+function distanceToLandmarkFootprint(
+  worldX: number,
+  worldZ: number,
+  landmark: LandmarkDefinition,
+): number {
+  const dx = worldX - landmark.anchor.x;
+  const dz = worldZ - landmark.anchor.z;
+  const gapX = Math.max(landmark.footprint.minX - dx, 0, dx - landmark.footprint.maxX);
+  const gapZ = Math.max(landmark.footprint.minZ - dz, 0, dz - landmark.footprint.maxZ);
+  return Math.max(gapX, gapZ);
+}
+
+function isCinderCrownCourtExclusion(worldX: number, worldZ: number): boolean {
+  const dx = worldX - CINDER_CROWN.anchor.x;
+  const dz = worldZ - CINDER_CROWN.anchor.z;
+  return isPathCell(worldX, worldZ) || CINDER_CROWN_SOLID_BASE_COLUMNS.has(`${dx}:${dz}`);
+}
+
+function sampleCinderCrownCourtHeight(seed: WorldSeed, worldX: number, worldZ: number): number {
+  const baseY = landmarkBaseY(seed, CINDER_CROWN);
+  const dx = worldX - CINDER_CROWN.anchor.x;
+  const dz = worldZ - CINDER_CROWN.anchor.z;
+  const diagonal = dx - dz;
+  const inCourtWedge = dz >= -1 && dz <= 6 && diagonal >= -7 && diagonal <= -2;
+  if (!inCourtWedge || isCinderCrownCourtExclusion(worldX, worldZ)) return baseY;
+
+  const onWedgeBoundary = dz === -1 || dz === 6 || diagonal === -7 || diagonal === -2;
+  const besideRaisedCauseway = ([
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const).some(([offsetX, offsetZ]) =>
+    isCinderCrownCourtExclusion(worldX + offsetX, worldZ + offsetZ),
+  );
+  return baseY - (onWedgeBoundary || besideRaisedCauseway ? 1 : 2);
+}
+
+function sampleAuthoredHeight(seed: WorldSeed, worldX: number, worldZ: number): number {
   const landmark = landmarkAtCell(worldX, worldZ);
-  if (landmark) return landmarkBaseY(seed, landmark);
+  if (landmark) {
+    if (landmark.id === CINDER_CROWN.id) {
+      return sampleCinderCrownCourtHeight(seed, worldX, worldZ);
+    }
+    return landmarkBaseY(seed, landmark);
+  }
 
   const rawHeight = sampleRawTerrainHeight(seed, worldX, worldZ);
-  if (!isPathCell(worldX, worldZ)) return rawHeight;
-
-  // A path may trim a sharp voxel lip by one layer, but never changes the stable base input.
-  const neighborhoodAverage = Math.round(
-    (rawHeight +
-      sampleRawTerrainHeight(seed, worldX - 1, worldZ) +
-      sampleRawTerrainHeight(seed, worldX + 1, worldZ) +
-      sampleRawTerrainHeight(seed, worldX, worldZ - 1) +
-      sampleRawTerrainHeight(seed, worldX, worldZ + 1)) /
-      5,
-  );
-  return clamp(neighborhoodAverage, rawHeight - 1, rawHeight + 1);
+  for (const candidate of LANDMARKS) {
+    const distance = distanceToLandmarkFootprint(worldX, worldZ, candidate);
+    if (distance <= 2) return landmarkBaseY(seed, candidate) - 1;
+    if (distance <= 4) return landmarkBaseY(seed, candidate) - 2;
+    if (distance <= 6) {
+      const shelf = landmarkBaseY(seed, candidate) - 3;
+      return clamp(rawHeight, shelf - 1, shelf + 1);
+    }
+  }
+  return rawHeight;
 }
 
-function sampleBiome(seed: WorldSeed, worldX: number, worldZ: number, landmarkId: string | null): TerrainBiome {
+function sampleHeight(
+  seed: WorldSeed,
+  worldX: number,
+  worldZ: number,
+): number {
+  const authoredHeight = sampleAuthoredHeight(seed, worldX, worldZ);
+  if (!isPathCell(worldX, worldZ)) return authoredHeight;
+
+  // A path may trim a sharp voxel lip by one layer while retaining the authored
+  // shelves that make the two approaches readable and traversable.
+  const neighborhoodAverage = Math.round(
+    (authoredHeight +
+      sampleAuthoredHeight(seed, worldX - 1, worldZ) +
+      sampleAuthoredHeight(seed, worldX + 1, worldZ) +
+      sampleAuthoredHeight(seed, worldX, worldZ - 1) +
+      sampleAuthoredHeight(seed, worldX, worldZ + 1)) /
+      5,
+  );
+  return clamp(neighborhoodAverage, authoredHeight - 1, authoredHeight + 1);
+}
+
+function sampleSurfaceRegion(
+  seed: WorldSeed,
+  worldX: number,
+  worldZ: number,
+  landmarkId: string | null,
+): TerrainSurfaceRegion {
   if (landmarkId) return "ruin";
   const edgeDistance = Math.min(
     worldX - WORLD_MIN_CELL,
@@ -127,14 +228,14 @@ function sampleBiome(seed: WorldSeed, worldX: number, worldZ: number, landmarkId
   if (edgeDistance < 11) return "shoal";
   const moisture = valueNoise2D(seed, worldX, worldZ, 27, "biome-moisture");
   const exposure = valueNoise2D(seed, worldX, worldZ, 41, "biome-exposure");
-  if (moisture > 0.62) return "wood";
-  if (exposure > 0.64) return "heath";
+  if (moisture > 0.7) return "wood";
+  if (exposure > 0.74) return "heath";
   return "meadow";
 }
 
-function surfaceFor(biome: TerrainBiome, path: boolean): VoxelMaterialRole {
+function surfaceFor(surfaceRegion: TerrainSurfaceRegion, path: boolean): VoxelMaterialRole {
   if (path) return "path";
-  switch (biome) {
+  switch (surfaceRegion) {
     case "heath":
       return "heath";
     case "wood":
@@ -142,7 +243,7 @@ function surfaceFor(biome: TerrainBiome, path: boolean): VoxelMaterialRole {
     case "shoal":
       return "sand";
     case "ruin":
-      return "moss";
+      return "stone";
     case "meadow":
       return "grass";
   }
@@ -161,21 +262,21 @@ export function sampleWorldCell(
   const landmark = landmarkAtCell(worldX, worldZ);
   const landmarkId = landmark?.id ?? null;
   const path = isPathCell(worldX, worldZ);
-  const biome = sampleBiome(seed, worldX, worldZ, landmarkId);
+  const surfaceRegion = sampleSurfaceRegion(seed, worldX, worldZ, landmarkId);
 
   let blocker: WorldCell["blocker"] = null;
   if (!path && !landmark) {
     const featureRoll = hashUnit(seed, worldX, worldZ, "feature-kind");
-    if (biome === "wood" && featureRoll > 0.88) blocker = "tree";
-    else if (biome !== "shoal" && featureRoll < 0.025) blocker = "boulder";
+    if (surfaceRegion === "wood" && featureRoll > 0.955) blocker = "tree";
+    else if (surfaceRegion !== "shoal" && featureRoll < 0.008) blocker = "boulder";
   }
 
   return Object.freeze({
     x: worldX,
     z: worldZ,
     height: sampleHeight(seed, worldX, worldZ),
-    surface: surfaceFor(biome, path),
-    biome,
+    surface: surfaceFor(surfaceRegion, path),
+    surfaceRegion,
     path,
     blocker,
     landmarkId,
@@ -239,6 +340,14 @@ function sampleLandmarkVoxel(
   for (const landmark of LANDMARKS) {
     const dx = worldX - landmark.anchor.x;
     const dz = worldZ - landmark.anchor.z;
+    if (
+      dx < landmark.footprint.minX ||
+      dx > landmark.footprint.maxX ||
+      dz < landmark.footprint.minZ ||
+      dz > landmark.footprint.maxZ
+    ) {
+      continue;
+    }
     const baseY = landmarkBaseY(seed, landmark);
     const found = landmark.blocks.find(
       (candidate) => candidate.dx === dx && candidate.dz === dz && baseY + candidate.dy === y,
@@ -327,4 +436,3 @@ export function owningChunkForCell(worldX: number, worldZ: number): ChunkCoord |
   if (!isCellInWorld(worldX, worldZ)) return null;
   return worldToChunk(worldX, worldZ);
 }
-

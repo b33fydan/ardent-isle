@@ -11,8 +11,11 @@ import {
   type PaletteRole,
 } from '../style/index.ts';
 
+export const WAYFARER_PRESENTATION_SCALE = 1.3;
+
 export interface PlayerViewOptions {
   readonly material: Material;
+  readonly occlusionMaterial?: Material;
   readonly geometryCache?: CuboidGeometryCache;
 }
 
@@ -60,6 +63,7 @@ export class PlayerView extends Group {
     const torso = this.#part(options.material, 'ember', [0.68, 0.74, 0.44], 'Torso');
     torso.position.y = 1.13;
     this.#motionRoot.add(torso);
+    this.#addOcclusionCue(torso, options.occlusionMaterial);
 
     const mantle = this.#part(options.material, 'ochre', [0.78, 0.18, 0.52], 'Mantle');
     mantle.position.set(0, 1.43, 0.015);
@@ -68,6 +72,7 @@ export class PlayerView extends Group {
     const head = this.#part(options.material, 'saltFoam', [0.49, 0.48, 0.46], 'Mask');
     head.position.y = 1.79;
     this.#motionRoot.add(head);
+    this.#addOcclusionCue(head, options.occlusionMaterial);
 
     const brow = this.#part(options.material, 'wetSlate', [0.4, 0.1, 0.07], 'MaskBrow', false);
     brow.position.set(0, 1.82, -0.25);
@@ -106,6 +111,8 @@ export class PlayerView extends Group {
     footLeft.position.set(-0.2, 0.12, -0.04);
     footRight.position.set(0.2, 0.12, -0.04);
     this.#motionRoot.add(footLeft, footRight);
+    this.#addOcclusionCue(footLeft, options.occlusionMaterial);
+    this.#addOcclusionCue(footRight, options.occlusionMaterial);
   }
 
   update(deltaSeconds: number, pose: PlayerLocomotionPose): void {
@@ -181,5 +188,25 @@ export class PlayerView extends Group {
     pivot.add(mesh);
     return pivot;
   }
-}
 
+  /**
+   * Clone only the geometry/transform needed for the occluded readability cue.
+   * The GreaterDepth material supplied by the style kernel makes these meshes
+   * fail wherever their normal counterpart is already visible, so this is not
+   * an always-on glow or a second visible character.
+   */
+  #addOcclusionCue(source: Mesh, material: Material | undefined): void {
+    if (material === undefined) return;
+    const cue = new Mesh(source.geometry, material);
+    cue.name = `${source.name}/OcclusionCue`;
+    cue.position.copy(source.position);
+    cue.quaternion.copy(source.quaternion);
+    cue.scale.copy(source.scale);
+    cue.castShadow = false;
+    cue.receiveShadow = false;
+    cue.renderOrder = 1_000;
+    cue.userData.strictVoxel = true;
+    cue.userData.occlusionCue = 'greater-depth-only';
+    this.#motionRoot.add(cue);
+  }
+}

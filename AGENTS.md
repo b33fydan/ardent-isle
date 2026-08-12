@@ -55,7 +55,7 @@ Do not implement combat, grapple, crafting, Hallucinations, Drift, day/night, Ge
 - Never copy AgentVille's Game, GameUI, GridManager, Tile, Skill Forge, curriculum, teaching UI, work orders, NPC simulation, farm persistence, or fixed camera/grid architecture.
 - Never commit anything from AgentVille's assets/megavoxpack_local_preview directory. MEGAVOX models are local licensed material and prohibited here.
 - Do not add a dependency, network call, telemetry, account, API key, runtime model, or CDN asset.
-- Do not commit node_modules, dist, captures unless explicitly selected, generated caches, or AppleDouble sidecars.
+- Do not commit node_modules, dist, generated caches, or AppleDouble sidecars. Only the explicitly selected, visually inspected 1600 by 900 Ardent proof captures under `public/captures/` may be committed; rejected experiments and third-party comparison media remain ignored.
 - On the external volume, prefix copy/install commands with COPYFILE_DISABLE=1 where applicable and audit for sidecars before staging.
 - Preserve unrelated owner changes. Stage narrowly. Do not push without owner approval.
 

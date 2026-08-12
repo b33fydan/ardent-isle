@@ -29,9 +29,10 @@ function close(actual: number, expected: number, epsilon = 1e-6): void {
 
 test('palette exposes stable maritime and mineral roles', () => {
   assert.equal(ARDENT_PALETTE.deepSea, 0x194447);
-  assert.equal(ARDENT_PALETTE.seaGlass, 0x6f9c87);
+  assert.equal(ARDENT_PALETTE.seaGlass, 0x78977a);
   assert.equal(ARDENT_PALETTE.basalt, 0x17272c);
-  assert.equal(ARDENT_PALETTE.quartz, 0xbab8a5);
+  assert.equal(ARDENT_PALETTE.wetSlate, 0x2c4348);
+  assert.equal(ARDENT_PALETTE.quartz, 0xc7c2a8);
   assert.ok(Object.keys(ARDENT_PALETTE).length >= 16);
   assert.deepEqual(CUBOID_FACE_TINT, {
     top: 1,

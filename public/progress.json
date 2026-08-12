@@ -1,12 +1,12 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-11T17:31:06-04:00",
+  "updatedAt": "2026-08-12T00:24:00-04:00",
   "branch": "codex/world-style-foundation",
   "stage": {
     "kicker": "Slice 0 / Slice 1",
-    "title": "First runtime critique in repair",
-    "summary": "The real entry, deterministic world, worker streaming, and two-boundary automation are running. Wave 1 found a production tap-buffer hard failure; that single gap is with a focused builder before visual parity polish resumes.",
-    "percent": 56
+    "title": "Slice 0/1 handoff ready",
+    "summary": "The accepted Wave 12 world is frozen. Forty-six focused tests, production input, visually inspected captures, and a runtime-owned 120-second headed Metal proof all pass. Eleven exact receipts finalized after 30 stable frames with zero visible-missing frames, digest mismatch, duplicate landmark, or transform mismatch. Only the final source-hygiene and local-commit audit remains; no later slice has begun.",
+    "percent": 100
   },
   "mission": "Prove strict-voxel beauty, deterministic chunk streaming, stable traversal, two authored landmarks, and honest 1600 by 900 browser performance before building later game systems.",
   "scope": {
@@ -43,67 +43,72 @@
     },
     {
       "label": "Strict-voxel style",
-      "status": "active",
-      "detail": "Requires automated contracts plus inspection of the rendered face values, palette, lighting, and silhouettes."
+      "status": "pass",
+      "detail": "Automated contracts pass and the inspected 1600 × 900 route views preserve strict cuboids, shared face values, readable shadows, and distinct landmark silhouettes."
     },
     {
       "label": "Chunk lifecycle",
       "status": "pass",
-      "detail": "17 focused tests pass; worker-built chunks returned complete visible sets with zero digest failures."
+      "detail": "46 focused tests pass; worker-built chunks returned complete visible sets and exact runtime-owned transition receipts with zero digest failures."
     },
     {
       "label": "Cross-boundary stability",
-      "status": "active",
-      "detail": "The held-key harness crossed eight boundaries with zero continuity failures, but Wave 1 exposed lost quick taps in production input."
+      "status": "pass",
+      "detail": "The final production-key run crossed 17 boundaries through 11 distinct chunks. Eleven receipts completed after exactly 30 stable render frames, six were superseded by faster crossings, and none remained active."
     },
     {
       "label": "No visible outer edge",
-      "status": "pending",
-      "detail": "A fresh reviewer must inspect both starting and traversal views."
+      "status": "pass",
+      "detail": "The footprint is now 21 × 21 chunks. A 67-cell north run crossed six boundaries with 25/49 chunks, zero missing/continuity errors, and no terrain/void edge."
     },
     {
       "label": "1600 × 900 performance",
-      "status": "pending",
-      "detail": "Record frame percentiles, renderer counts, collision cost, active chunks, and transition spikes."
+      "status": "pass",
+      "detail": "Headed Chrome 151 on Apple M4 Metal, 1600 × 900, 120.008 s: final rolling 60.00 FPS, 18.3 ms p95, 43 calls, 14,652 triangles, and zero measured interval above 25 ms."
     },
     {
       "label": "Fresh critic comparison",
+      "status": "pass",
+      "detail": "Review protocol completed honestly: official Tunic remained the stronger blind reference. Fresh whole-slice review accepted Wave 12 for this bounded proof and rejected further comparison-frame terrain surgery as harmful overfitting."
+    },
+    {
+      "label": "Source hygiene and local commit",
       "status": "active",
-      "detail": "Wave 1 failed on reliable production traversal; a focused input-buffer repair is in progress."
+      "detail": "Runtime, build, dependency, and provenance evidence pass. Final diff, AppleDouble, staged-path, and coherent local-commit audit remains pending and is not falsely claimed."
     }
   ],
   "metrics": [
     {
       "label": "Frame time p50",
-      "value": null,
+      "value": 16.7,
       "unit": "ms",
       "target": "Target ≤ 16.7 ms",
-      "status": "pending"
+      "status": "pass"
     },
     {
       "label": "Frame time p95",
-      "value": null,
+      "value": 18.3,
       "unit": "ms",
       "target": "Report actual",
-      "status": "pending"
+      "status": "pass"
     },
     {
       "label": "Draw calls",
-      "value": 40,
+      "value": 43,
       "unit": "",
       "target": "Measured at 1600 × 900",
       "status": "pass"
     },
     {
       "label": "Triangles",
-      "value": 15976,
+      "value": 14652,
       "unit": "",
       "target": "Measured at 1600 × 900",
       "status": "pass"
     },
     {
       "label": "Scene objects",
-      "value": 83,
+      "value": 88,
       "unit": "",
       "target": "Instances counted separately",
       "status": "pass"
@@ -112,41 +117,253 @@
       "label": "Active chunks",
       "value": 25,
       "unit": "",
-      "target": "Desired = resident",
+      "target": "25 visible / 49 settled resident",
       "status": "pass"
     },
     {
       "label": "Collision p95",
-      "value": 0.3,
+      "value": 1,
       "unit": "ms",
       "target": "Production movement path",
-      "status": "active"
+      "status": "pass"
     },
     {
-      "label": "Missing-ground frames",
+      "label": "Sampled missing-ground episodes",
       "value": 0,
       "unit": "",
       "target": "Target 0",
+      "status": "pass"
+    },
+    {
+      "label": "Stable transition receipts",
+      "value": 11,
+      "unit": "",
+      "target": "30 stable frames; 0 visible-missing",
       "status": "pass"
     }
   ],
   "critics": [
     {
+      "scope": "Whole-slice rollback sanity",
+      "round": 16,
+      "status": "competitive",
+      "verdict": "KEEP WAVE12 AND FINALIZE. Gate, Road, causeway, Crown, and upper court read as one coherent traversable strict-voxel place; Waves 13–15 made the supporting field visibly worse.",
+      "biggestGap": "Quiet procedural upper-field content remains below Tunic's authored density, but it is a later content-depth opportunity rather than a Slice 0/1 streaming or world-edge defect."
+    },
+    {
+      "scope": "Blind official-Tunic visual / no-return sectional experiment",
+      "round": 15,
+      "status": "revise",
+      "verdict": "Tunic wins. Removing the explicit depth return cured one rail, but large sage slabs still show recurring sawtooth perimeters and the far diagnostic rises to 10,456 triangles / 42 calls.",
+      "biggestGap": "Rejected and rolled back: global sectional fields made normal supporting terrain read like tiled finite returns."
+    },
+    {
+      "scope": "Blind official-Tunic visual / asymmetric sectional experiment",
+      "round": 14,
+      "status": "revise",
+      "verdict": "Tunic wins. The asymmetric replacement remains legible as a bounded collar or trench rather than natural place topology.",
+      "biggestGap": "Rejected and rolled back: the generated terrain cut competes with the player, causeway, and Crown hierarchy."
+    },
+    {
+      "scope": "Blind official-Tunic visual / sectional depth",
+      "round": 13,
+      "status": "revise",
+      "verdict": "RIGHT (Tunic) wins. Ardent passes the numeric top-plane width gate but the two uniform terrain bands read as mechanical zipper rails.",
+      "biggestGap": "Replace repetitive parallel bands with two connected asymmetric terrain faces, keep every span below 533 pixels, and stay within +100 triangles at 41 calls."
+    },
+    {
+      "scope": "Blind official-Tunic visual / repaired upper court",
+      "round": 12,
+      "status": "revise",
+      "verdict": "LEFT (Tunic) wins. Ardent passes the full natural player, causeway, two court tiers, Gate, streaming, and Metal-performance checks.",
+      "biggestGap": "The broad upper terrain field lacks authored sectional depth; add two connected strict-voxel elevation breaks so no uninterrupted top-plane run exceeds one third of the viewport."
+    },
+    {
+      "scope": "Blind official-Tunic visual / integrated Gate and court",
+      "round": 11,
+      "status": "revise",
+      "verdict": "RIGHT (Tunic) wins. Ardent passes the repaired Gate and court route technically, but the close Crown arrival loses player-route-landmark hierarchy.",
+      "biggestGap": "At the upper-court stop near (-35.3,-30.7), canopy and Crown mass obscure the player and flatten the two-tier causeway arrival read."
+    },
+    {
+      "scope": "Blind official-Tunic visual / live Gate truth",
+      "round": 10,
+      "status": "revise",
+      "verdict": "LEFT (Tunic) wins the anonymous frame. Ardent then completed five clean boundaries by detour, but a straight W hold stalled on a solid stone placed on the marked Gate road.",
+      "biggestGap": "The visibly open ochre Gate centerline contradicts collision at world (-5,-5); fresh hold-only W must pass the threshold without steering."
+    },
+    {
+      "scope": "Blind official-Tunic visual / environmental layering",
+      "round": 9,
+      "status": "revise",
+      "verdict": "RIGHT (Tunic) wins. Ardent then completed five real-key transitions with 25 active chunks, zero settled queue, zero continuity/page/request failures, and no visible edge.",
+      "biggestGap": "The existing deterministic material memory is too subtle at gameplay scale; broad ground and Crown mid/dark faces still resolve as nearly uniform fills."
+    },
+    {
+      "scope": "Blind official-Tunic visual / material memory",
+      "round": 8,
+      "status": "revise",
+      "verdict": "LEFT (Tunic) wins. Ardent's full Crown silhouette, player, route, streaming, and console state hold, but the environment still reads materially flatter and less finished.",
+      "biggestGap": "Uniform fields and crushed dark masses flatten depth; the same batched strict-voxel geometry needs deterministic surface history and readable internal planes."
+    },
+    {
+      "scope": "Blind official-Tunic visual / Cinder Crown reveal",
+      "round": 7,
+      "status": "revise",
+      "verdict": "RIGHT (Tunic) wins. Ardent's runtime reaches the new destination cleanly, but the named reveal crops its silhouette and does not separate the player decisively.",
+      "biggestGap": "Destination focal hierarchy: full Crown headroom, player/ground value separation, and a route spanning foreground, midground, and background must land together."
+    },
+    {
+      "scope": "Blind official-Tunic visual / post-Gate route",
+      "round": 6,
+      "status": "revise",
+      "verdict": "LEFT (Tunic) wins. Ardent's opening, streaming, camera, and voxel consistency hold, but the later route does not sustain the opening's authored hierarchy.",
+      "biggestGap": "The natural continuation through the Gate runs southwest while every later landmark sits on the opposite branch, leaving the second-boundary frame sparse and destinationless."
+    },
+    {
+      "scope": "Whole-slice coherence",
+      "round": 4,
+      "status": "revise",
+      "verdict": "Streaming, camera continuity, and the repaired boundary held, but opaque forest/monument foregrounds can completely hide the moving Wayfarer.",
+      "biggestGap": "Player readability through foreground occlusion; the final polish must preserve a strict-voxel head/torso/contact cue without an always-on glow."
+    },
+    {
+      "scope": "Blind official-Tunic visual / long traversal",
+      "round": 3,
+      "status": "revise",
+      "verdict": "LEFT (Tunic) wins for richer near/mid/far hierarchy, player/world scale, depth, and route hooks.",
+      "biggestGap": "A long north traversal exposed the finite square coast as a massive diagonal terrain/teal-void border."
+    },
+    {
+      "scope": "Authored mystery hierarchy",
+      "round": 2,
+      "status": "competitive",
+      "verdict": "The major monuments now hand off through three distinct secondary route beats, including a partially concealed onward road.",
+      "biggestGap": "Resolved: the final Shuttered Choir was moved beside the Bell so it no longer disappears behind it."
+    },
+    {
+      "scope": "Authored focal hierarchy",
+      "round": 1,
+      "status": "revise",
+      "verdict": "Visual hard failure: both traversed views read as the same flat mauve board without a compelling destination.",
+      "biggestGap": "No dominant landmark/player hierarchy; repeated cubes and parallel trenches overwhelm authored mystery."
+    },
+    {
       "scope": "First world / style comparison",
       "round": 1,
-      "status": "fail",
+      "status": "revise",
       "verdict": "Hard failure: the critic could not complete production-key traversal across two boundaries.",
       "biggestGap": "Quick real key presses can fall between fixed updates, so input animates without dependable translation."
     },
     {
       "scope": "Whole-slice coherence",
       "round": 0,
-      "status": "pending",
-      "verdict": "Awaiting a two-boundary traversal of the integrated result.",
-      "biggestGap": "Player, camera, chunks, landmarks, lighting, and fog have not yet been judged together."
+      "status": "competitive",
+      "verdict": "Superseded by the completed whole-slice Wave 16 review after repeated production-key traversal and visual inspection.",
+      "biggestGap": "Resolved for this slice: integrated player, camera, chunks, landmarks, lighting, fog, and finite-world coverage now have runtime evidence."
     }
   ],
   "updates": [
+    {
+      "at": "2026-08-12T00:24:00-04:00",
+      "title": "Runtime-owned final ledger passes",
+      "detail": "Forty-six tests and the 120.008-second headed Metal proof pass. The run held 60.00 FPS / 18.3 ms p95 at 1600 × 900, crossed 17 boundaries, and finalized 11 exact 30-stable-frame receipts with a 250.4 ms minimum prehistory, zero visible-missing frames, 55/55 equal receipt revisit comparisons, and zero runtime/browser failures. Final source hygiene and the local commit remain pending."
+    },
+    {
+      "at": "2026-08-11T23:10:00-04:00",
+      "title": "Wave 12 restored; world art frozen",
+      "detail": "All Wave 13–15 sectional constants, samplers, wrappers, and the untracked focused test are gone. Forty tests, production build, and diff-check pass. A fresh whole-slice reviewer chose KEEP WAVE12 AND FINALIZE; clean-install and final evidence gates are now active."
+    },
+    {
+      "at": "2026-08-11T22:20:00-04:00",
+      "title": "Wave 13 rejects uniform section rails",
+      "detail": "The 407-pixel width metric passes and Metal remains 60.07 FPS, but the fresh critic sees repetitive zipper rails and the +216-triangle delta exceeds the preferred budget. One asymmetric heightfield replacement is now active."
+    },
+    {
+      "at": "2026-08-11T21:00:00-04:00",
+      "title": "Wave 12 passes sightline; sectional depth is next",
+      "detail": "The fresh critic passed the exact upper-court repair and a five-boundary headed-Metal route at 59.94 FPS / 18.5 ms p95. Its sole rejection is the uninterrupted upper terrain sheet; one deterministic heightfield-only builder is active."
+    },
+    {
+      "at": "2026-08-11T20:50:00-04:00",
+      "title": "Upper-court sightline passes; Wave 12 is live",
+      "detail": "The full production-key upper stop now shows the natural Wayfarer, causeway, and both court tiers together. The Crown loses exactly six voxels / twelve triangles; 40 tests and the build pass. A fresh blind critic locked Tunic and is traversing the frozen repair now."
+    },
+    {
+      "at": "2026-08-11T20:39:47-04:00",
+      "title": "Wave 11 isolates the upper-court sightline",
+      "detail": "Headed Metal proof clears the Gate in 1.905 seconds and completes five boundaries at 59.41 FPS / 18.4 ms p95 with no errors. The one remaining verdict gap is visual: at the upper Crown stop, the full player, causeway, and both court tiers do not read together."
+    },
+    {
+      "at": "2026-08-11T20:29:39-04:00",
+      "title": "Gate and Crown depth pass; Wave 11 is live",
+      "detail": "Hold-only W clears the Gate in 2.027 seconds. The deterministic Crown court adds exactly 100 triangles and a real four-boundary route remains 25/0/continuity0/errors0 at 59.09 FPS. Thirty-nine tests pass; a fresh blind/live whole-slice critic is active."
+    },
+    {
+      "at": "2026-08-11T20:18:41-04:00",
+      "title": "Wave 10 passes material bands and finds one collision lie",
+      "detail": "A fresh critic passed the three coherent ground/Crown bands, five-boundary streaming, player visibility, and finite-edge checks. Its one rejection is a solid processional cuboid on the Gate centerline; one focused relocation plus one independent Crown-depth polish are now in progress."
+    },
+    {
+      "at": "2026-08-11T19:57:40-04:00",
+      "title": "Wave 9 route is clean; stronger visible bands required",
+      "detail": "The fresh critic reached (-31.323,-27.399) after five real-key transitions with 25 active chunks, zero settled queue, no continuity/page/request failures, and 59.66 FPS mean / 18.5 ms p95 on Apple M4 Metal. Its one remaining rejection is that the technically correct weathering is still too subtle at normal viewing scale."
+    },
+    {
+      "at": "2026-08-11T19:45:23-04:00",
+      "title": "Material memory passes; Blind Wave 9 remains demanding",
+      "detail": "Exposed-face world-coordinate weathering and one Crown-local mid-slate band preserve the 310-block digest, 2,520-triangle topology, draw architecture, and worker time. Thirty-five tests pass. The fresh anonymous critic still chose Tunic and is now traversing Ardent to name one dominant remaining gap."
+    },
+    {
+      "at": "2026-08-11T19:24:44-04:00",
+      "title": "Wave 8 isolated material memory",
+      "detail": "A normal-WASD Crown run crossed six boundaries with 25 active chunks, zero queue, and no continuity or app errors. The fresh blind critic confirmed framing is repaired, then named only the uniform field/crushed-mass material treatment as the remaining gap."
+    },
+    {
+      "at": "2026-08-11T19:12:00-04:00",
+      "title": "Cinder Crown focal repair passes builder acceptance",
+      "detail": "A deterministic tall-landmark camera lift, 1.30 Wayfarer scale, and modest wet-slate value lift preserve the Gate while fully framing the Crown. Normal-entry production WASD reached (-29.408,-23.760) after six transitions with 25 active chunks, zero queue, and no continuity, page, or request failure."
+    },
+    {
+      "at": "2026-08-11T19:00:49-04:00",
+      "title": "Cinder Crown route passes; reveal framing does not",
+      "detail": "A normal-WASD route reached the new southwest destination after four transitions with 25 active chunks and no errors. Blind Wave 7 still chose Tunic because the Crown is cropped at reveal and the small player merges with the muted terrain value band."
+    },
+    {
+      "at": "2026-08-11T18:43:38-04:00",
+      "title": "Blind Wave 6 isolated a route-authoring break",
+      "detail": "The player-visibility repair passed a 10-boundary sampled route with clean unobstructed frames. The anonymous comparison still chose Tunic because the Gate's natural southwest continuation has no authored destination; later landmarks are all on the opposite branch."
+    },
+    {
+      "at": "2026-08-11T18:17:43-04:00",
+      "title": "Whole-slice critic isolated player occlusion",
+      "detail": "The repaired world passed the long north edge test. In the Bell/Choir forest, however, the player can move fully behind opaque batched geometry. A dedicated builder is adding only an occluded-only readability treatment."
+    },
+    {
+      "at": "2026-08-11T18:13:00-04:00",
+      "title": "Finite boundary removed from the proof route",
+      "detail": "The deterministic footprint expanded from 15 × 15 to 21 × 21 chunks while live budgets stayed 25 visible and 49 resident. Real keys reached chunk (0,-6): six crossings, 38 draws, 8,690 triangles, and no runtime or continuity error."
+    },
+    {
+      "at": "2026-08-11T18:08:49-04:00",
+      "title": "Blind Wave 3 found the finite-world edge",
+      "detail": "Official Tunic media won the anonymous side-by-side. The running Ardent build remained error-free, but a long W/north route exposed the 15 × 15 world boundary as a straight diagonal coast. A coverage builder is repairing only that failure."
+    },
+    {
+      "at": "2026-08-11T17:59:59-04:00",
+      "title": "Three authored route beats inspected",
+      "detail": "Ash Stair, Salt Coil, and Shuttered Choir now create distinct spawn, first-boundary, and Bell-side views. The final route bends through the Choir's open fold to conceal and reveal the destination beyond."
+    },
+    {
+      "at": "2026-08-11T17:39:28-04:00",
+      "title": "Visual critic named the next single gap",
+      "detail": "The live render fails authored focal hierarchy: player and landmarks are not found within two seconds. A dedicated builder is reworking only composition, palette depth, scatter, scale, and landmark silhouettes."
+    },
+    {
+      "at": "2026-08-11T17:36:00-04:00",
+      "title": "Production input gap repaired",
+      "detail": "A three-sample bounded tap latch now preserves between-tick taps. Twenty-two tests pass; the production smoke crossed three chunks with zero continuity failures."
+    },
     {
       "at": "2026-08-11T17:31:06-04:00",
       "title": "Wave 1 returned one hard gap",
@@ -176,15 +393,21 @@
   "captures": [
     {
       "label": "Starting composition · 1600 × 900",
-      "status": "pending",
-      "note": "Must show the player, both landmark identities, layered depth, lighting, and no outer edge.",
-      "href": null
+      "status": "pass",
+      "note": "Full-size inspection confirms the Wayfarer, Weeping Gate, route, layered terrain, lighting, shadows, and no outer edge.",
+      "href": "/captures/ardent-isle-start-1600x900.png"
     },
     {
       "label": "Traversal composition · 1600 × 900",
-      "status": "pending",
-      "note": "Must come after two chunk boundaries and expose no missing ground, duplicates, or coordinate drift.",
-      "href": null
+      "status": "pass",
+      "note": "Production-key destination view after multiple boundaries; full Crown, raised causeway, continuous terrain, and no visible edge.",
+      "href": "/captures/ardent-isle-cinder-crown-1600x900.png"
+    },
+    {
+      "label": "Upper-court composition · 1600 × 900",
+      "status": "pass",
+      "note": "Repaired natural Wayfarer sightline with both recessed court tiers and the authored signal separated from the player.",
+      "href": "/captures/ardent-isle-upper-court-1600x900.png"
     }
   ]
 }
