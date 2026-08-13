@@ -1,8 +1,27 @@
-Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric browser game in Three.js, using independent builder/critic loops and a live progress page. Slice 0/1 is accepted; the owner approved the bounded Slice 2A player/fixed-anchor grapple proof on 2026-08-12.
+Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric browser game in Three.js, using independent builder/critic loops and a live progress page. Slice 0/1 is accepted; Slice 2A is checkpointed; the owner approved bounded Slice 2B grounded combat on 2026-08-13.
 
 # Ardent Isle live build record
 
-Updated: 2026-08-12 13:19 EDT
+Updated: 2026-08-13 14:30 EDT
+
+## Slice 2B start — owner approved
+
+After playing the Slice 2A checkpoint, the owner said, “I like it. Proceed with
+the next slice.” Work now continues on isolated branch
+`codex/player-combat-proof`, leaving the tested Slice 2A branch untouched.
+
+The exact contract is
+`docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md`: one existing-road 4×4 Crown court,
+one grounded strict-voxel enemy, a two-step J/X primary, a K/B directional
+dodge, three fixed health points, and one R2/Space ward grapple that cancels a
+telegraphed strike without pulling either body. The court changes zero terrain
+cells and is pinned to owner chunk `-3:-3` with digest
+`cinder-court-v1:a015d63f`.
+
+Combat implementation, running-build evidence, performance evidence, captures,
+and criticism are pending. The prior critic's uncoached route/action-legibility
+failure remains binding: final Slice 2B acceptance starts at fresh spawn and
+must reach the court through the Retrieval Span without teleport coaching.
 
 ## Owner request, condensed
 

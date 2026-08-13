@@ -1,26 +1,28 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-12T13:19:00-04:00",
-  "branch": "codex/player-grapple-proof",
+  "updatedAt": "2026-08-13T14:30:00-04:00",
+  "branch": "codex/player-combat-proof",
   "stage": {
-    "kicker": "Slice 2A / Evidence closure",
-    "title": "Technical proof passes; critic rejects legibility",
-    "summary": "One hundred seventy-six focused tests, five runnable semantic scenarios, and the final 120-second / 21-receipt Apple-Metal action run pass. Three exact 1600 × 900 captures are selected and inspected. Fresh closure criticism still fails: Tunic wins blind, and the final critic cannot reliably reach the Span uncoached. Native blur and physical-controller evidence remain honestly blocked.",
-    "percent": 97
+    "kicker": "Slice 2B / Grounded combat",
+    "title": "Contract frozen; combat implementation active",
+    "summary": "The owner approved the next bounded proof after playing Slice 2A. Slice 2B adds one primary chain, one directional dodge, one grounded enemy, and one ward grapple interrupt in an existing Crown-road court. The exact court and timings are frozen; implementation and running-build evidence are pending. Slice 2A's route-legibility critic failure remains binding.",
+    "percent": 8
   },
-  "mission": "Make one deterministic fixed-anchor grapple so clear, tactile, and repeatable that the Retrieval Span is fun without combat or reward.",
+  "mission": "Cross the Retrieval Span, defeat one readable grounded foe with attack and dodge, then grapple-strip its ward to cancel one telegraphed strike.",
   "scope": {
     "in": [
       "Accepted Slice 0/1 world, style, streaming, and instrumentation foundation",
-      "Production movement and single-authority player action state contract",
-      "Camera-independent fixed-anchor targeting and controlled pull trajectory",
-      "One cross-chunk Retrieval Span with fall and recovery truth",
+      "Completed Slice 2A movement, fixed-anchor traversal, recovery, and receipts",
+      "One two-step primary chain and one directional collision-safe dodge",
+      "One grounded strict-voxel enemy with one telegraphed close strike",
+      "One fixed ward socket whose grapple cancels and staggers without pulling",
+      "One zero-terrain-edit Crown-road court with persistent defeated state",
       "Keyboard, runtime-receipt, critic, performance, and honest controller acceptance"
     ],
     "out": [
-      "Attack, dodge, combat, enemies, damage, and grapple-combat",
-      "Free swinging, jumping, object pulling, and grapple upgrades",
-      "Crafting and construction",
+      "Second enemies, waves, bosses, ranged combat, weapons, equipment, and lock-on",
+      "Stamina, deep combos, parry, block, jumping, aerial combat, and enemy pulling",
+      "Loot, XP, Tokens, gathering, crafting, and construction",
       "Hallucinations, Drift, and day/night",
       "Generation progression and broader content"
     ]
@@ -29,7 +31,17 @@
     {
       "label": "Repository authority",
       "status": "pass",
-      "detail": "Ardent Isle identity, browser override, bounded mission, and no-push rule are recorded."
+      "detail": "Ardent Isle identity, browser override, bounded Slice 2B mission, and no-push rule are recorded."
+    },
+    {
+      "label": "Slice 2B grounded-combat contract",
+      "status": "pass",
+      "detail": "Owner approval, single-action-authority rules, exact combat timings, zero-terrain-edit court facts, digest a015d63f, strict exclusions, tests, critic gate, and performance budgets are frozen in the new contract."
+    },
+    {
+      "label": "Slice 2B implementation",
+      "status": "pending",
+      "detail": "Pure combat truth, input edges, player integration, enemy view, persistence, receipts, and running-build acceptance are in progress on the isolated combat branch."
     },
     {
       "label": "Provenance boundary",
