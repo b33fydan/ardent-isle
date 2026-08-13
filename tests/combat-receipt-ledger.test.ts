@@ -78,7 +78,7 @@ function primeHistory(ledger, startMs = 0, frameCount = 20) {
   }
 }
 
-function begin(ledger, fixedUpdate = 20, timestampMs = 333.4) {
+function begin(ledger, fixedUpdate = 20, timestampMs = 333.4, overrides = {}) {
   return ledger.beginEncounter({
     fixedUpdate,
     timestampMs,
@@ -98,6 +98,7 @@ function begin(ledger, fixedUpdate = 20, timestampMs = 333.4) {
     stateDigestAfter: `combat-state-after-${fixedUpdate}`,
     chunkSnapshot: CHUNKS,
     residentIntegrity: INTEGRITY,
+    ...overrides,
   });
 }
 
@@ -555,6 +556,13 @@ test("capacity retains 16 receipts and preserves the pinned benchmark", () => {
     settle(ledger, now + 2);
     now += 700;
   }
+  const idsBeforeInvalidBegin = ledger.getLedger().receipts.map((receipt) => receipt.id);
+  assert.throws(() => begin(ledger, 99, now, { inputSource: "none" }), /Unknown production/);
+  assert.deepEqual(
+    ledger.getLedger().receipts.map((receipt) => receipt.id),
+    idsBeforeInvalidBegin,
+    "an invalid begin cannot prune valid completed evidence",
+  );
   ledger.setBenchmarkEncounter("combat-encounter-1");
 
   const extra = begin(ledger, 100, now);

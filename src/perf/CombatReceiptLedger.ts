@@ -575,7 +575,6 @@ export class CombatReceiptLedger {
         `Cannot begin a combat encounter while ${this.activeEncounterReceiptId} is still active`,
       );
     }
-    this.ensureCapacityForNewEncounter();
 
     const fixedUpdate = nonNegativeInteger("Encounter fixedUpdate", input.fixedUpdate);
     const timestampMs = finite("Encounter timestampMs", input.timestampMs);
@@ -594,6 +593,15 @@ export class CombatReceiptLedger {
       input.stateDigestAfter,
     );
 
+    // Validate the full begin payload before capacity pruning so malformed
+    // evidence can never evict a completed receipt.
+    const inputSample = cloneInputSample(fixedUpdate, timestampMs, inputSource, input.edges);
+    const playerPhase = clonePlayerPhaseStamp(input.playerPhase, fixedUpdate, timestampMs);
+    const enemyPhase = cloneEnemyPhaseStamp(input.enemyPhase, fixedUpdate, timestampMs);
+    const chunkSnapshot = cloneChunkSnapshot(input.chunkSnapshot);
+    const residentIntegrity = cloneResidentIntegrity(input.residentIntegrity);
+    this.ensureCapacityForNewEncounter();
+
     this.encounterSequence += 1;
     const id = `combat-encounter-${this.encounterSequence}`;
     const receipt: CombatEncounterReceipt = {
@@ -604,10 +612,10 @@ export class CombatReceiptLedger {
       inputSource,
       fixedUpdates: { started: fixedUpdate, lastUpdated: fixedUpdate, finalized: null },
       timestamps: { aggro: timestampMs, lastUpdated: timestampMs, finalized: null },
-      inputSamples: [cloneInputSample(fixedUpdate, timestampMs, inputSource, input.edges)],
+      inputSamples: [inputSample],
       phases: {
-        player: [clonePlayerPhaseStamp(input.playerPhase, fixedUpdate, timestampMs)],
-        enemy: [cloneEnemyPhaseStamp(input.enemyPhase, fixedUpdate, timestampMs)],
+        player: [playerPhase],
+        enemy: [enemyPhase],
       },
       intents: [],
       events: [aggroEvent],
@@ -616,11 +624,11 @@ export class CombatReceiptLedger {
       socket: null,
       grappleAttempts: [],
       chunks: {
-        aggro: cloneChunkSnapshot(input.chunkSnapshot),
+        aggro: chunkSnapshot,
         defeat: null,
       },
       residentIntegrity: {
-        aggro: cloneResidentIntegrity(input.residentIntegrity),
+        aggro: residentIntegrity,
         defeat: null,
         beforeUnload: null,
         afterReload: null,
@@ -1705,7 +1713,24 @@ function compareStrings(left: string, right: string): number {
 }
 
 function plainEqual(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== "object" || typeof right !== "object") {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left)
+      && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => plainEqual(value, right[index]));
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftRecord).sort(compareStrings);
+  const rightKeys = Object.keys(rightRecord).sort(compareStrings);
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key, index) => (
+      key === rightKeys[index] && plainEqual(leftRecord[key], rightRecord[key])
+    ));
 }
 
 function mutableCopy<T>(source: T): T {
