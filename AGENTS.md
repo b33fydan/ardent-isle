@@ -7,9 +7,10 @@ These instructions apply to the entire repository.
 Resolve conflicts in this order:
 
 1. The owner's latest explicit request.
-2. The bounded Slice 2A mission in this file and
-   docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md.
-3. The completed Slice 0/1 handoff in docs/HANDOFF.md.
+2. The bounded Slice 2B mission in this file and
+   docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md.
+3. The completed Slice 2A contract in
+   docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md and its checkpoint in docs/HANDOFF.md.
 4. docs/PRODUCT_SPEC.md for the wider product vision.
 5. AgentVille only as audited visual reference.
 
@@ -17,26 +18,36 @@ The current platform override is authoritative: Slice 0 and Slice 1 are a Three.
 
 ## Bounded mission
 
-The owner approved implementation of the Slice 2A player/fixed-anchor grapple
-proof on 2026-08-12. `docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md` is the implementation
-contract. The accepted Slice 0/1 runtime remains the foundation.
+After playing the Slice 2A checkpoint, the owner approved the next slice on
+2026-08-13. `docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md` is the implementation
+contract. The completed Slice 0/1 world and Slice 2A player/fixed-anchor grapple
+runtime remain the foundation.
 
 Build only:
 
-- Production ground movement and a single-authority player-action state graph.
-- Deterministic fixed-anchor target selection, cable flight, controlled pull,
-  release, falling, landing, and safe recovery.
-- One authored cross-chunk Retrieval Span on the Gate-to-Crown road.
-- Strict-voxel grapple presentation, bounded camera composition, local audio,
-  controller parity, accessibility, action receipts, and honest performance
-  instrumentation.
+- Extend the single-authority player-action state graph with one short primary
+  chain, one directional dodge, Hitstun, fixed player health, and bounded court
+  recovery.
+- One deterministic grounded strict-voxel enemy with one telegraphed close
+  strike, fixed health, stagger, defeat, and persistent defeated state.
+- One fixed enemy ward socket during a declared tell. Grappling it cancels the
+  attack and creates a stagger opening; it never pulls the enemy or player.
+- One authored, zero-terrain-edit combat court on the existing far-pad-to-Cinder
+  Crown road, with plain chunk-owned facts and idempotent resident evidence.
+- Strict-voxel combat presentation, bounded combat camera ownership, shared
+  local action audio, keyboard/controller parity, receipts, exact text state,
+  and honest performance instrumentation.
+- Full preservation and regression of Slice 2A movement, traversal anchors,
+  outbound/return grapples, release/falling/recovery, accessibility, streaming,
+  receipts, and resource budgets.
 - Focused automated checks, observed keyboard and physical-controller play,
   fresh running-build criticism, exact 1600 by 900 captures, and live progress.
 
-Do not implement attack, dodge, combat, enemies, damage, stamina, grapple-combat,
-free swinging, jumping, object pulling, Tokens, crafting, construction,
-Hallucinations, Drift, day/night, Generation progression, a second environment,
-or broad content systems.
+Do not implement a second enemy, waves, boss, ranged combat, weapons, equipment,
+lock-on, stamina, deep combo trees, parry, block, jumping, aerial combat, enemy
+body pulling, free swinging, object pulling, Tokens, loot, XP, gathering,
+crafting, construction, Hallucinations, Drift, day/night, Generation
+progression, an interior, a second environment, or broad content systems.
 
 ## Visual contract
 
