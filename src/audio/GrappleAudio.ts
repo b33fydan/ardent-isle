@@ -7,6 +7,17 @@ export type GrappleAudioEvent =
   | 'landing'
   | 'recovery';
 
+export type CombatAudioEvent =
+  | 'telegraph'
+  | 'attack'
+  | 'hit'
+  | 'dodge'
+  | 'ward-block'
+  | 'interrupt'
+  | 'defeat';
+
+export type CombatAudioCueToken = string | number;
+
 interface ToneShape {
   readonly frequency: number;
   readonly endFrequency: number;
@@ -22,7 +33,7 @@ export interface GrappleAudioTransition {
 
 export type GrappleAudioContextFactory = () => AudioContext | null;
 
-const TONES: Readonly<Record<GrappleAudioEvent, ToneShape>> = Object.freeze({
+const GRAPPLE_TONES: Readonly<Record<GrappleAudioEvent, ToneShape>> = Object.freeze({
   'candidate-valid': { frequency: 510, endFrequency: 620, duration: 0.075, gain: 0.025, type: 'sine' },
   invalid: { frequency: 145, endFrequency: 110, duration: 0.11, gain: 0.022, type: 'triangle' },
   fire: { frequency: 235, endFrequency: 590, duration: 0.09, gain: 0.035, type: 'square' },
@@ -30,6 +41,16 @@ const TONES: Readonly<Record<GrappleAudioEvent, ToneShape>> = Object.freeze({
   release: { frequency: 330, endFrequency: 170, duration: 0.09, gain: 0.025, type: 'sine' },
   landing: { frequency: 120, endFrequency: 78, duration: 0.16, gain: 0.045, type: 'triangle' },
   recovery: { frequency: 180, endFrequency: 390, duration: 0.24, gain: 0.03, type: 'sine' },
+});
+
+const COMBAT_TONES: Readonly<Record<CombatAudioEvent, ToneShape>> = Object.freeze({
+  telegraph: { frequency: 176, endFrequency: 244, duration: 0.18, gain: 0.025, type: 'triangle' },
+  attack: { frequency: 286, endFrequency: 118, duration: 0.095, gain: 0.034, type: 'sawtooth' },
+  hit: { frequency: 104, endFrequency: 58, duration: 0.085, gain: 0.048, type: 'square' },
+  dodge: { frequency: 468, endFrequency: 268, duration: 0.07, gain: 0.021, type: 'sine' },
+  'ward-block': { frequency: 792, endFrequency: 336, duration: 0.13, gain: 0.032, type: 'square' },
+  interrupt: { frequency: 646, endFrequency: 142, duration: 0.19, gain: 0.043, type: 'triangle' },
+  defeat: { frequency: 154, endFrequency: 52, duration: 0.29, gain: 0.044, type: 'triangle' },
 });
 
 /** Firing and Pulling own the audible cable; Seeking is only a visual preview. */
@@ -52,7 +73,10 @@ export function resolveGrappleAudioTransition(
 export class GrappleAudio {
   private readonly contextFactory: GrappleAudioContextFactory;
   private context: AudioContext | null = null;
+  private actionBus: GainNode | null = null;
   private muted = false;
+  private combatUnlocked = false;
+  private readonly combatCueTokens = new Map<CombatAudioEvent, CombatAudioCueToken>();
   private tensionRequested = false;
   private tensionOscillator: OscillatorNode | null = null;
   private tensionGain: GainNode | null = null;
@@ -63,20 +87,40 @@ export class GrappleAudio {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    this.syncActionBusGain();
     if (muted) this.stopTensionVoice();
     else if (this.tensionRequested) this.startTensionVoice();
   }
 
   unlock(): void {
+    this.combatUnlocked = true;
     const context = this.getContext();
     if (context?.state === 'suspended') void context.resume().catch(() => undefined);
   }
 
   play(event: GrappleAudioEvent): void {
     if (this.muted) return;
+    this.playTone(GRAPPLE_TONES[event]);
+  }
+
+  /**
+   * Play one combat cue through the already-unlocked local action bus.
+   *
+   * Callers pass the event/sequence identity as cueToken. Repeated render-frame
+   * observations of the same truth are consumed once, including while muted,
+   * so unmuting cannot replay stale gameplay feedback.
+   */
+  playCombat(event: CombatAudioEvent, cueToken: CombatAudioCueToken): void {
+    if (Object.is(this.combatCueTokens.get(event), cueToken)) return;
+    this.combatCueTokens.set(event, cueToken);
+    if (!this.combatUnlocked || this.muted) return;
+    this.playTone(COMBAT_TONES[event]);
+  }
+
+  private playTone(shape: ToneShape): void {
     const context = this.getContext();
-    if (!context || context.state !== 'running') return;
-    const shape = TONES[event];
+    const actionBus = this.actionBus;
+    if (!context || !actionBus || context.state !== 'running') return;
     const now = context.currentTime;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -86,7 +130,7 @@ export class GrappleAudio {
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(shape.gain, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + shape.duration);
-    oscillator.connect(gain).connect(context.destination);
+    oscillator.connect(gain).connect(actionBus);
     oscillator.start(now);
     oscillator.stop(now + shape.duration + 0.02);
   }
@@ -103,13 +147,22 @@ export class GrappleAudio {
     this.stopTensionVoice();
     if (this.context) void this.context.close().catch(() => undefined);
     this.context = null;
+    this.actionBus = null;
+    this.combatUnlocked = false;
+    this.combatCueTokens.clear();
   }
 
   private getContext(): AudioContext | null {
     if (this.context) return this.context;
     try {
-      this.context = this.contextFactory();
-      return this.context;
+      const context = this.contextFactory();
+      if (!context) return null;
+      const actionBus = context.createGain();
+      actionBus.gain.setValueAtTime(this.muted ? 0 : 1, context.currentTime);
+      actionBus.connect(context.destination);
+      this.context = context;
+      this.actionBus = actionBus;
+      return context;
     } catch {
       return null;
     }
@@ -118,7 +171,8 @@ export class GrappleAudio {
   private startTensionVoice(): void {
     if (this.tensionOscillator) return;
     const context = this.getContext();
-    if (!context || context.state !== 'running') return;
+    const actionBus = this.actionBus;
+    if (!context || !actionBus || context.state !== 'running') return;
     const now = context.currentTime;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -126,7 +180,7 @@ export class GrappleAudio {
     oscillator.frequency.setValueAtTime(92, now);
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(0.012, now + 0.045);
-    oscillator.connect(gain).connect(context.destination);
+    oscillator.connect(gain).connect(actionBus);
     oscillator.start(now);
     this.tensionOscillator = oscillator;
     this.tensionGain = gain;
@@ -143,6 +197,13 @@ export class GrappleAudio {
     oscillator.stop(now + 0.05);
     this.tensionOscillator = null;
     this.tensionGain = null;
+  }
+
+  private syncActionBusGain(): void {
+    if (!this.context || !this.actionBus) return;
+    const now = this.context.currentTime;
+    this.actionBus.gain.cancelScheduledValues(now);
+    this.actionBus.gain.setValueAtTime(this.muted ? 0 : 1, now);
   }
 }
 

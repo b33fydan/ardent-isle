@@ -10,13 +10,11 @@ import {
 } from 'three';
 
 import {
+  ARDENT_PALETTE,
   GROUNDED_ENEMY_INSTANCE_CAPACITY,
   GROUNDED_ENEMY_PALETTE_ROLES,
   GROUNDED_ENEMY_PART_INDEX,
   GroundedEnemyView,
-} from '../src/style/GroundedEnemyView.ts';
-import {
-  ARDENT_PALETTE,
   createVoxelMaterials,
 } from '../src/style/index.ts';
 

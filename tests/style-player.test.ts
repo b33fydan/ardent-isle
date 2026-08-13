@@ -144,3 +144,144 @@ test('Wayfarer grapple states remain strict-cuboid poses with distinct silhouett
   player.dispose();
   materials.dispose();
 });
+
+test('Wayfarer combat states map to distinct readable poses without new scene resources', () => {
+  const cache = new CuboidGeometryCache();
+  const materials = createVoxelMaterials();
+  const player = new PlayerView({
+    material: materials.voxel,
+    occlusionMaterial: materials.occludedWayfarer,
+    geometryCache: cache,
+  });
+  const motionRoot = player.getObjectByName('Ardent/WayfarerMotion');
+  const leftArm = player.getObjectByName('Ardent/Wayfarer/LeftArmPivot');
+  const rightArm = player.getObjectByName('Ardent/Wayfarer/RightArmPivot');
+  const leftLeg = player.getObjectByName('Ardent/Wayfarer/LeftLegPivot');
+  const rightLeg = player.getObjectByName('Ardent/Wayfarer/RightLegPivot');
+  assert.ok(motionRoot);
+  assert.ok(leftArm);
+  assert.ok(rightArm);
+  assert.ok(leftLeg);
+  assert.ok(rightLeg);
+
+  const objectsBefore = [];
+  const geometriesBefore = new Set();
+  const materialsBefore = new Set();
+  player.traverse((object) => {
+    objectsBefore.push(object);
+    if (!(object instanceof Mesh)) return;
+    geometriesBefore.add(object.geometry);
+    materialsBefore.add(object.material);
+  });
+  const cacheSizeBefore = cache.size;
+
+  for (let update = 0; update < 8; update += 1) {
+    player.update(1 / 60, {
+      moveSpeed: 0,
+      facingRadians: 0,
+      actionState: 'attackwindup',
+      actionProgress: update / 7,
+      attackStep: 1,
+      playerHealth: 3,
+    });
+  }
+  assert.ok(rightArm.rotation.x < leftArm.rotation.x - 0.5, 'step one coils the weapon-side arm');
+  assert.ok(motionRoot.rotation.x > 0, 'windup leans away from the strike');
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    actionState: 'attackactive',
+    actionProgress: 0.5,
+    attackStep: 1,
+    playerHealth: 3,
+  });
+  assert.ok(rightArm.rotation.x < -1.4);
+  assert.ok(leftArm.rotation.x > 0.4);
+  assert.ok(motionRoot.rotation.x < 0, 'active beat commits the center mass forward');
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    actionState: 'attackactive',
+    actionProgress: 0.5,
+    attackStep: 2,
+    playerHealth: 3,
+  });
+  assert.ok(leftArm.rotation.x < -1.4, 'step two reverses the readable strike side');
+  assert.ok(rightArm.rotation.x > 0.4);
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    actionState: 'attackrecovery',
+    actionProgress: 0.5,
+    attackStep: 2,
+    playerHealth: 3,
+  });
+  assert.notEqual(leftLeg.rotation.x, rightLeg.rotation.x);
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    actionState: 'dodging',
+    actionProgress: 0.5,
+    playerHealth: 3,
+  });
+  assert.ok(leftArm.rotation.x > 0.6);
+  assert.ok(leftLeg.rotation.x < -0.4);
+  assert.ok(motionRoot.position.y < 0, 'dodge compresses the silhouette');
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    actionState: 'hitstun',
+    actionProgress: 0.5,
+    playerHealth: 2,
+  });
+  assert.ok(leftArm.rotation.z < -0.4);
+  assert.ok(rightArm.rotation.z > 0.4);
+  assert.ok(motionRoot.rotation.x > 0.25, 'hitstun recoils the center mass');
+
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    grounded: false,
+    actionState: 'recovering',
+    actionProgress: 0.5,
+    playerHealth: 0,
+  });
+  assert.ok(motionRoot.position.y < -0.2, 'zero-health court recovery settles low');
+  assert.ok(motionRoot.rotation.z > 0.3, 'zero-health recovery is not the ordinary fall recovery pose');
+
+  const zeroHealthRotation = motionRoot.rotation.z;
+  player.update(1 / 60, {
+    moveSpeed: 0,
+    facingRadians: 0,
+    grounded: false,
+    actionState: 'recovering',
+    actionProgress: 0.5,
+    playerHealth: 3,
+  });
+  assert.notEqual(motionRoot.rotation.z, zeroHealthRotation);
+  assert.ok(Math.abs(motionRoot.rotation.z) < 0.01, 'ordinary recovery keeps its Slice 2A silhouette');
+
+  const objectsAfter = [];
+  const geometriesAfter = new Set();
+  const materialsAfter = new Set();
+  player.traverse((object) => {
+    objectsAfter.push(object);
+    if (!(object instanceof Mesh)) return;
+    geometriesAfter.add(object.geometry);
+    materialsAfter.add(object.material);
+    assert.equal(object.userData.strictVoxel, true);
+  });
+  assert.deepEqual(objectsAfter, objectsBefore, 'pose updates retain the fixed scene-object set');
+  assert.deepEqual(geometriesAfter, geometriesBefore, 'pose updates allocate no geometry');
+  assert.deepEqual(materialsAfter, materialsBefore, 'pose updates allocate no material');
+  assert.equal(cache.size, cacheSizeBefore);
+
+  player.dispose();
+  cache.dispose();
+  materials.dispose();
+});

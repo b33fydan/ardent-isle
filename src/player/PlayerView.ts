@@ -25,9 +25,28 @@ export interface PlayerLocomotionPose {
   /** Absolute world-space heading around +Y. The figure's forward is -Z. */
   readonly facingRadians: number;
   readonly grounded?: boolean;
-  readonly actionState?: 'grounded' | 'seeking' | 'firing' | 'pulling' | 'landing' | 'falling' | 'recovering';
+  readonly actionState?: PlayerActionPoseState;
   readonly actionProgress?: number;
+  /** One-based primary-chain step. Presentation only; omitted means step one. */
+  readonly attackStep?: 1 | 2;
+  /** Current fixed player health. Zero distinguishes court retry recovery. */
+  readonly playerHealth?: number;
 }
+
+/** Lowercase mirror of PlayerActionState, kept dependency-free for the view. */
+export type PlayerActionPoseState =
+  | 'grounded'
+  | 'seeking'
+  | 'firing'
+  | 'pulling'
+  | 'landing'
+  | 'falling'
+  | 'recovering'
+  | 'attackwindup'
+  | 'attackactive'
+  | 'attackrecovery'
+  | 'dodging'
+  | 'hitstun';
 
 interface LimbPair {
   readonly left: Group;
@@ -120,7 +139,10 @@ export class PlayerView extends Group {
   update(deltaSeconds: number, pose: PlayerLocomotionPose): void {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
     const actionState = pose.actionState ?? (pose.grounded === false ? 'falling' : 'grounded');
-    const grounded = pose.grounded ?? !['pulling', 'falling', 'recovering'].includes(actionState);
+    const grounded = pose.grounded
+      ?? (actionState !== 'pulling' && actionState !== 'falling' && actionState !== 'recovering');
+    const actionProgress = MathUtils.clamp(pose.actionProgress ?? 0, 0, 1);
+    const attackStep = pose.attackStep ?? 1;
     const targetGait = grounded ? MathUtils.clamp(pose.moveSpeed / 4.2, 0, 1) : 0;
     this.#gaitWeight = damp(this.#gaitWeight, targetGait, targetGait > this.#gaitWeight ? 13 : 9, dt);
     this.#time += dt;
@@ -137,11 +159,78 @@ export class PlayerView extends Group {
     this.#arms.right.rotation.x = -stride;
     this.#legs.left.rotation.x = -stride;
     this.#legs.right.rotation.x = stride;
+    this.#arms.left.rotation.z = damp(this.#arms.left.rotation.z, 0, 18, dt);
+    this.#arms.right.rotation.z = damp(this.#arms.right.rotation.z, 0, 18, dt);
+    this.#legs.left.rotation.z = damp(this.#legs.left.rotation.z, 0, 18, dt);
+    this.#legs.right.rotation.z = damp(this.#legs.right.rotation.z, 0, 18, dt);
+    this.#motionRoot.position.z = damp(this.#motionRoot.position.z, 0, 18, dt);
     const capeDrag = 0.08 + this.#gaitWeight * 0.2;
     this.#capeTails.left.rotation.x = capeDrag + Math.sin(this.#gaitPhase - 0.5) * 0.08 * this.#gaitWeight;
     this.#capeTails.right.rotation.x = capeDrag + Math.sin(this.#gaitPhase + 0.35) * 0.07 * this.#gaitWeight;
 
-    if (actionState === 'seeking') {
+    if (actionState === 'attackwindup') {
+      const side = attackStep === 2 ? -1 : 1;
+      this.#arms.left.rotation.x = attackStep === 2 ? -0.92 : 0.18;
+      this.#arms.right.rotation.x = attackStep === 2 ? 0.18 : -0.92;
+      this.#arms.left.rotation.z = -0.18 * side;
+      this.#arms.right.rotation.z = -0.24 * side;
+      this.#legs.left.rotation.x = -0.18;
+      this.#legs.right.rotation.x = 0.24;
+      this.#motionRoot.rotation.x = 0.12;
+      this.#motionRoot.rotation.z = 0.11 * side;
+      this.#motionRoot.position.y -= 0.035;
+    } else if (actionState === 'attackactive') {
+      const side = attackStep === 2 ? -1 : 1;
+      this.#arms.left.rotation.x = attackStep === 2 ? -1.48 : 0.42;
+      this.#arms.right.rotation.x = attackStep === 2 ? 0.42 : -1.48;
+      this.#arms.left.rotation.z = -0.28 * side;
+      this.#arms.right.rotation.z = -0.36 * side;
+      this.#legs.left.rotation.x = 0.28 * side;
+      this.#legs.right.rotation.x = -0.28 * side;
+      this.#motionRoot.rotation.x = -0.17;
+      this.#motionRoot.rotation.z = -0.13 * side;
+      this.#motionRoot.position.z = -0.08;
+    } else if (actionState === 'attackrecovery') {
+      const side = attackStep === 2 ? -1 : 1;
+      this.#arms.left.rotation.x = attackStep === 2 ? -0.34 : 0.62;
+      this.#arms.right.rotation.x = attackStep === 2 ? 0.62 : -0.34;
+      this.#legs.left.rotation.x = -0.12 * side;
+      this.#legs.right.rotation.x = 0.12 * side;
+      this.#motionRoot.rotation.x = 0.08;
+      this.#motionRoot.rotation.z = -0.06 * side;
+    } else if (actionState === 'dodging') {
+      const dodgeArc = Math.sin(Math.PI * actionProgress);
+      this.#arms.left.rotation.x = 0.62;
+      this.#arms.right.rotation.x = 0.62;
+      this.#legs.left.rotation.x = -0.42;
+      this.#legs.right.rotation.x = -0.28;
+      this.#capeTails.left.rotation.x = 0.82;
+      this.#capeTails.right.rotation.x = 0.78;
+      this.#motionRoot.rotation.x = 0.22;
+      this.#motionRoot.position.y -= 0.10 - dodgeArc * 0.035;
+      this.#motionRoot.position.z = 0.06;
+    } else if (actionState === 'hitstun') {
+      this.#arms.left.rotation.x = -0.15;
+      this.#arms.right.rotation.x = -0.15;
+      this.#arms.left.rotation.z = -0.48;
+      this.#arms.right.rotation.z = 0.48;
+      this.#legs.left.rotation.x = -0.18;
+      this.#legs.right.rotation.x = -0.18;
+      this.#motionRoot.rotation.x = 0.28;
+      this.#motionRoot.rotation.z = Math.sin(Math.PI * actionProgress) * 0.10;
+      this.#motionRoot.position.z = 0.10;
+    } else if (actionState === 'recovering' && pose.playerHealth === 0) {
+      this.#arms.left.rotation.x = -0.48;
+      this.#arms.right.rotation.x = 0.58;
+      this.#arms.left.rotation.z = -0.24;
+      this.#arms.right.rotation.z = 0.31;
+      this.#legs.left.rotation.x = 0.42;
+      this.#legs.right.rotation.x = -0.22;
+      this.#motionRoot.position.y -= 0.34;
+      this.#motionRoot.position.z = 0.13;
+      this.#motionRoot.rotation.x = 0.34;
+      this.#motionRoot.rotation.z = 0.38;
+    } else if (actionState === 'seeking') {
       this.#arms.left.rotation.x = damp(this.#arms.left.rotation.x, -0.68, 18, dt);
       this.#arms.right.rotation.x = damp(this.#arms.right.rotation.x, -0.18, 18, dt);
       this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, -0.08, 16, dt);
@@ -157,7 +246,7 @@ export class PlayerView extends Group {
       this.#capeTails.left.rotation.x = 0.62;
       this.#capeTails.right.rotation.x = 0.55;
       this.#motionRoot.rotation.x = -0.18;
-      this.#motionRoot.position.y += Math.sin(Math.PI * (pose.actionProgress ?? 0)) * 0.05;
+      this.#motionRoot.position.y += Math.sin(Math.PI * actionProgress) * 0.05;
     } else if (actionState === 'landing') {
       this.#arms.left.rotation.x = -0.32;
       this.#arms.right.rotation.x = -0.28;
@@ -172,8 +261,6 @@ export class PlayerView extends Group {
       this.#legs.right.rotation.x = -0.25;
       this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, actionState === 'recovering' ? 0 : 0.18, 12, dt);
     } else {
-      this.#arms.left.rotation.z = damp(this.#arms.left.rotation.z, 0, 12, dt);
-      this.#arms.right.rotation.z = damp(this.#arms.right.rotation.z, 0, 12, dt);
       this.#motionRoot.rotation.x = damp(this.#motionRoot.rotation.x, 0, 14, dt);
     }
   }
