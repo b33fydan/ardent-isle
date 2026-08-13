@@ -161,6 +161,12 @@ The order for a contested update is deterministic:
 - a grapple interrupt is legal only in Telegraph and therefore never races an
   Active hit.
 
+Enemy Active is six presentation updates, but its single contact evaluation is
+exactly Active update 2. That evaluation consumes the sequence whether it hits,
+misses, or meets dodge invulnerability; updates 0-1 and 3-5 cannot damage. A
+successful invulnerability result therefore cannot be hit later by the same
+swing.
+
 No time delta other than the existing fixed step enters combat truth. Render
 interpolation and camera state never enter hit tests, target selection, damage,
 or persistence.
@@ -223,9 +229,13 @@ Recovering, or Hitstun in this slice.
 
 The player has exactly three health points. An enemy strike can apply at most
 one point per enemy attack sequence. A successful strike enters Hitstun for 18
-updates, clears attack/grapple action truth, and applies a bounded planar
-knockback that is collision-swept by the player authority. A hit source ID,
-sequence ID, position, before/after health, and fixed update are recorded.
+updates, clears attack/grapple action truth, and locks knockback direction from
+enemy center to player center at contact (fallback: enemy facing when the
+centers coincide). Knockback moves 0.18 world units on Hitstun updates 0-4,
+0.10 on updates 5-7, and zero on updates 8-17: 1.20 unobstructed world units in
+total. Every step is body collision-swept by the player authority and clamps to
+the last clear sample. A hit source ID, sequence ID, position, before/after
+health, and fixed update are recorded.
 
 At zero health, use the existing recovery visual cadence, restore at the court
 reset after 27 updates, restore health to three, and reset the enemy to its
@@ -250,9 +260,10 @@ The enemy never leaves the body-center bounds and never steps off height 8.
 Approach uses deterministic planar collision and does not push the player.
 
 The close strike is a feet-relative Y band `[0.10,1.60]`, forward reach 1.25,
-and half width 0.60. It is absent in Telegraph and Recovery. The attack is
-cancelled without a hit if distance exceeds 1.85 before Active begins. Telegraph
-always precedes Active; no random timing is allowed.
+and half width 0.60. It is evaluated only on Active update 2, as defined above,
+and is absent in Telegraph and Recovery. The attack is cancelled without a hit
+if distance exceeds 1.85 before Active begins. Telegraph always precedes
+Active; no random timing is allowed.
 
 The enemy is vulnerable to primary hits in Alert, Approach, Active, Recovery,
 and Staggered. During Telegraph its raised ward blocks primary damage. A ward
@@ -293,6 +304,15 @@ Grapple receipt truth gains an additive completion kind
 `traversal | combat-interrupt | failure`; existing Slice 2A records retain
 `traversal` or `failure`. The combat receipt cross-references the grapple attempt
 ID. Neither ledger may rewrite or erase the other.
+
+Encounter-local hitstop freezes enemy phase progression and
+`PlayerActionController` combat-state timers/forced motion for exactly its two-
+or three-update duration. The player authority writes the held position with
+zero velocity once per frozen update. Physical input is still sampled and its
+bounded button buffers age normally, but no new action starts until hitstop
+ends. Streaming, transition receipts, frame sampling, presentation rendering,
+and noncombat world truth continue; existing traversal actions never receive
+combat hitstop.
 
 ## 10. Streaming and persistence
 
