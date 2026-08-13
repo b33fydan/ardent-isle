@@ -20,6 +20,7 @@ export const GRAPPLE_RECEIPT_SETTLED_FRAMES = 30 as const;
 const RENDER_HISTORY_MS = 1_000;
 
 export type GrappleReceiptStatus = "tracking" | "settling" | "completed";
+export type GrappleReceiptCompletionKind = "traversal" | "combat-interrupt" | "failure";
 
 export type GrappleReceiptPhase =
   | "seeking"
@@ -152,6 +153,7 @@ export interface GrappleAttemptReceipt {
     transformMismatchCount: number;
   };
   readonly outcome: {
+    completionKind: GrappleReceiptCompletionKind | null;
     failureReason: GrappleFailureReason | null;
     interruptionReason: string | null;
     finalizedAtMs: number | null;
@@ -232,6 +234,8 @@ export interface FinalizeGrappleAttemptInput {
   readonly timestampMs: number;
   readonly finalPosition: GrappleVec3;
   readonly failureReason: GrappleFailureReason;
+  /** Existing callers derive traversal/failure; combat completion is explicit. */
+  readonly completionKind?: GrappleReceiptCompletionKind;
   readonly interruptionReason?: string | null;
 }
 
@@ -338,6 +342,7 @@ export class GrappleReceiptLedger {
         transformMismatchCount: 0,
       },
       outcome: {
+        completionKind: null,
         failureReason: null,
         interruptionReason: null,
         finalizedAtMs: null,
@@ -428,11 +433,28 @@ export class GrappleReceiptLedger {
     receipt.fixedUpdates.lastUpdated = fixedUpdate;
     receipt.fixedUpdates.finalized = fixedUpdate;
     receipt.player.final = cloneVec3("Attempt finalPosition", input.finalPosition);
-    receipt.outcome.failureReason = closedFailureReason(input.failureReason);
-    receipt.outcome.interruptionReason = nullableString(
+    const failureReason = closedFailureReason(input.failureReason);
+    const interruptionReason = nullableString(
       "Attempt interruptionReason",
       input.interruptionReason ?? null,
     );
+    const completionKind = input.completionKind === undefined
+      ? interruptionReason !== null
+        ? "failure"
+        : failureReason === "none" ? "traversal" : "failure"
+      : closedCompletionKind(input.completionKind);
+    if (completionKind === "combat-interrupt" && failureReason !== "none") {
+      throw new RangeError("A combat-interrupt completion cannot carry a grapple failure");
+    }
+    if (completionKind === "traversal" && failureReason !== "none") {
+      throw new RangeError("A traversal completion cannot carry a grapple failure");
+    }
+    if (completionKind === "failure" && failureReason === "none" && interruptionReason === null) {
+      throw new RangeError("A failure completion requires a closed grapple failure reason");
+    }
+    receipt.outcome.completionKind = completionKind;
+    receipt.outcome.failureReason = failureReason;
+    receipt.outcome.interruptionReason = interruptionReason;
     receipt.outcome.finalizedAtMs = timestampMs;
     receipt.status = "settling";
     receipt.frameWindow.status = "settling";
@@ -677,6 +699,13 @@ function booleanValue(label: string, value: boolean): boolean {
 function closedFailureReason(value: GrappleFailureReason): GrappleFailureReason {
   if (!GRAPPLE_FAILURE_REASONS.includes(value)) {
     throw new TypeError(`Unknown grapple failure reason: ${value}`);
+  }
+  return value;
+}
+
+function closedCompletionKind(value: GrappleReceiptCompletionKind): GrappleReceiptCompletionKind {
+  if (value !== "traversal" && value !== "combat-interrupt" && value !== "failure") {
+    throw new TypeError(`Unknown grapple completion kind: ${String(value)}`);
   }
   return value;
 }

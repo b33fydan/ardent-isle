@@ -159,6 +159,7 @@ test("runtime-owned attempt records complete truth and a literal 250ms-to-30-fra
     transformMismatchCount: 0,
   });
   assert.deepEqual(receipt.outcome, {
+    completionKind: "traversal",
     failureReason: "none",
     interruptionReason: null,
     finalizedAtMs: 850.17,
@@ -337,10 +338,36 @@ test("debug interruption closes the active attempt without inventing a failure",
   let receipt = ledger.getLedger().receipts[0];
   assert.equal(receipt.status, "settling");
   assert.equal(receipt.outcome.failureReason, "none");
+  assert.equal(receipt.outcome.completionKind, "failure");
   assert.equal(receipt.outcome.interruptionReason, "debug-teleport");
   assert.equal(ledger.getLedger().activeAttemptId, null);
   settle(ledger, 366.74);
   receipt = ledger.getLedger().receipts[0];
   assert.equal(receipt.status, "completed");
   assert.equal(receipt.settledFrames, 30);
+});
+
+test("combat interrupt is an additive closed completion that cannot invent failure truth", () => {
+  const ledger = new GrappleReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger, 20, 333.4);
+  ledger.finalizeAttempt(id, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    finalPosition: { x: -31.5, y: 8, z: -26.5 },
+    failureReason: "none",
+    completionKind: "combat-interrupt",
+  });
+  assert.equal(ledger.getLedger().receipts[0].outcome.completionKind, "combat-interrupt");
+
+  const invalid = new GrappleReceiptLedger();
+  primeHistory(invalid);
+  const invalidId = begin(invalid, 20, 333.4);
+  assert.throws(() => invalid.finalizeAttempt(invalidId, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    finalPosition: { x: -31.5, y: 8, z: -26.5 },
+    failureReason: "target-unavailable",
+    completionKind: "combat-interrupt",
+  }), /cannot carry a grapple failure/);
 });
