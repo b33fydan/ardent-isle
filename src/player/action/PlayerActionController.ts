@@ -1,10 +1,28 @@
 import type { GrappleAnchorRecord, GrappleFailureReason, GrappleOccupancy, GrappleSelection, GrappleVec3 } from '../../grapple/index.ts';
 import { compareGrappleScores, createGrapplePullTrajectory, createLockedCableFlight, sampleGrapplePull, sampleGrappleReleaseVelocity, sampleGrappleSweep, sampleLockedCableFlight, selectGrappleAnchor, sweepGrappleSegment, testGrappleLandingClearance } from '../../grapple/index.ts';
+import { resolveEnemyContactThreat } from '../../combat/GroundedEncounterController.ts';
+import type {
+  CombatThreatSnapshot,
+  PlayerCombatIntent,
+  PlanarDirection,
+} from '../../combat/types.ts';
 import type { PlayerInputSnapshot } from '../Input.ts';
 import { ProductionPlayerMotor } from '../DebugPlayerMotor.ts';
 import { SafeGroundTracker, type PlainPoint3, type SupportSample } from './SafeGroundTracker.ts';
 
-export type PlayerActionState = 'Grounded' | 'Seeking' | 'Firing' | 'Pulling' | 'Landing' | 'Falling' | 'Recovering';
+export type PlayerActionState =
+  | 'Grounded'
+  | 'Seeking'
+  | 'Firing'
+  | 'Pulling'
+  | 'Landing'
+  | 'Falling'
+  | 'Recovering'
+  | 'AttackWindup'
+  | 'AttackActive'
+  | 'AttackRecovery'
+  | 'Dodging'
+  | 'Hitstun';
 export type RecoveryTrigger = Extract<GrappleFailureReason, 'none' | 'path-blocked' | 'recovery-volume' | 'fall-timeout'>;
 export interface RecoveryPoint { readonly restore: PlainPoint3 }
 export interface PlayerActionEnvironment extends GrappleOccupancy {
@@ -14,6 +32,20 @@ export interface PlayerActionEnvironment extends GrappleOccupancy {
   /** Optional evidence sink around only the pure target-selection query. */
   readonly recordTargetQueryMilliseconds?: (milliseconds: number) => void;
 }
+
+export interface CombatGrappleInterruptCompletion {
+  readonly attemptId: number;
+  readonly targetId: string;
+  readonly targetDigest: string;
+}
+
+/** Optional encounter truth for one two-phase combat fixed update. */
+export interface CombatFrame {
+  readonly threat: CombatThreatSnapshot;
+  readonly courtResetPoint: PlainPoint3;
+  readonly grappleInterruptCompletion?: CombatGrappleInterruptCompletion | null;
+}
+
 export interface PlayerActionSnapshot {
   readonly state: PlayerActionState;
   readonly position: PlainPoint3;
@@ -31,6 +63,21 @@ export interface PlayerActionSnapshot {
   readonly failureReason: GrappleFailureReason;
   readonly recoveryTrigger: RecoveryTrigger;
   readonly safeRecoveryPoint: PlainPoint3;
+  readonly health: number;
+  readonly maxHealth: 3;
+  readonly combatPhaseUpdate: number | null;
+  readonly combatIntents: readonly PlayerCombatIntent[];
+  readonly primaryBufferUpdates: number;
+  readonly dodgeBufferUpdates: number;
+  readonly attackSequenceId: number | null;
+  readonly attackStepIndex: 1 | 2 | null;
+  readonly attackLockedFacing: PlanarDirection | null;
+  readonly attackChainQueued: boolean;
+  readonly dodgeDirection: PlanarDirection | null;
+  readonly dodgeInvulnerable: boolean;
+  readonly hitstunSourceId: string | null;
+  readonly hitstunSequenceId: number | null;
+  readonly combatRecoveryActive: boolean;
 }
 
 const EMPTY_GRAPPLE_SELECTION: GrappleSelection = Object.freeze({
@@ -38,6 +85,16 @@ const EMPTY_GRAPPLE_SELECTION: GrappleSelection = Object.freeze({
   selected: null,
   evaluations: Object.freeze([]),
 });
+
+const DIGITAL_BUFFER_UPDATES = 3;
+const PLAYER_MAX_HEALTH = 3;
+const PLAYER_RADIUS = 0.34;
+const ATTACK_TIMING = Object.freeze({
+  1: Object.freeze({ windup: 5, active: 4, recovery: 8 }),
+  2: Object.freeze({ windup: 4, active: 4, recovery: 10 }),
+});
+const DODGE_TOTAL_UPDATES = 20;
+const HITSTUN_TOTAL_UPDATES = 18;
 
 export type GrappleAttemptTargetFailure = Extract<
   GrappleFailureReason,
@@ -99,6 +156,23 @@ export class PlayerActionController {
   private recoveryTrigger: RecoveryTrigger = 'none';
   private fallingSeconds = 0;
   private lastAppliedPullIndex: number | null = null;
+  private playerHealth = 3;
+  private primaryBufferUpdates = 0;
+  private dodgeBufferUpdates = 0;
+  /** Number of fixed updates already processed in the current combat state. */
+  private combatUpdatesProcessed = 0;
+  private lastCombatUpdate: number | null = null;
+  private attackSequenceCounter = 0;
+  private attackSequenceId: number | null = null;
+  private attackStepIndex: 1 | 2 | null = null;
+  private attackLockedFacing: PlanarDirection | null = null;
+  private attackChainQueued = false;
+  private dodgeDirection: PlanarDirection | null = null;
+  private hitstunDirection: PlanarDirection | null = null;
+  private hitstunSourceId: string | null = null;
+  private hitstunSequenceId: number | null = null;
+  private combatRecoveryActive = false;
+  private combatRecoveryPoint: PlainPoint3 | null = null;
   readonly motor: ProductionPlayerMotor;
   private readonly environment: PlayerActionEnvironment;
 
@@ -112,7 +186,17 @@ export class PlayerActionController {
     this.safeGround = new SafeGroundTracker(initialSafePoint);
   }
 
-  update(input: PlayerInputSnapshot, fixedSeconds: number): PlayerActionSnapshot {
+  update(
+    input: PlayerInputSnapshot,
+    fixedSeconds: number,
+    combatFrame?: CombatFrame,
+  ): PlayerActionSnapshot {
+    if (combatFrame === undefined) return this.updateSlice2A(input, fixedSeconds);
+    return this.updateCombat(input, fixedSeconds, combatFrame);
+  }
+
+  /** Kept as a closed compatibility path for every accepted Slice 2A update. */
+  private updateSlice2A(input: PlayerInputSnapshot, fixedSeconds: number): PlayerActionSnapshot {
     const aim = input.grappleAimWorld.active ? input.grappleAimWorld : { x: this.motor.facing.x, z: this.motor.facing.y };
     if (input.grapple.forcedRelease !== 'none') this.failure = input.grapple.forcedRelease;
 
@@ -244,6 +328,291 @@ export class PlayerActionController {
     return this.snapshot(aim);
   }
 
+  private updateCombat(
+    input: PlayerInputSnapshot,
+    fixedSeconds: number,
+    combatFrame: CombatFrame,
+  ): PlayerActionSnapshot {
+    if (!Number.isFinite(fixedSeconds) || fixedSeconds <= 0) {
+      throw new RangeError('Combat fixedSeconds must be finite and positive');
+    }
+    const fixedUpdate = combatFrame.threat.fixedUpdate;
+    if (!Number.isSafeInteger(fixedUpdate) || fixedUpdate < 0) {
+      throw new RangeError('Combat threat fixedUpdate must be a nonnegative safe integer');
+    }
+    if (this.lastCombatUpdate !== null && fixedUpdate <= this.lastCombatUpdate) {
+      throw new RangeError('CombatFrame fixedUpdate must advance monotonically');
+    }
+    this.lastCombatUpdate = fixedUpdate;
+    this.captureCombatEdges(input);
+
+    const aim = input.grappleAimWorld.active
+      ? input.grappleAimWorld
+      : { x: this.motor.facing.x, z: this.motor.facing.y };
+    const intents: PlayerCombatIntent[] = [];
+    if (input.grapple.forcedRelease !== 'none') this.failure = input.grapple.forcedRelease;
+
+    // The planned Active-update-2 contact resolves before every outgoing action.
+    if (combatFrame.threat.enemyContact !== null) {
+      const contact = resolveEnemyContactThreat(
+        combatFrame.threat,
+        point(this.motor.position),
+        this.isDodgeInvulnerableForContact(),
+        this.playerHealth,
+      );
+      intents.push(contact);
+      if (contact.outcome === 'hit') {
+        this.playerHealth = contact.healthAfter;
+        this.primaryBufferUpdates = 0;
+        this.dodgeBufferUpdates = 0;
+        this.clearCombatActionTruth();
+        this.clearGrapple();
+        this.selectionValue = EMPTY_GRAPPLE_SELECTION;
+        if (this.playerHealth === 0) {
+          this.beginCombatRecovery(combatFrame.courtResetPoint);
+          this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
+        } else {
+          this.beginHitstun(combatFrame.threat);
+          this.runHitstunUpdate(fixedSeconds);
+        }
+        this.ageCombatBuffers();
+        return this.snapshot(aim, intents);
+      }
+    }
+
+    if (this.stateValue === 'AttackActive' || this.stateValue === 'AttackRecovery') {
+      this.captureAttackChainPress(input);
+    }
+    if (combatFrame.threat.hitstopActive && this.combatHitstopFreezesCurrentState()) {
+      this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
+      this.ageCombatBuffers();
+      return this.snapshot(aim, intents);
+    }
+
+    const completion = combatFrame.grappleInterruptCompletion ?? null;
+    if (completion !== null) {
+      const socket = combatFrame.threat.combatSocket;
+      if (
+        this.stateValue !== 'Firing'
+        || socket === null
+        || !combatFrame.threat.resident
+        || completion.targetId !== socket.id
+        || completion.targetDigest !== socket.digest
+        || !Number.isSafeInteger(completion.attemptId)
+        || completion.attemptId < 0
+      ) {
+        throw new RangeError('Combat grapple completion does not match the legal locked socket');
+      }
+      intents.push(Object.freeze({
+        kind: 'grapple-interrupt' as const,
+        fixedUpdate,
+        attemptId: completion.attemptId,
+        targetId: completion.targetId,
+        targetDigest: completion.targetDigest,
+      }));
+      this.clearCombatActionTruth();
+      this.clearGrapple();
+      this.failure = 'none';
+      this.recoveryTrigger = 'none';
+      this.selectionValue = EMPTY_GRAPPLE_SELECTION;
+      this.enterCombatState('Grounded');
+      this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
+      this.ageCombatBuffers();
+      return this.snapshot(aim, intents);
+    }
+
+    // Existing traversal/fall/ordinary recovery remains the accepted Slice 2A path.
+    if (
+      this.stateValue !== 'Grounded'
+      && !isCombatActionState(this.stateValue)
+      && !(this.stateValue === 'Recovering' && this.combatRecoveryActive)
+    ) {
+      this.updateSlice2A(input, fixedSeconds);
+      this.ageCombatBuffers();
+      return this.snapshot(aim, intents);
+    }
+
+    switch (this.stateValue) {
+      case 'Grounded':
+        this.runCombatGroundedUpdate(input, fixedSeconds);
+        break;
+      case 'AttackWindup':
+        this.captureAttackChainPress(input);
+        this.runAttackWindupUpdate(input, fixedSeconds);
+        break;
+      case 'AttackActive':
+        this.captureAttackChainPress(input);
+        this.runAttackActiveUpdate(fixedSeconds, fixedUpdate, combatFrame, intents);
+        break;
+      case 'AttackRecovery':
+        this.captureAttackChainPress(input);
+        this.runAttackRecoveryUpdate(input, fixedSeconds);
+        break;
+      case 'Dodging':
+        this.runDodgeUpdate(fixedSeconds);
+        break;
+      case 'Hitstun':
+        this.runHitstunUpdate(fixedSeconds);
+        break;
+      case 'Recovering':
+        this.runCombatRecoveryUpdate(fixedUpdate, intents);
+        break;
+    }
+
+    this.ageCombatBuffers();
+    return this.snapshot(aim, intents);
+  }
+
+  private runCombatGroundedUpdate(input: PlayerInputSnapshot, fixedSeconds: number): void {
+    const hasBufferedCombatAction = this.dodgeBufferUpdates > 0 || this.primaryBufferUpdates > 0;
+    const hasFreshAction = hasBufferedCombatAction || input.grapple.pressed;
+    if (hasFreshAction) {
+      const support = this.environment.sampleSupport(this.motor.position, PLAYER_RADIUS);
+      const recovery = support.inRecovery || this.environment.findRecoveryVolume(this.motor.position) !== null;
+      if (recovery) {
+        this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
+        this.beginRecovery('recovery-volume');
+        return;
+      }
+      if (!support.supported || !support.clear) {
+        this.motor.writeKinematic(point(this.motor.position), point(this.motor.velocity));
+        this.enter('Falling');
+        return;
+      }
+    }
+
+    if (input.grapple.forcedRelease !== 'none') {
+      this.updateSlice2A(input, fixedSeconds);
+      return;
+    }
+    if (this.dodgeBufferUpdates > 0) {
+      this.dodgeBufferUpdates = 0;
+      this.beginDodge(input);
+      this.runDodgeUpdate(fixedSeconds);
+      return;
+    }
+    if (this.primaryBufferUpdates > 0) {
+      this.primaryBufferUpdates = 0;
+      this.beginAttack(1);
+      this.runAttackWindupUpdate(input, fixedSeconds);
+      return;
+    }
+
+    // Grapple press and ordinary movement use the unchanged Slice 2A ordering.
+    this.updateSlice2A(input, fixedSeconds);
+  }
+
+  private runAttackWindupUpdate(input: PlayerInputSnapshot, fixedSeconds: number): void {
+    const step = this.requireAttackStep();
+    const timing = ATTACK_TIMING[step];
+    this.motor.updateGrounded(input.move, fixedSeconds, 0.35);
+    this.combatUpdatesProcessed += 1;
+    if (!this.environment.sampleSupport(this.motor.position, PLAYER_RADIUS).supported) {
+      this.clearCombatActionTruth();
+      this.enter('Falling');
+      return;
+    }
+    if (this.combatUpdatesProcessed >= timing.windup) this.enterCombatState('AttackActive');
+  }
+
+  private runAttackActiveUpdate(
+    fixedSeconds: number,
+    fixedUpdate: number,
+    combatFrame: CombatFrame,
+    intents: PlayerCombatIntent[],
+  ): void {
+    const step = this.requireAttackStep();
+    const timing = ATTACK_TIMING[step];
+    this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
+    if (
+      this.combatUpdatesProcessed === 0
+      && combatFrame.threat.resident
+      && this.attackSequenceId !== null
+      && this.attackLockedFacing !== null
+    ) {
+      intents.push(Object.freeze({
+        kind: 'player-strike' as const,
+        fixedUpdate,
+        sequenceId: this.attackSequenceId,
+        stepIndex: step,
+        origin: point(this.motor.position),
+        lockedFacing: Object.freeze({ ...this.attackLockedFacing }),
+      }));
+    }
+    this.combatUpdatesProcessed += 1;
+    if (!this.environment.sampleSupport(this.motor.position, PLAYER_RADIUS).supported) {
+      this.clearCombatActionTruth();
+      this.enter('Falling');
+      return;
+    }
+    if (this.combatUpdatesProcessed >= timing.active) this.enterCombatState('AttackRecovery');
+    void fixedSeconds;
+  }
+
+  private runAttackRecoveryUpdate(input: PlayerInputSnapshot, fixedSeconds: number): void {
+    const step = this.requireAttackStep();
+    const timing = ATTACK_TIMING[step];
+    this.motor.updateGrounded(input.move, fixedSeconds, 0.2);
+    this.combatUpdatesProcessed += 1;
+    if (!this.environment.sampleSupport(this.motor.position, PLAYER_RADIUS).supported) {
+      this.clearCombatActionTruth();
+      this.enter('Falling');
+      return;
+    }
+    if (this.combatUpdatesProcessed < timing.recovery) return;
+    if (step === 1 && this.attackChainQueued) {
+      this.beginAttack(2);
+      return;
+    }
+    this.clearCombatActionTruth();
+    this.enterCombatState('Grounded');
+  }
+
+  private runDodgeUpdate(fixedSeconds: number): void {
+    if (this.dodgeDirection === null) throw new Error('Dodging requires a locked direction');
+    const update = this.combatUpdatesProcessed;
+    const distance = update <= 1 ? 0.16 : update <= 9 ? 0.22 : update <= 13 ? 0.1 : 0;
+    this.applyCombatDisplacement(this.dodgeDirection, distance, fixedSeconds);
+    this.combatUpdatesProcessed += 1;
+    if (this.combatUpdatesProcessed < DODGE_TOTAL_UPDATES) return;
+    this.dodgeDirection = null;
+    this.enterCombatState('Grounded');
+  }
+
+  private runHitstunUpdate(fixedSeconds: number): void {
+    if (this.hitstunDirection === null) throw new Error('Hitstun requires a locked direction');
+    const update = this.combatUpdatesProcessed;
+    const distance = update <= 4 ? 0.18 : update <= 7 ? 0.1 : 0;
+    this.applyCombatDisplacement(this.hitstunDirection, distance, fixedSeconds);
+    this.combatUpdatesProcessed += 1;
+    if (this.combatUpdatesProcessed < HITSTUN_TOTAL_UPDATES) return;
+    this.hitstunDirection = null;
+    this.hitstunSourceId = null;
+    this.hitstunSequenceId = null;
+    this.enterCombatState('Grounded');
+  }
+
+  private runCombatRecoveryUpdate(
+    fixedUpdate: number,
+    intents: PlayerCombatIntent[],
+  ): void {
+    if (!this.combatRecoveryActive || this.combatRecoveryPoint === null) {
+      throw new Error('Combat recovery update requires a court reset point');
+    }
+    if (this.combatUpdatesProcessed >= 26) {
+      this.motor.writeKinematic(this.combatRecoveryPoint, { x: 0, y: 0, z: 0 });
+      this.safeGround.reset(this.combatRecoveryPoint);
+      this.playerHealth = PLAYER_MAX_HEALTH;
+      intents.push(Object.freeze({ kind: 'player-zero-health-reset' as const, fixedUpdate }));
+      this.combatRecoveryActive = false;
+      this.combatRecoveryPoint = null;
+      this.enterCombatState('Grounded');
+      return;
+    }
+    this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
+    this.combatUpdatesProcessed += 1;
+  }
+
   get state(): PlayerActionState { return this.stateValue; }
   reset(position: PlainPoint3): void {
     this.motor.spawnAt(position);
@@ -263,10 +632,67 @@ export class PlayerActionController {
     this.recoveryTrigger = 'none';
     this.fallingSeconds = 0;
     this.lastAppliedPullIndex = null;
+    this.playerHealth = PLAYER_MAX_HEALTH;
+    this.primaryBufferUpdates = 0;
+    this.dodgeBufferUpdates = 0;
+    this.combatUpdatesProcessed = 0;
+    this.lastCombatUpdate = null;
+    this.attackSequenceCounter = 0;
+    this.clearCombatActionTruth();
+    this.combatRecoveryActive = false;
+    this.combatRecoveryPoint = null;
     this.safeGround.reset(position);
   }
-  snapshot(aim: Readonly<{ x: number; z: number }> = { x: this.motor.facing.x, z: this.motor.facing.y }): PlayerActionSnapshot {
-    return Object.freeze({ state: this.stateValue, position: point(this.motor.position), velocity: point(this.motor.velocity), facing: Object.freeze({ x: this.motor.facing.x, z: this.motor.facing.y }), grappleAimWorld: Object.freeze({ x: aim.x, z: aim.z }), selection: this.selectionValue, lockedTargetId: this.lockedTarget?.definition.id ?? null, lockedSocket: this.lockedTarget?.definition.socket ?? null, lockedLanding: this.lockedTarget?.definition.landing ?? null, cableProgress: this.cableProgress, pullProgress: this.pullProgress, cableSweepSamples: this.cableSweepSamples, playerSweepSamples: this.playerSweepSamples, failureReason: this.failure, recoveryTrigger: this.recoveryTrigger, safeRecoveryPoint: this.safeGround.point });
+  snapshot(
+    aim: Readonly<{ x: number; z: number }> = { x: this.motor.facing.x, z: this.motor.facing.y },
+    combatIntents: readonly PlayerCombatIntent[] = Object.freeze([]),
+  ): PlayerActionSnapshot {
+    const combatState = isCombatActionState(this.stateValue)
+      || (this.stateValue === 'Recovering' && this.combatRecoveryActive);
+    const lastProcessedUpdate = combatState && this.combatUpdatesProcessed > 0
+      ? this.combatUpdatesProcessed - 1
+      : combatState ? 0 : null;
+    const dodgeInvulnerable = this.stateValue === 'Dodging'
+      && lastProcessedUpdate !== null
+      && lastProcessedUpdate >= 2
+      && lastProcessedUpdate <= 9;
+    return Object.freeze({
+      state: this.stateValue,
+      position: point(this.motor.position),
+      velocity: point(this.motor.velocity),
+      facing: Object.freeze({ x: this.motor.facing.x, z: this.motor.facing.y }),
+      grappleAimWorld: Object.freeze({ x: aim.x, z: aim.z }),
+      selection: this.selectionValue,
+      lockedTargetId: this.lockedTarget?.definition.id ?? null,
+      lockedSocket: this.lockedTarget?.definition.socket ?? null,
+      lockedLanding: this.lockedTarget?.definition.landing ?? null,
+      cableProgress: this.cableProgress,
+      pullProgress: this.pullProgress,
+      cableSweepSamples: this.cableSweepSamples,
+      playerSweepSamples: this.playerSweepSamples,
+      failureReason: this.failure,
+      recoveryTrigger: this.recoveryTrigger,
+      safeRecoveryPoint: this.safeGround.point,
+      health: this.playerHealth,
+      maxHealth: PLAYER_MAX_HEALTH as 3,
+      combatPhaseUpdate: lastProcessedUpdate,
+      combatIntents: Object.freeze([...combatIntents]),
+      primaryBufferUpdates: this.primaryBufferUpdates,
+      dodgeBufferUpdates: this.dodgeBufferUpdates,
+      attackSequenceId: this.attackSequenceId,
+      attackStepIndex: this.attackStepIndex,
+      attackLockedFacing: this.attackLockedFacing === null
+        ? null
+        : Object.freeze({ ...this.attackLockedFacing }),
+      attackChainQueued: this.attackChainQueued,
+      dodgeDirection: this.dodgeDirection === null
+        ? null
+        : Object.freeze({ ...this.dodgeDirection }),
+      dodgeInvulnerable,
+      hitstunSourceId: this.hitstunSourceId,
+      hitstunSequenceId: this.hitstunSequenceId,
+      combatRecoveryActive: this.combatRecoveryActive,
+    });
   }
 
   private enter(state: PlayerActionState): void {
@@ -286,12 +712,167 @@ export class PlayerActionController {
       this.stableTargetId = null;
       this.stableTargetUpdates = 0;
     }
-    if (['Grounded', 'Landing', 'Falling', 'Recovering'].includes(state)) {
+    if (['Grounded', 'Landing', 'Falling', 'Recovering', 'AttackWindup', 'AttackActive', 'AttackRecovery', 'Dodging', 'Hitstun'].includes(state)) {
       this.selectionValue = EMPTY_GRAPPLE_SELECTION;
     }
-    if (state === 'Grounded' || state === 'Falling') this.clearGrapple();
+    if (state === 'Grounded' || state === 'Falling' || isCombatActionState(state)) this.clearGrapple();
     if (state === 'Falling') this.fallingSeconds = 0;
   }
+
+  private enterCombatState(state: PlayerActionState): void {
+    this.enter(state);
+    this.combatUpdatesProcessed = 0;
+  }
+
+  private captureCombatEdges(input: PlayerInputSnapshot): void {
+    if (input.primary?.pressed === true) this.primaryBufferUpdates = DIGITAL_BUFFER_UPDATES;
+    if (input.dodge?.pressed === true) this.dodgeBufferUpdates = DIGITAL_BUFFER_UPDATES;
+  }
+
+  private ageCombatBuffers(): void {
+    this.primaryBufferUpdates = Math.max(0, this.primaryBufferUpdates - 1);
+    this.dodgeBufferUpdates = Math.max(0, this.dodgeBufferUpdates - 1);
+  }
+
+  private beginAttack(step: 1 | 2): void {
+    if (step === 1) {
+      this.attackSequenceCounter += 1;
+      this.attackSequenceId = this.attackSequenceCounter;
+      this.attackChainQueued = false;
+    } else if (this.attackSequenceId === null) {
+      throw new Error('Second attack requires an existing sequence');
+    }
+    if (step === 2) this.attackChainQueued = false;
+    this.attackStepIndex = step;
+    this.attackLockedFacing = normalizeDirection({
+      x: this.motor.facing.x,
+      z: this.motor.facing.y,
+    }, { x: 0, z: 1 });
+    this.enterCombatState('AttackWindup');
+  }
+
+  private requireAttackStep(): 1 | 2 {
+    if (this.attackStepIndex === null) throw new Error('Attack state requires a step index');
+    return this.attackStepIndex;
+  }
+
+  private captureAttackChainPress(input: PlayerInputSnapshot): void {
+    if (input.primary?.pressed !== true || this.attackStepIndex !== 1) return;
+    const legal = (
+      this.stateValue === 'AttackActive'
+      && this.combatUpdatesProcessed >= 1
+      && this.combatUpdatesProcessed <= 3
+    ) || (
+      this.stateValue === 'AttackRecovery'
+      && this.combatUpdatesProcessed >= 0
+      && this.combatUpdatesProcessed <= 6
+    );
+    if (!legal) return;
+    this.attackChainQueued = true;
+    this.primaryBufferUpdates = 0;
+  }
+
+  private beginDodge(input: PlayerInputSnapshot): void {
+    const movementDirection = worldDirectionFromMove(input.move);
+    this.dodgeDirection = movementDirection ?? normalizeDirection({
+      x: this.motor.facing.x,
+      z: this.motor.facing.y,
+    }, { x: 0, z: 1 });
+    this.clearAttackTruth();
+    this.enterCombatState('Dodging');
+  }
+
+  private beginHitstun(threat: CombatThreatSnapshot): void {
+    const dx = this.motor.position.x - threat.enemy.position.x;
+    const dz = this.motor.position.z - threat.enemy.position.z;
+    this.hitstunDirection = normalizeDirection(
+      { x: dx, z: dz },
+      threat.enemy.facing,
+    );
+    this.hitstunSourceId = threat.enemyContact?.sourceId ?? threat.enemy.id;
+    this.hitstunSequenceId = threat.enemyContact?.sequenceId ?? threat.enemy.attackSequenceId;
+    this.enterCombatState('Hitstun');
+  }
+
+  private beginCombatRecovery(resetPoint: PlainPoint3): void {
+    this.failure = 'none';
+    this.recoveryTrigger = 'none';
+    this.combatRecoveryActive = true;
+    this.combatRecoveryPoint = point(resetPoint);
+    this.enterCombatState('Recovering');
+  }
+
+  private clearAttackTruth(): void {
+    this.attackSequenceId = null;
+    this.attackStepIndex = null;
+    this.attackLockedFacing = null;
+    this.attackChainQueued = false;
+  }
+
+  private clearCombatActionTruth(): void {
+    this.clearAttackTruth();
+    this.dodgeDirection = null;
+    this.hitstunDirection = null;
+    this.hitstunSourceId = null;
+    this.hitstunSequenceId = null;
+    if (this.combatRecoveryActive) {
+      this.combatRecoveryActive = false;
+      this.combatRecoveryPoint = null;
+    }
+  }
+
+  private isDodgeInvulnerableForContact(): boolean {
+    return this.stateValue === 'Dodging'
+      && this.combatUpdatesProcessed >= 2
+      && this.combatUpdatesProcessed <= 9;
+  }
+
+  private combatHitstopFreezesCurrentState(): boolean {
+    return this.stateValue === 'Grounded'
+      || isCombatActionState(this.stateValue)
+      || (this.stateValue === 'Recovering' && this.combatRecoveryActive);
+  }
+
+  private applyCombatDisplacement(
+    direction: PlanarDirection,
+    distance: number,
+    fixedSeconds: number,
+  ): void {
+    const from = point(this.motor.position);
+    let lastClear = from;
+    if (distance > 0) {
+      const intervals = Math.max(1, Math.ceil(distance / 0.1));
+      for (let index = 1; index <= intervals; index += 1) {
+        this.playerSweepSamples += 1;
+        const progress = index / intervals;
+        const horizontal = {
+          x: from.x + direction.x * distance * progress,
+          y: lastClear.y,
+          z: from.z + direction.z * distance * progress,
+        };
+        const sampled = this.environment.sampleSupport(horizontal, PLAYER_RADIUS);
+        const candidate = point({ ...horizontal, y: sampled.groundY });
+        const support = this.environment.sampleSupport(candidate, PLAYER_RADIUS);
+        if (
+          !support.supported
+          || !support.clear
+          || support.inRecovery
+          || this.environment.findRecoveryVolume(candidate) !== null
+          || this.playerVolumeBlocked(candidate)
+        ) break;
+        lastClear = candidate;
+      }
+    }
+    const velocity = {
+      x: (lastClear.x - from.x) / fixedSeconds,
+      y: (lastClear.y - from.y) / fixedSeconds,
+      z: (lastClear.z - from.z) / fixedSeconds,
+    };
+    this.motor.writeKinematic(lastClear, velocity);
+    const moved = Math.hypot(lastClear.x - from.x, lastClear.z - from.z);
+    if (moved > 1e-9) this.motor.facing.set(direction.x, direction.z);
+  }
+
   private trackCandidate(): void { const id = this.selectionValue.selected?.anchorId ?? null; if (id === null) { this.stableTargetId = null; this.stableTargetUpdates = 0; } else if (id === this.stableTargetId) this.stableTargetUpdates += 1; else { this.stableTargetId = id; this.stableTargetUpdates = 1; } }
   private trackSafe(): SupportSample {
     const support = this.environment.sampleSupport(this.motor.position, 0.34);
@@ -428,4 +1009,38 @@ function highResolutionNow(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
     ? performance.now()
     : Date.now();
+}
+
+function isCombatActionState(state: PlayerActionState): state is Extract<
+  PlayerActionState,
+  'AttackWindup' | 'AttackActive' | 'AttackRecovery' | 'Dodging' | 'Hitstun'
+> {
+  return state === 'AttackWindup'
+    || state === 'AttackActive'
+    || state === 'AttackRecovery'
+    || state === 'Dodging'
+    || state === 'Hitstun';
+}
+
+function normalizeDirection(
+  value: PlanarDirection,
+  fallback: PlanarDirection,
+): PlanarDirection {
+  const magnitude = Math.hypot(value.x, value.z);
+  const source = magnitude > 1e-9 ? value : fallback;
+  const sourceMagnitude = Math.hypot(source.x, source.z);
+  if (!Number.isFinite(sourceMagnitude) || sourceMagnitude <= 1e-9) {
+    throw new RangeError('Combat direction and fallback cannot both be zero');
+  }
+  return Object.freeze({ x: source.x / sourceMagnitude, z: source.z / sourceMagnitude });
+}
+
+function worldDirectionFromMove(
+  move: PlayerInputSnapshot['move'],
+): PlanarDirection | null {
+  if (!move.active) return null;
+  const worldX = (move.screenX - move.screenY) * Math.SQRT1_2;
+  const worldZ = (-move.screenX - move.screenY) * Math.SQRT1_2;
+  if (Math.hypot(worldX, worldZ) <= 1e-9) return null;
+  return normalizeDirection({ x: worldX, z: worldZ }, { x: 0, z: 1 });
 }
