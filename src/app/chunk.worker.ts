@@ -1,5 +1,6 @@
 import { buildChunkGeometry, generateChunk, getChunkGeometryStats } from '../world/index.ts';
 import type { ChunkCoord, GrappleAnchorDefinition, WorldSeed } from '../world/index.ts';
+import type { GroundedEncounterDefinition } from '../combat/types.ts';
 
 interface ChunkBuildRequest {
   id: number;
@@ -24,6 +25,10 @@ export interface ChunkBuildPayload {
     worldAnchor: { x: number; y: number; z: number };
   }>;
   ownedGrappleAnchors: GrappleAnchorDefinition[];
+  ownedEncounterDefinitions: Array<{
+    definition: GroundedEncounterDefinition;
+    metadataDigest: string;
+  }>;
   workerTimingProvenance?: {
     milliseconds: number;
     provenance: 'inherited-inflight' | 'started-during-receipt';
@@ -69,6 +74,10 @@ workerScope.onmessage = (event: MessageEvent<ChunkBuildRequest>) => {
       worldAnchor: { ...landmark.anchor },
     })),
     ownedGrappleAnchors: chunk.grappleAnchors.map((anchor) => structuredClone(anchor)),
+    ownedEncounterDefinitions: chunk.encounters.map((definition) => ({
+      definition: structuredClone(definition),
+      metadataDigest: definition.digest,
+    })),
   };
   workerScope.postMessage(payload, [
     positions.buffer,

@@ -25,6 +25,7 @@ import {
   getRecoveryVolumesForChunk,
   getRetrievalSpanTerrainCell,
 } from "./retrievalSpan.ts";
+import { getEncounterDefinitionsForChunk } from "./cinderRoadEncounter.ts";
 import type {
   ChunkCoord,
   ChunkData,
@@ -354,6 +355,7 @@ export function generateChunk(
     landmarks: getLandmarksForChunk(seed, coord),
     grappleAnchors: getGrappleAnchorsForChunk(coord),
     recoveryVolumes: getRecoveryVolumesForChunk(coord),
+    encounters: getEncounterDefinitionsForChunk(coord),
   });
 }
 

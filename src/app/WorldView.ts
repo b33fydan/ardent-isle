@@ -20,6 +20,7 @@ import {
   type WorldSeed,
 } from '../world/index.ts';
 import type { ChunkBuildPayload } from './chunk.worker.ts';
+import type { GroundedEncounterDefinition } from '../combat/types.ts';
 
 interface WorkerSlot {
   readonly worker: Worker;
@@ -64,6 +65,18 @@ export interface ResidentGrappleAnchorEvidence {
   readonly landingChunkKey: string;
   readonly socketResident: boolean;
   readonly landingResident: boolean;
+}
+
+/** Plain, defensive evidence copied from live committed encounter metadata. */
+export interface ResidentEncounterEvidence {
+  readonly sourceChunkKey: string;
+  readonly meshChunkKey: string | null;
+  readonly geometryChunkKey: string | null;
+  readonly geometryDigest: string | null;
+  readonly registeredGeometryDigest: string | null;
+  readonly meshOrigin: Readonly<{ x: number; y: number; z: number }>;
+  readonly metadataDigest: string | null;
+  readonly definition: GroundedEncounterDefinition;
 }
 
 export interface TransitionPlayerState {
@@ -285,6 +298,7 @@ export class WorldView extends Group {
     provenance: 'inherited-inflight' | 'started-during-receipt';
   }>();
   private grappleEvidenceRevision = 0;
+  private encounterEvidenceRevision = 0;
 
   constructor(seed: WorldSeed, material: Material) {
     super();
@@ -404,6 +418,58 @@ export class WorldView extends Group {
           landingChunkKey,
           socketResident: residentKeys.has(socketChunkKey),
           landingResident: residentKeys.has(landingChunkKey),
+        }));
+      }
+    }
+    return records.sort((left, right) => (
+      left.definition.id.localeCompare(right.definition.id)
+      || left.sourceChunkKey.localeCompare(right.sourceChunkKey)
+    ));
+  }
+
+  /** Plain resident definitions only; callers never receive scene objects. */
+  getResidentEncounters(): GroundedEncounterDefinition[] {
+    return this.getResidentEncounterEvidence().map((record) => record.definition);
+  }
+
+  /** Monotonic invalidation token for live resident encounter evidence. */
+  getEncounterEvidenceRevision(): number {
+    return this.encounterEvidenceRevision;
+  }
+
+  /**
+   * Preserve each independently inspectable ownership layer. Duplicate or
+   * tampered records remain visible to integrity consumers rather than being
+   * repaired, retargeted, or deduplicated here.
+   */
+  getResidentEncounterEvidence(): ResidentEncounterEvidence[] {
+    const records: ResidentEncounterEvidence[] = [];
+    for (const [sourceChunkKey, mesh] of this.residents) {
+      const encounters = mesh.userData.ownedEncounterDefinitions;
+      if (!Array.isArray(encounters)) continue;
+      for (const source of encounters as ChunkBuildPayload['ownedEncounterDefinitions']) {
+        const definition = freezePlainCopy(source.definition);
+        records.push(Object.freeze({
+          sourceChunkKey,
+          meshChunkKey: typeof mesh.userData.chunkKey === 'string'
+            ? mesh.userData.chunkKey
+            : null,
+          geometryChunkKey: typeof mesh.geometry.userData.chunkKey === 'string'
+            ? mesh.geometry.userData.chunkKey
+            : null,
+          geometryDigest: typeof mesh.geometry.userData.digest === 'string'
+            ? mesh.geometry.userData.digest
+            : null,
+          registeredGeometryDigest: this.knownDigests.get(sourceChunkKey) ?? null,
+          meshOrigin: Object.freeze({
+            x: mesh.position.x,
+            y: mesh.position.y,
+            z: mesh.position.z,
+          }),
+          metadataDigest: typeof source.metadataDigest === 'string'
+            ? source.metadataDigest
+            : null,
+          definition,
         }));
       }
     }
@@ -596,6 +662,7 @@ export class WorldView extends Group {
         this.residents.delete(key);
         this.unloadCount += 1;
         this.grappleEvidenceRevision += 1;
+        this.encounterEvidenceRevision += 1;
       } else {
         mesh.visible = this.desiredVisible.has(key);
         if (mesh.visible) {
@@ -702,9 +769,15 @@ export class WorldView extends Group {
     }));
     mesh.userData.ownedGrappleAnchors = (payload.ownedGrappleAnchors ?? [])
       .map((anchor) => structuredClone(anchor));
+    mesh.userData.ownedEncounterDefinitions = (payload.ownedEncounterDefinitions ?? [])
+      .map((record) => ({
+        definition: structuredClone(record.definition),
+        metadataDigest: record.metadataDigest,
+      }));
     this.add(mesh);
     this.residents.set(payload.key, mesh);
     this.grappleEvidenceRevision += 1;
+    this.encounterEvidenceRevision += 1;
     if (!mesh.visible) this.enqueuePrewarm(payload.key);
     this.loadCount += 1;
     this.lastCommitMs = performance.now() - startedAt;
@@ -1159,6 +1232,17 @@ function summarizeNumbers(values: readonly number[]): TransitionFrameWindowEvide
 
 function addReceiptIssue(receipt: ChunkTransitionReceipt, issue: string): void {
   if (!receipt.issues.includes(issue)) receipt.issues.push(issue);
+}
+
+function freezePlainCopy<T>(source: T): T {
+  const copy = structuredClone(source);
+  return freezePlainValue(copy);
+}
+
+function freezePlainValue<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value;
+  for (const child of Object.values(value)) freezePlainValue(child);
+  return Object.freeze(value) as T;
 }
 
 function compareChunkKeys(left: string, right: string): number {

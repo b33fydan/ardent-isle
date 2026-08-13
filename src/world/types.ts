@@ -1,3 +1,5 @@
+import type { GroundedEncounterDefinition } from "../combat/types.ts";
+
 export const VOXEL_MATERIAL_ROLES = [
   "bedrock",
   "earth",
@@ -169,6 +171,8 @@ export interface ChunkData {
   readonly grappleAnchors: readonly GrappleAnchorDefinition[];
   /** Recovery facts are likewise uniquely owned and independent of live scene nodes. */
   readonly recoveryVolumes: readonly RecoveryVolumeDefinition[];
+  /** Combat encounter facts are uniquely chunk-owned, frozen, and renderer-free. */
+  readonly encounters: readonly GroundedEncounterDefinition[];
 }
 
 export interface VoxelSample {

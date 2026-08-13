@@ -1,4 +1,5 @@
 export * from "./constants.ts";
+export * from "./cinderRoadEncounter.ts";
 export * from "./coords.ts";
 export * from "./generator.ts";
 export * from "./hash.ts";
