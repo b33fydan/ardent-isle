@@ -21,3 +21,9 @@ test('ordinary action transitions preserve their closed phase mapping', () => {
   assert.deepEqual(resolveGrappleReceiptPhases('Pulling', 'Firing', false), ['latch', 'pull']);
   assert.deepEqual(resolveGrappleReceiptPhases('Recovering', 'Falling', false), ['recovery']);
 });
+
+test('combat-only states never manufacture grapple phases', () => {
+  for (const state of ['AttackWindup', 'AttackActive', 'AttackRecovery', 'Dodging', 'Hitstun']) {
+    assert.deepEqual(resolveGrappleReceiptPhases(state, 'Grounded', false), []);
+  }
+});

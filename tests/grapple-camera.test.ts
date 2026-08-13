@@ -148,3 +148,16 @@ test('reduced camera motion removes velocity impulse and changes only presentati
     followSharpness: 5.25,
   });
 });
+
+test('combat action states do not inherit grapple route or locked-target composition', () => {
+  const player = { x: -31.5, y: 8, z: -25.5 };
+  for (const state of ['attackwindup', 'attackactive', 'attackrecovery', 'dodging', 'hitstun']) {
+    assert.deepEqual(resolveGrappleCameraAnchor({
+      state,
+      player,
+      socket: { x: -27, y: 11, z: -20 },
+      landing: { x: -26, y: 7, z: -19 },
+      nearbyRoute: RETRIEVAL_ROUTE,
+    }), player);
+  }
+});

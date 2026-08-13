@@ -12,7 +12,13 @@ function actionStateToReceiptPhases(
     case 'Landing': return ['landing'];
     case 'Falling': return ['fall'];
     case 'Recovering': return ['recovery'];
-    case 'Grounded': return [];
+    case 'Grounded':
+    case 'AttackWindup':
+    case 'AttackActive':
+    case 'AttackRecovery':
+    case 'Dodging':
+    case 'Hitstun':
+      return [];
   }
 }
 

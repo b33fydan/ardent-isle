@@ -33,7 +33,12 @@ export type GrappleCameraActionState =
   | 'pulling'
   | 'landing'
   | 'falling'
-  | 'recovering';
+  | 'recovering'
+  | 'attackwindup'
+  | 'attackactive'
+  | 'attackrecovery'
+  | 'dodging'
+  | 'hitstun';
 
 export interface GrappleCameraCompositionInput {
   readonly state: GrappleCameraActionState;
