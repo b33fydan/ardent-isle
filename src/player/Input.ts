@@ -21,10 +21,19 @@ export interface GrappleButtonInput {
   readonly forcedRelease: ForcedGrappleRelease;
 }
 
+/** One logical digital action after keyboard/gamepad union resolution. */
+export interface DigitalButtonInput {
+  readonly held: boolean;
+  readonly pressed: boolean;
+  readonly released: boolean;
+}
+
 export interface PlayerInputSnapshot {
   readonly move: MoveInput;
   readonly grappleAimWorld: WorldAimInput;
   readonly grapple: GrappleButtonInput;
+  readonly primary: DigitalButtonInput;
+  readonly dodge: DigitalButtonInput;
   readonly source: PlayerInputSource;
   readonly gamepadConnected: boolean;
 }
@@ -50,11 +59,23 @@ export interface RawPlayerInputSnapshot {
   readonly previousGrappleHeld: boolean;
   readonly forcedRelease: ForcedGrappleRelease;
   readonly grappleMode?: GrappleInteractionMode;
+  readonly keyboardPrimaryHeld?: boolean;
+  readonly keyboardPrimaryPressed?: boolean;
+  readonly keyboardPrimaryReleased?: boolean;
+  readonly keyboardDodgeHeld?: boolean;
+  readonly keyboardDodgePressed?: boolean;
+  readonly keyboardDodgeReleased?: boolean;
+  readonly previousGamepadPrimaryHeld?: boolean;
+  readonly previousGamepadDodgeHeld?: boolean;
+  readonly previousPrimaryHeld?: boolean;
+  readonly previousDodgeHeld?: boolean;
 }
 
 export interface ResolvedPlayerInput {
   readonly snapshot: PlayerInputSnapshot;
   readonly gamepadGrappleHeld: boolean;
+  readonly gamepadPrimaryHeld: boolean;
+  readonly gamepadDodgeHeld: boolean;
 }
 
 const MOVEMENT_KEYS = new Set([
@@ -63,6 +84,8 @@ const MOVEMENT_KEYS = new Set([
 ]);
 const MINIMUM_TAP_SAMPLES = 3;
 const STICK_DEADZONE = 0.35;
+const GAMEPAD_DODGE = 1;
+const GAMEPAD_PRIMARY = 2;
 const GAMEPAD_R2 = 7;
 const GAMEPAD_DPAD_UP = 12;
 const GAMEPAD_DPAD_DOWN = 13;
@@ -107,6 +130,22 @@ export function resolvePlayerInput(raw: RawPlayerInputSnapshot): ResolvedPlayerI
   const forced = raw.forcedRelease;
   const grappleMode = raw.grappleMode ?? 'hold';
   const gamepadPressed = gamepadHeld && !raw.previousGamepadGrappleHeld;
+  const gamepadPrimaryHeld = gamepad ? isButtonHeld(gamepad.buttons[GAMEPAD_PRIMARY]) : false;
+  const gamepadDodgeHeld = gamepad ? isButtonHeld(gamepad.buttons[GAMEPAD_DODGE]) : false;
+  const primary = resolveDigitalButton({
+    keyboardHeld: raw.keyboardPrimaryHeld ?? false,
+    keyboardPressed: raw.keyboardPrimaryPressed ?? false,
+    keyboardReleased: raw.keyboardPrimaryReleased ?? false,
+    gamepadHeld: gamepadPrimaryHeld,
+    previousHeld: raw.previousPrimaryHeld ?? false,
+  });
+  const dodge = resolveDigitalButton({
+    keyboardHeld: raw.keyboardDodgeHeld ?? false,
+    keyboardPressed: raw.keyboardDodgePressed ?? false,
+    keyboardReleased: raw.keyboardDodgeReleased ?? false,
+    gamepadHeld: gamepadDodgeHeld,
+    previousHeld: raw.previousDodgeHeld ?? false,
+  });
   let held: boolean;
   let pressed: boolean;
   let released: boolean;
@@ -129,14 +168,26 @@ export function resolvePlayerInput(raw: RawPlayerInputSnapshot): ResolvedPlayerI
       || (raw.previousGrappleHeld && !combinedHeld)
       || transientKeyboardTap;
   }
-  const source: PlayerInputSource = keyboardWins || raw.keyboardGrappleHeld || raw.keyboardPressed || raw.keyboardReleased
+  const keyboardActionActive = (raw.keyboardPrimaryHeld ?? false)
+    || (raw.keyboardPrimaryPressed ?? false)
+    || (raw.keyboardPrimaryReleased ?? false)
+    || (raw.keyboardDodgeHeld ?? false)
+    || (raw.keyboardDodgePressed ?? false)
+    || (raw.keyboardDodgeReleased ?? false);
+  const gamepadActionActive = gamepadPrimaryHeld
+    || gamepadDodgeHeld
+    || ((raw.previousGamepadPrimaryHeld ?? false) && !gamepadPrimaryHeld)
+    || ((raw.previousGamepadDodgeHeld ?? false) && !gamepadDodgeHeld);
+  const source: PlayerInputSource = keyboardWins || raw.keyboardGrappleHeld || raw.keyboardPressed || raw.keyboardReleased || keyboardActionActive
     ? 'keyboard'
-    : gamepad && (gamepadMove.active || rightStick.active || gamepadHeld || gamepadReleased)
+    : gamepad && (gamepadMove.active || rightStick.active || gamepadHeld || gamepadReleased || gamepadActionActive)
       ? 'gamepad'
       : 'none';
 
   return Object.freeze({
     gamepadGrappleHeld: gamepadHeld,
+    gamepadPrimaryHeld,
+    gamepadDodgeHeld,
     snapshot: Object.freeze({
       move: freezeMove(move),
       grappleAimWorld: screenToWorldDirection(aimScreen.screenX, aimScreen.screenY),
@@ -146,6 +197,8 @@ export function resolvePlayerInput(raw: RawPlayerInputSnapshot): ResolvedPlayerI
         released,
         forcedRelease: forced,
       }),
+      primary,
+      dodge,
       source,
       gamepadConnected: gamepad !== null,
     }),
@@ -160,12 +213,24 @@ export class Input {
   private keyboardGrappleHeld = false;
   private keyboardGrapplePressed = false;
   private keyboardGrappleReleased = false;
+  private keyboardPrimaryHeld = false;
+  private keyboardPrimaryPressed = false;
+  private keyboardPrimaryReleased = false;
+  private keyboardDodgeHeld = false;
+  private keyboardDodgePressed = false;
+  private keyboardDodgeReleased = false;
   private previousGamepadGrappleHeld = false;
+  private previousGamepadPrimaryHeld = false;
+  private previousGamepadDodgeHeld = false;
   private previousGrappleHeld = false;
+  private previousPrimaryHeld = false;
+  private previousDodgeHeld = false;
   private forcedRelease: ForcedGrappleRelease = 'none';
   private grappleMode: GrappleInteractionMode = 'hold';
   private grappleOwner: Exclude<PlayerInputSource, 'none'> | null = null;
   private suppressGamepadPressUntilRelease = false;
+  private suppressGamepadPrimaryPressUntilRelease = false;
+  private suppressGamepadDodgePressUntilRelease = false;
   private readonly gamepads: GamepadProvider | null;
 
   constructor(gamepads: GamepadProvider | null = defaultGamepadProvider()) {
@@ -208,14 +273,37 @@ export class Input {
     const rawGamepadGrappleHeld = gamepad
       ? isButtonHeld(gamepad.buttons[GAMEPAD_R2])
       : false;
+    const rawGamepadPrimaryHeld = gamepad
+      ? isButtonHeld(gamepad.buttons[GAMEPAD_PRIMARY])
+      : false;
+    const rawGamepadDodgeHeld = gamepad
+      ? isButtonHeld(gamepad.buttons[GAMEPAD_DODGE])
+      : false;
     if (this.suppressGamepadPressUntilRelease && gamepad && !rawGamepadGrappleHeld) {
       this.suppressGamepadPressUntilRelease = false;
     }
-    const resolvedGamepad = this.suppressGamepadPressUntilRelease && gamepad
+    if (this.suppressGamepadPrimaryPressUntilRelease && gamepad && !rawGamepadPrimaryHeld) {
+      this.suppressGamepadPrimaryPressUntilRelease = false;
+    }
+    if (this.suppressGamepadDodgePressUntilRelease && gamepad && !rawGamepadDodgeHeld) {
+      this.suppressGamepadDodgePressUntilRelease = false;
+    }
+    let resolvedGamepad = this.suppressGamepadPressUntilRelease && gamepad
       ? withoutGrappleButton(gamepad)
       : gamepad;
+    if (resolvedGamepad && (this.suppressGamepadPrimaryPressUntilRelease || this.suppressGamepadDodgePressUntilRelease)) {
+      resolvedGamepad = withoutDigitalActionButtons(
+        resolvedGamepad,
+        this.suppressGamepadPrimaryPressUntilRelease,
+        this.suppressGamepadDodgePressUntilRelease,
+      );
+    }
     const previousGamepadGrappleHeld = this.previousGamepadGrappleHeld
       || (this.suppressGamepadPressUntilRelease && rawGamepadGrappleHeld);
+    const previousGamepadPrimaryHeld = this.previousGamepadPrimaryHeld
+      || (this.suppressGamepadPrimaryPressUntilRelease && rawGamepadPrimaryHeld);
+    const previousGamepadDodgeHeld = this.previousGamepadDodgeHeld
+      || (this.suppressGamepadDodgePressUntilRelease && rawGamepadDodgeHeld);
     const grappleInitiator: Exclude<PlayerInputSource, 'none'> | null = this.keyboardGrapplePressed
       ? 'keyboard'
       : resolvedGamepad && rawGamepadGrappleHeld && !previousGamepadGrappleHeld
@@ -236,6 +324,12 @@ export class Input {
     if (disconnectedOwnedGrapple && this.forcedRelease === 'none') {
       this.forcedRelease = 'input-disconnected';
     }
+    if (gamepad === null && this.previousGamepadPrimaryHeld) {
+      this.suppressGamepadPrimaryPressUntilRelease = true;
+    }
+    if (gamepad === null && this.previousGamepadDodgeHeld) {
+      this.suppressGamepadDodgePressUntilRelease = true;
+    }
     const resolved = resolvePlayerInput({
       keyboardMove,
       keyboardGrappleHeld: this.keyboardGrappleHeld,
@@ -246,15 +340,33 @@ export class Input {
       previousGrappleHeld: this.previousGrappleHeld,
       forcedRelease: this.consumeForcedRelease(),
       grappleMode: this.grappleMode,
+      keyboardPrimaryHeld: this.keyboardPrimaryHeld,
+      keyboardPrimaryPressed: this.keyboardPrimaryPressed,
+      keyboardPrimaryReleased: this.keyboardPrimaryReleased,
+      keyboardDodgeHeld: this.keyboardDodgeHeld,
+      keyboardDodgePressed: this.keyboardDodgePressed,
+      keyboardDodgeReleased: this.keyboardDodgeReleased,
+      previousGamepadPrimaryHeld,
+      previousGamepadDodgeHeld,
+      previousPrimaryHeld: this.previousPrimaryHeld,
+      previousDodgeHeld: this.previousDodgeHeld,
     });
     this.previousGamepadGrappleHeld = resolved.gamepadGrappleHeld;
+    this.previousGamepadPrimaryHeld = resolved.gamepadPrimaryHeld;
+    this.previousGamepadDodgeHeld = resolved.gamepadDodgeHeld;
     this.previousGrappleHeld = resolved.snapshot.grapple.held;
+    this.previousPrimaryHeld = resolved.snapshot.primary.held;
+    this.previousDodgeHeld = resolved.snapshot.dodge.held;
     if (resolved.snapshot.grapple.pressed) {
       this.grappleOwner = grappleInitiator;
     }
     if (resolved.snapshot.grapple.released) this.grappleOwner = null;
     this.keyboardGrapplePressed = false;
     this.keyboardGrappleReleased = false;
+    this.keyboardPrimaryPressed = false;
+    this.keyboardPrimaryReleased = false;
+    this.keyboardDodgePressed = false;
+    this.keyboardDodgeReleased = false;
     this.consumeBufferedSample();
     return resolved.snapshot;
   }
@@ -295,6 +407,20 @@ export class Input {
         this.keyboardGrapplePressed = true;
       }
     }
+    if (event.code === 'KeyJ') {
+      event.preventDefault();
+      if (this.enabled && !event.repeat && !this.keyboardPrimaryHeld) {
+        this.keyboardPrimaryHeld = true;
+        this.keyboardPrimaryPressed = true;
+      }
+    }
+    if (event.code === 'KeyK') {
+      event.preventDefault();
+      if (this.enabled && !event.repeat && !this.keyboardDodgeHeld) {
+        this.keyboardDodgeHeld = true;
+        this.keyboardDodgePressed = true;
+      }
+    }
     if (event.code === 'KeyF' && !event.repeat) {
       event.preventDefault();
       this.fullscreenHandler?.();
@@ -311,6 +437,20 @@ export class Input {
       if (this.keyboardGrappleHeld || this.keyboardGrapplePressed) {
         this.keyboardGrappleHeld = false;
         this.keyboardGrappleReleased = true;
+      }
+    }
+    if (event.code === 'KeyJ') {
+      event.preventDefault();
+      if (this.keyboardPrimaryHeld || this.keyboardPrimaryPressed) {
+        this.keyboardPrimaryHeld = false;
+        this.keyboardPrimaryReleased = true;
+      }
+    }
+    if (event.code === 'KeyK') {
+      event.preventDefault();
+      if (this.keyboardDodgeHeld || this.keyboardDodgePressed) {
+        this.keyboardDodgeHeld = false;
+        this.keyboardDodgeReleased = true;
       }
     }
   };
@@ -373,18 +513,38 @@ export class Input {
       this.forcedRelease = reason;
     }
     this.previousGamepadGrappleHeld = false;
+    // A disconnect event may arrive before the next poll observes a held face
+    // button. Require a physical up sample before either action can press again.
+    this.suppressGamepadPrimaryPressUntilRelease = true;
+    this.suppressGamepadDodgePressUntilRelease = true;
+    this.previousGamepadPrimaryHeld = false;
+    this.previousGamepadDodgeHeld = false;
   }
 
   private clearAll(reason: ForcedGrappleRelease): void {
     const grappleWasActive = this.previousGrappleHeld;
     if (this.previousGamepadGrappleHeld) this.suppressGamepadPressUntilRelease = true;
+    // Blur/disable may happen between polls, so an unseen held face button must
+    // also return physically up before it can produce another logical press.
+    this.suppressGamepadPrimaryPressUntilRelease = true;
+    this.suppressGamepadDodgePressUntilRelease = true;
     this.held.clear();
     this.bufferedSamples.clear();
     this.keyboardGrappleHeld = false;
     this.keyboardGrapplePressed = false;
     this.keyboardGrappleReleased = false;
+    this.keyboardPrimaryHeld = false;
+    this.keyboardPrimaryPressed = false;
+    this.keyboardPrimaryReleased = false;
+    this.keyboardDodgeHeld = false;
+    this.keyboardDodgePressed = false;
+    this.keyboardDodgeReleased = false;
     this.previousGamepadGrappleHeld = false;
+    this.previousGamepadPrimaryHeld = false;
+    this.previousGamepadDodgeHeld = false;
     this.previousGrappleHeld = false;
+    this.previousPrimaryHeld = false;
+    this.previousDodgeHeld = false;
     this.grappleOwner = null;
     if (grappleWasActive) this.forcedRelease = reason;
   }
@@ -404,8 +564,45 @@ function withoutGrappleButton(gamepad: GamepadSnapshot): GamepadSnapshot {
   };
 }
 
+function withoutDigitalActionButtons(
+  gamepad: GamepadSnapshot,
+  suppressPrimary: boolean,
+  suppressDodge: boolean,
+): GamepadSnapshot {
+  return {
+    connected: gamepad.connected,
+    axes: gamepad.axes,
+    buttons: gamepad.buttons.map((button, index) => (
+      (suppressPrimary && index === GAMEPAD_PRIMARY) || (suppressDodge && index === GAMEPAD_DODGE)
+        ? { pressed: false, value: 0 }
+        : button
+    )),
+  };
+}
+
 function isButtonHeld(button: GamepadButtonSnapshot | undefined): boolean {
   return button?.pressed === true || (button?.value ?? 0) >= 0.5;
+}
+
+interface RawDigitalButtonInput {
+  readonly keyboardHeld: boolean;
+  readonly keyboardPressed: boolean;
+  readonly keyboardReleased: boolean;
+  readonly gamepadHeld: boolean;
+  readonly previousHeld: boolean;
+}
+
+function resolveDigitalButton(raw: RawDigitalButtonInput): DigitalButtonInput {
+  const combinedHeld = raw.keyboardHeld || raw.gamepadHeld;
+  const transientKeyboardTap = raw.keyboardPressed
+    && raw.keyboardReleased
+    && !raw.previousHeld
+    && !combinedHeld;
+  return Object.freeze({
+    held: combinedHeld,
+    pressed: !raw.previousHeld && (combinedHeld || raw.keyboardPressed),
+    released: (raw.previousHeld && !combinedHeld) || transientKeyboardTap,
+  });
 }
 
 function readDpad(buttons: readonly GamepadButtonSnapshot[]): MoveInput {
@@ -441,7 +638,13 @@ function disabledSnapshot(forcedRelease: ForcedGrappleRelease): PlayerInputSnaps
     move: inactiveMove(),
     grappleAimWorld: Object.freeze({ x: 0, z: 0, active: false }),
     grapple: Object.freeze({ held: false, pressed: false, released: forcedRelease !== 'none', forcedRelease }),
+    primary: inactiveDigitalButton(),
+    dodge: inactiveDigitalButton(),
     source: 'none',
     gamepadConnected: false,
   });
+}
+
+function inactiveDigitalButton(): DigitalButtonInput {
+  return Object.freeze({ held: false, pressed: false, released: false });
 }

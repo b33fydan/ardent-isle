@@ -127,6 +127,191 @@ test('Space press, hold, release, and tap edges are consumed exactly once', () =
   input.detach(target as unknown as Window);
 });
 
+test('KeyJ and KeyK expose one-shot primary and dodge hold, press, release, and tap edges', () => {
+  const { input, target } = createAttachedInput();
+
+  const primaryDown = dispatchKey(target, 'keydown', 'KeyJ');
+  assert.equal(primaryDown.defaultPrevented, true);
+  assert.deepEqual(input.sample().primary, { held: true, pressed: true, released: false });
+  assert.deepEqual(input.sample().primary, { held: true, pressed: false, released: false });
+  const primaryUp = dispatchKey(target, 'keyup', 'KeyJ');
+  assert.equal(primaryUp.defaultPrevented, true);
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: true });
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: false });
+
+  dispatchKey(target, 'keydown', 'KeyK');
+  dispatchKey(target, 'keyup', 'KeyK');
+  const dodgeTap = input.sample();
+  assert.deepEqual(dodgeTap.dodge, { held: false, pressed: true, released: true });
+  assert.equal(dodgeTap.source, 'keyboard');
+  for (let sample = 0; sample < 3; sample += 1) {
+    assert.deepEqual(input.sample().dodge, { held: false, pressed: false, released: false });
+  }
+
+  input.detach(target as unknown as Window);
+});
+
+test('primary and dodge repeat keydowns cannot invent or refresh an action edge', () => {
+  const { input, target } = createAttachedInput();
+
+  dispatchKey(target, 'keydown', 'KeyJ', true);
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: false });
+
+  dispatchKey(target, 'keydown', 'KeyK');
+  assert.equal(input.sample().dodge.pressed, true);
+  dispatchKey(target, 'keydown', 'KeyK', true);
+  assert.deepEqual(input.sample().dodge, { held: true, pressed: false, released: false });
+  dispatchKey(target, 'keyup', 'KeyK');
+  assert.equal(input.sample().dodge.released, true);
+
+  input.detach(target as unknown as Window);
+});
+
+test('standard gamepad button 2 maps primary and button 1 maps dodge with exact edges', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const input = new Input({ getGamepads: () => [pad] } as never);
+  input.setEnabled(true);
+
+  buttons[2] = { pressed: true, value: 1 };
+  buttons[1] = { pressed: false, value: 0.75 };
+  const pressed = input.sample();
+  assert.deepEqual(pressed.primary, { held: true, pressed: true, released: false });
+  assert.deepEqual(pressed.dodge, { held: true, pressed: true, released: false });
+  assert.equal(pressed.source, 'gamepad');
+
+  const held = input.sample();
+  assert.deepEqual(held.primary, { held: true, pressed: false, released: false });
+  assert.deepEqual(held.dodge, { held: true, pressed: false, released: false });
+
+  buttons[2] = { pressed: false, value: 0 };
+  const partialRelease = input.sample();
+  assert.deepEqual(partialRelease.primary, { held: false, pressed: false, released: true });
+  assert.deepEqual(partialRelease.dodge, { held: true, pressed: false, released: false });
+
+  buttons[1] = { pressed: false, value: 0 };
+  assert.deepEqual(input.sample().dodge, { held: false, pressed: false, released: true });
+});
+
+test('keyboard and gamepad action sources form one union without partial-source edges', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const input = new Input({ getGamepads: () => [pad] } as never);
+  const target = new EventTarget();
+  input.attach(target as unknown as Window);
+  input.setEnabled(true);
+
+  dispatchKey(target, 'keydown', 'KeyJ');
+  assert.deepEqual(input.sample().primary, { held: true, pressed: true, released: false });
+  buttons[2] = { pressed: true, value: 1 };
+  assert.deepEqual(input.sample().primary, { held: true, pressed: false, released: false });
+  dispatchKey(target, 'keyup', 'KeyJ');
+  assert.deepEqual(input.sample().primary, { held: true, pressed: false, released: false });
+  buttons[2] = { pressed: false, value: 0 };
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: true });
+
+  dispatchKey(target, 'keydown', 'KeyK');
+  buttons[1] = { pressed: true, value: 1 };
+  assert.deepEqual(input.sample().dodge, { held: true, pressed: true, released: false });
+  assert.deepEqual(input.sample().dodge, { held: true, pressed: false, released: false });
+  dispatchKey(target, 'keyup', 'KeyK');
+  buttons[1] = { pressed: false, value: 0 };
+  assert.deepEqual(input.sample().dodge, { held: false, pressed: false, released: true });
+  assert.deepEqual(input.sample().dodge, { held: false, pressed: false, released: false });
+
+  input.detach(target as unknown as Window);
+});
+
+test('blur, disable, and detach clear action buttons and pending taps without later re-press', () => {
+  const { input, target } = createAttachedInput();
+
+  dispatchKey(target, 'keydown', 'KeyJ');
+  assert.equal(input.sample().primary.pressed, true);
+  target.dispatchEvent(new Event('blur'));
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: false });
+  dispatchKey(target, 'keyup', 'KeyJ');
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: false });
+
+  dispatchKey(target, 'keydown', 'KeyK');
+  dispatchKey(target, 'keyup', 'KeyK');
+  input.setEnabled(false);
+  dispatchKey(target, 'keydown', 'KeyJ');
+  dispatchKey(target, 'keyup', 'KeyJ');
+  input.setEnabled(true);
+  const reenabled = input.sample();
+  assert.deepEqual(reenabled.primary, { held: false, pressed: false, released: false });
+  assert.deepEqual(reenabled.dodge, { held: false, pressed: false, released: false });
+
+  dispatchKey(target, 'keydown', 'KeyJ');
+  dispatchKey(target, 'keyup', 'KeyJ');
+  input.detach(target as unknown as Window);
+  const detached = input.sample();
+  assert.deepEqual(detached.primary, { held: false, pressed: false, released: false });
+  assert.deepEqual(detached.dodge, { held: false, pressed: false, released: false });
+});
+
+test('controller loss releases actions once and reconnect-held cannot manufacture a press', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const provider = { pads: [pad], getGamepads() { return this.pads; } };
+  const input = new Input(provider as never);
+  input.setEnabled(true);
+
+  buttons[2] = { pressed: true, value: 1 };
+  buttons[1] = { pressed: true, value: 1 };
+  const initial = input.sample();
+  assert.equal(initial.primary.pressed, true);
+  assert.equal(initial.dodge.pressed, true);
+
+  provider.pads = [];
+  const disconnected = input.sample();
+  assert.deepEqual(disconnected.primary, { held: false, pressed: false, released: true });
+  assert.deepEqual(disconnected.dodge, { held: false, pressed: false, released: true });
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: false });
+
+  provider.pads = [pad];
+  const reconnectHeld = input.sample();
+  assert.deepEqual(reconnectHeld.primary, { held: false, pressed: false, released: false });
+  assert.deepEqual(reconnectHeld.dodge, { held: false, pressed: false, released: false });
+
+  buttons[2] = { pressed: false, value: 0 };
+  buttons[1] = { pressed: false, value: 0 };
+  input.sample();
+  buttons[2] = { pressed: true, value: 1 };
+  buttons[1] = { pressed: true, value: 1 };
+  const freshPress = input.sample();
+  assert.equal(freshPress.primary.pressed, true);
+  assert.equal(freshPress.dodge.pressed, true);
+});
+
+test('face buttons held across blur or disable require release before a fresh press', () => {
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons };
+  const input = new Input({ getGamepads: () => [pad] } as never);
+  const target = new EventTarget();
+  input.attach(target as unknown as Window);
+  input.setEnabled(true);
+
+  buttons[2] = { pressed: true, value: 1 };
+  target.dispatchEvent(new Event('blur'));
+  assert.deepEqual(input.sample().primary, { held: false, pressed: false, released: false });
+  buttons[2] = { pressed: false, value: 0 };
+  input.sample();
+  buttons[2] = { pressed: true, value: 1 };
+  assert.equal(input.sample().primary.pressed, true);
+
+  input.setEnabled(false);
+  buttons[1] = { pressed: true, value: 1 };
+  input.setEnabled(true);
+  assert.deepEqual(input.sample().dodge, { held: false, pressed: false, released: false });
+  buttons[1] = { pressed: false, value: 0 };
+  input.sample();
+  buttons[1] = { pressed: true, value: 1 };
+  assert.equal(input.sample().dodge.pressed, true);
+
+  input.detach(target as unknown as Window);
+});
+
 test('pure gamepad snapshot maps sticks, D-pad, R2, and disconnect release', () => {
   const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
   buttons[7] = { pressed: true, value: 1 };

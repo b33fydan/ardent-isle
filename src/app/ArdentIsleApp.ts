@@ -1001,6 +1001,8 @@ function idleInputSnapshot(): PlayerInputSnapshot {
     move: Object.freeze({ screenX: 0, screenY: 0, active: false }),
     grappleAimWorld: Object.freeze({ x: 0, z: 0, active: false }),
     grapple: Object.freeze({ held: false, pressed: false, released: false, forcedRelease: 'none' }),
+    primary: Object.freeze({ held: false, pressed: false, released: false }),
+    dodge: Object.freeze({ held: false, pressed: false, released: false }),
     source: 'none',
     gamepadConnected: false,
   });
