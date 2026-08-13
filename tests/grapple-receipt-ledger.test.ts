@@ -371,3 +371,29 @@ test("combat interrupt is an additive closed completion that cannot invent failu
     completionKind: "combat-interrupt",
   }), /cannot carry a grapple failure/);
 });
+
+test("combat socket locks retain discriminated target truth without inventing a landing", () => {
+  const ledger = new GrappleReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger, 20, 333.4);
+  ledger.updateAttempt(id, {
+    fixedUpdate: 21,
+    lockTarget: {
+      selection: {
+        anchorId: "cinder-court:watcher:ward",
+        score: [-9_900, 144, -1, "cinder-court:watcher:ward"],
+        targetKind: "fixed-combat-socket",
+      },
+      descriptorDigests: {
+        target: "combat-socket-v1:ward",
+        landing: null,
+      },
+    },
+  });
+  const receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.selection.targetKind, "fixed-combat-socket");
+  assert.deepEqual(receipt.descriptorDigests, {
+    target: "combat-socket-v1:ward",
+    landing: null,
+  });
+});

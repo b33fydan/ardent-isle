@@ -52,6 +52,8 @@ export interface GrappleConsideredAnchor {
 export interface GrappleReceiptSelection {
   readonly anchorId: string;
   readonly score: GrappleScore;
+  /** Omitted for byte-compatible Slice 2A receipts. */
+  readonly targetKind?: "fixed-combat-socket";
 }
 
 export interface GrappleReceiptPhaseStamp {
@@ -201,7 +203,7 @@ export interface UpdateGrappleAttemptInput {
     selection: GrappleReceiptSelection;
     descriptorDigests: Readonly<{
       target: string;
-      landing: string;
+      landing: string | null;
     }>;
   }>;
   readonly phase?: GrappleReceiptPhaseUpdate;
@@ -600,6 +602,9 @@ function cloneSelection(selection: GrappleReceiptSelection): GrappleReceiptSelec
   return Object.freeze({
     anchorId,
     score,
+    ...(selection.targetKind === "fixed-combat-socket"
+      ? { targetKind: "fixed-combat-socket" as const }
+      : {}),
   });
 }
 
@@ -610,7 +615,11 @@ function lockReceiptTarget(
 ): void {
   const selection = cloneSelection(lock.selection);
   const target = nonEmpty("Target descriptor digest", lock.descriptorDigests.target);
-  const landing = nonEmpty("Landing descriptor digest", lock.descriptorDigests.landing);
+  const landing = lock.selection.targetKind === "fixed-combat-socket"
+    ? lock.descriptorDigests.landing === null
+      ? null
+      : (() => { throw new TypeError("A combat socket has no landing descriptor digest"); })()
+    : nonEmpty("Landing descriptor digest", lock.descriptorDigests.landing ?? "");
   if (receipt.selection === null) {
     if (receipt.descriptorDigests.target !== null || receipt.descriptorDigests.landing !== null) {
       throw new Error(`Grapple attempt ${attemptId} has partial locked-target truth`);
@@ -623,6 +632,7 @@ function lockReceiptTarget(
 
   const previous = receipt.selection;
   const identical = previous.anchorId === selection.anchorId
+    && previous.targetKind === selection.targetKind
     && previous.score.every((value, index) => value === selection.score[index])
     && receipt.descriptorDigests.target === target
     && receipt.descriptorDigests.landing === landing;
