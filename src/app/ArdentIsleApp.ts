@@ -599,6 +599,8 @@ export class ArdentIsleApp {
     this.grapplePrompt.textContent = getGrapplePromptText(this.lastActiveInputSource, this.accessibility.grappleMode);
     this.controlsCopy.textContent = [
       'WASD / arrows to move',
+      'J to strike',
+      'K to dodge',
       getGrapplePromptText('keyboard', this.accessibility.grappleMode),
       'F for fullscreen',
     ].join(' · ');
@@ -935,11 +937,11 @@ function createShellMarkup(showPerf: boolean, accessibility: AccessibilitySettin
   return `
     <div class="intro" data-state="visible">
       <div class="intro-card">
-        <p class="eyebrow">The Retrieval Span · Slice 2A</p>
+        <p class="eyebrow">The Unanswered Court · Slice 2B</p>
         <h1>Ardent<br />Isle</h1>
         <p class="intro-copy">The coast remembers two monuments. Nobody agrees which one was built first.</p>
         <button class="enter-button" id="enter-btn" type="button" disabled>Sounding the coast…</button>
-        <p class="controls-copy">WASD / arrows to move · Hold Space to retrieve · F for fullscreen</p>
+        <p class="controls-copy">WASD / arrows to move · J to strike · K to dodge · Hold Space to retrieve · F for fullscreen</p>
         <details class="accessibility-panel">
           <summary>Access</summary>
           <div class="accessibility-options" role="group" aria-label="Accessibility options">
@@ -955,7 +957,7 @@ function createShellMarkup(showPerf: boolean, accessibility: AccessibilitySettin
         <span class="location-label">Ardent Isle</span>
         <span class="location-name">The Unlit Road</span>
       </div>
-      <span class="world-mark">Retrieval proof · no combat systems</span>
+      <span class="world-mark">Grounded combat proof · one watcher</span>
       <span class="grapple-prompt" data-state="hidden">Hold Space / R2 to retrieve</span>
     </div>
     ${showPerf ? '<pre class="perf-panel" aria-label="Performance metrics"></pre>' : ''}
