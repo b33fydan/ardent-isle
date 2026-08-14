@@ -397,11 +397,17 @@ export class GroundedEncounterController {
   }
 
   exportPersistentState(): EncounterPersistentState {
+    const defeated = this.phase === "Defeated";
     return Object.freeze({
-      version: 1 as const,
+      version: 2 as const,
       encounterId: this.definition.id,
       definitionDigest: this.definition.digest,
-      defeated: this.phase === "Defeated",
+      defeated,
+      defeatPositionX: defeated ? this.position.x : null,
+      defeatPositionY: defeated ? this.position.y : null,
+      defeatPositionZ: defeated ? this.position.z : null,
+      defeatFacingX: defeated ? this.facing.x : null,
+      defeatFacingZ: defeated ? this.facing.z : null,
     });
   }
 
@@ -414,7 +420,7 @@ export class GroundedEncounterController {
       this.pendingQuarantinedDigest = null;
       return Object.freeze({ status: "fresh", applied: false, quarantinedDigest: null });
     }
-    if (state.version !== 1 || state.encounterId !== this.definition.id) {
+    if (state.version !== 2 || state.encounterId !== this.definition.id) {
       throw new RangeError("Persistent encounter state belongs to another schema or encounter");
     }
     if (state.definitionDigest !== this.definition.digest) {
@@ -429,7 +435,25 @@ export class GroundedEncounterController {
       });
     }
 
-    this.resetState(state.defeated ? "Defeated" : "Dormant");
+    if (state.defeated) {
+      const terminalTransform = this.validatePersistentDefeatTransform(state);
+      this.canonicalizeDefeatedState(
+        terminalTransform.position,
+        terminalTransform.facing,
+        0,
+      );
+    } else {
+      if (
+        state.defeatPositionX !== null
+        || state.defeatPositionY !== null
+        || state.defeatPositionZ !== null
+        || state.defeatFacingX !== null
+        || state.defeatFacingZ !== null
+      ) {
+        throw new RangeError("Undefeated persistence cannot carry a terminal transform");
+      }
+      this.resetState("Dormant");
+    }
     this.persistenceStatus = "matched";
     this.quarantinedDigest = null;
     this.pendingQuarantinedDigest = null;
@@ -615,6 +639,16 @@ export class GroundedEncounterController {
     }));
     if (this.health === 0) {
       this.enterPhase("Defeated", update, events);
+      // Defeat persistence stores the actual terminal transform beside the
+      // immutable encounter digest. Canonicalize non-durable attack history,
+      // but never move or rotate the visible body on the killing hit. The
+      // short hitstop remains runtime feedback and is intentionally excluded
+      // from the terminal state's semantic digest below.
+      this.canonicalizeDefeatedState(
+        this.position,
+        this.facing,
+        ENCOUNTER_TIMING.playerHitstopUpdates,
+      );
       events.push(Object.freeze({
         ...eventBase(this.definition, update),
         kind: "enemy-defeated" as const,
@@ -756,20 +790,88 @@ export class GroundedEncounterController {
     if (removed !== undefined) this.resolvedStrikeKeySet.delete(removed);
   }
 
-  private resetState(phase: Extract<EnemyPhase, "Dormant" | "Alert" | "Defeated">): void {
+  private resetState(phase: Extract<EnemyPhase, "Dormant" | "Alert">): void {
     this.phase = phase;
     this.phaseUpdate = 0;
     this.position = point(this.definition.enemy.spawn);
     this.facing = direction(this.definition.enemy.facing);
-    this.health = phase === "Defeated" ? 0 : 3;
+    this.health = 3;
     this.attackSequenceId = 0;
     this.contactConsumed = false;
     this.hitstopRemainingUpdates = 0;
     this.resolvedStrikeKeys.splice(0);
     this.resolvedStrikeKeySet.clear();
-    if (phase !== "Defeated") {
-      this.persistenceStatus = "fresh";
+    this.persistenceStatus = "fresh";
+  }
+
+  private canonicalizeDefeatedState(
+    terminalPosition: CombatVec3,
+    terminalFacing: PlanarDirection,
+    hitstopRemainingUpdates: number,
+  ): void {
+    if (
+      !Number.isSafeInteger(hitstopRemainingUpdates)
+      || hitstopRemainingUpdates < 0
+      || hitstopRemainingUpdates > ENCOUNTER_TIMING.playerHitstopUpdates
+    ) {
+      throw new RangeError("Defeated hitstop must be within the authored player-hit window");
     }
+    this.phase = "Defeated";
+    this.phaseUpdate = 0;
+    this.position = point(terminalPosition);
+    this.facing = Object.freeze({
+      x: finite("Defeated facing x", terminalFacing.x),
+      z: finite("Defeated facing z", terminalFacing.z),
+    });
+    this.health = 0;
+    this.attackSequenceId = 0;
+    this.contactConsumed = false;
+    this.hitstopRemainingUpdates = hitstopRemainingUpdates;
+    this.resolvedStrikeKeys.splice(0);
+    this.resolvedStrikeKeySet.clear();
+  }
+
+  private validatePersistentDefeatTransform(
+    state: EncounterPersistentState,
+  ): Readonly<{ position: CombatVec3; facing: PlanarDirection }> {
+    const x = state.defeatPositionX;
+    const y = state.defeatPositionY;
+    const z = state.defeatPositionZ;
+    const facingX = state.defeatFacingX;
+    const facingZ = state.defeatFacingZ;
+    if (
+      typeof x !== "number"
+      || !Number.isFinite(x)
+      || typeof y !== "number"
+      || !Number.isFinite(y)
+      || typeof z !== "number"
+      || !Number.isFinite(z)
+      || typeof facingX !== "number"
+      || !Number.isFinite(facingX)
+      || typeof facingZ !== "number"
+      || !Number.isFinite(facingZ)
+    ) {
+      throw new RangeError("Defeated persistence requires one finite terminal transform");
+    }
+    if (
+      y !== this.definition.floorY
+      || x < this.definition.bodyCenterBounds.min.x
+      || x >= this.definition.bodyCenterBounds.max.x
+      || z < this.definition.bodyCenterBounds.min.z
+      || z >= this.definition.bodyCenterBounds.max.z
+    ) {
+      throw new RangeError("Persistent defeat position must remain on the authored court");
+    }
+    const magnitude = Math.hypot(facingX, facingZ);
+    if (Math.abs(magnitude - 1) > 1e-9) {
+      throw new RangeError("Persistent defeat facing must be normalized");
+    }
+    return Object.freeze({
+      position: point({ x, y, z }),
+      // Preserve the exact serialized components after validating their unit
+      // length; renormalizing could introduce page-reload transform drift.
+      facing: Object.freeze({ x: facingX, z: facingZ }),
+    });
   }
 
   private flushPersistenceQuarantine(update: number, events: CombatEvent[]): void {
@@ -789,13 +891,15 @@ export class GroundedEncounterController {
       threat.encounterId !== this.definition.id
       || threat.definitionDigest !== this.definition.digest
       || threat.stateDigest !== this.stateDigest()
+      || threat.hitstopRemainingUpdates !== this.hitstopRemainingUpdates
+      || threat.hitstopActive !== (this.hitstopRemainingUpdates > 0)
     ) {
       throw new RangeError("Combat threat is stale or belongs to another encounter definition");
     }
   }
 
   private stateDigest(): string {
-    const canonical = {
+    const durable = {
       encounterId: this.definition.id,
       definitionDigest: this.definition.digest,
       phase: this.phase,
@@ -803,14 +907,18 @@ export class GroundedEncounterController {
       position: this.position,
       facing: this.facing,
       health: this.health,
-      attackSequenceId: this.attackSequenceId,
-      contactConsumed: this.contactConsumed,
-      hitstopRemainingUpdates: this.hitstopRemainingUpdates,
       persistenceStatus: this.persistenceStatus,
       quarantinedDigest: this.quarantinedDigest,
-      resolvedStrikeKeys: this.resolvedStrikeKeys,
-      lastCommittedFixedUpdate: this.lastCommittedFixedUpdate,
     };
+    const canonical = this.phase === "Defeated"
+      ? durable
+      : {
+          ...durable,
+          attackSequenceId: this.attackSequenceId,
+          contactConsumed: this.contactConsumed,
+          hitstopRemainingUpdates: this.hitstopRemainingUpdates,
+          resolvedStrikeKeys: this.resolvedStrikeKeys,
+        };
     return `combat-state-v1:${hashString(JSON.stringify(canonical)).toString(16).padStart(8, "0")}`;
   }
 

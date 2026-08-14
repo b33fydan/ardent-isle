@@ -2,10 +2,12 @@ import {
   Group,
   MathUtils,
   Mesh,
+  type MeshBasicMaterial,
   type Material,
 } from 'three';
 
 import {
+  ARDENT_PALETTE,
   CuboidGeometryCache,
   createCuboidMesh,
   type PaletteRole,
@@ -15,7 +17,7 @@ export const WAYFARER_PRESENTATION_SCALE = 1.3;
 
 export interface PlayerViewOptions {
   readonly material: Material;
-  readonly occlusionMaterial?: Material;
+  readonly occlusionMaterial?: MeshBasicMaterial;
   readonly geometryCache?: CuboidGeometryCache;
 }
 
@@ -31,6 +33,8 @@ export interface PlayerLocomotionPose {
   readonly attackStep?: 1 | 2;
   /** Current fixed player health. Zero distinguishes court retry recovery. */
   readonly playerHealth?: number;
+  /** Presentation-only value split for the existing GreaterDepth cue. */
+  readonly combatActive?: boolean;
 }
 
 /** Lowercase mirror of PlayerActionState, kept dependency-free for the view. */
@@ -64,6 +68,7 @@ function damp(current: number, target: number, smoothing: number, dt: number): n
 export class PlayerView extends Group {
   readonly #cache: CuboidGeometryCache;
   readonly #ownsCache: boolean;
+  readonly #occlusionMaterial: MeshBasicMaterial | null;
   readonly #motionRoot = new Group();
   readonly #arms: LimbPair;
   readonly #legs: LimbPair;
@@ -78,6 +83,7 @@ export class PlayerView extends Group {
     this.userData.strictVoxel = true;
     this.#cache = options.geometryCache ?? new CuboidGeometryCache();
     this.#ownsCache = options.geometryCache === undefined;
+    this.#occlusionMaterial = options.occlusionMaterial ?? null;
     this.#motionRoot.name = 'Ardent/WayfarerMotion';
     this.add(this.#motionRoot);
 
@@ -148,6 +154,11 @@ export class PlayerView extends Group {
     this.#time += dt;
     this.#gaitPhase += dt * MathUtils.lerp(5.5, 9.4, this.#gaitWeight);
     this.rotation.y = pose.facingRadians;
+    if (this.#occlusionMaterial !== null) {
+      this.#occlusionMaterial.color.set(
+        pose.combatActive === true ? ARDENT_PALETTE.ember : ARDENT_PALETTE.beacon,
+      );
+    }
 
     const stride = Math.sin(this.#gaitPhase) * 0.66 * this.#gaitWeight;
     const bob = Math.abs(Math.sin(this.#gaitPhase)) * 0.075 * this.#gaitWeight;
@@ -163,6 +174,11 @@ export class PlayerView extends Group {
     this.#arms.right.rotation.z = damp(this.#arms.right.rotation.z, 0, 18, dt);
     this.#legs.left.rotation.z = damp(this.#legs.left.rotation.z, 0, 18, dt);
     this.#legs.right.rotation.z = damp(this.#legs.right.rotation.z, 0, 18, dt);
+    this.#arms.left.scale.set(1, 1, 1);
+    this.#arms.right.scale.set(1, 1, 1);
+    this.#legs.left.scale.set(1, 1, 1);
+    this.#legs.right.scale.set(1, 1, 1);
+    this.#motionRoot.scale.set(1, 1, 1);
     this.#motionRoot.position.z = damp(this.#motionRoot.position.z, 0, 18, dt);
     const capeDrag = 0.08 + this.#gaitWeight * 0.2;
     this.#capeTails.left.rotation.x = capeDrag + Math.sin(this.#gaitPhase - 0.5) * 0.08 * this.#gaitWeight;
@@ -170,6 +186,8 @@ export class PlayerView extends Group {
 
     if (actionState === 'attackwindup') {
       const side = attackStep === 2 ? -1 : 1;
+      const strikeArm = attackStep === 2 ? this.#arms.left : this.#arms.right;
+      strikeArm.scale.y = 1.28;
       this.#arms.left.rotation.x = attackStep === 2 ? -0.92 : 0.18;
       this.#arms.right.rotation.x = attackStep === 2 ? 0.18 : -0.92;
       this.#arms.left.rotation.z = -0.18 * side;
@@ -181,6 +199,8 @@ export class PlayerView extends Group {
       this.#motionRoot.position.y -= 0.035;
     } else if (actionState === 'attackactive') {
       const side = attackStep === 2 ? -1 : 1;
+      const strikeArm = attackStep === 2 ? this.#arms.left : this.#arms.right;
+      strikeArm.scale.y = 1.52;
       this.#arms.left.rotation.x = attackStep === 2 ? -1.48 : 0.42;
       this.#arms.right.rotation.x = attackStep === 2 ? 0.42 : -1.48;
       this.#arms.left.rotation.z = -0.28 * side;
@@ -192,6 +212,8 @@ export class PlayerView extends Group {
       this.#motionRoot.position.z = -0.08;
     } else if (actionState === 'attackrecovery') {
       const side = attackStep === 2 ? -1 : 1;
+      const strikeArm = attackStep === 2 ? this.#arms.left : this.#arms.right;
+      strikeArm.scale.y = 1.18;
       this.#arms.left.rotation.x = attackStep === 2 ? -0.34 : 0.62;
       this.#arms.right.rotation.x = attackStep === 2 ? 0.62 : -0.34;
       this.#legs.left.rotation.x = -0.12 * side;
@@ -216,9 +238,11 @@ export class PlayerView extends Group {
       this.#arms.right.rotation.z = 0.48;
       this.#legs.left.rotation.x = -0.18;
       this.#legs.right.rotation.x = -0.18;
+      this.#motionRoot.scale.set(1.18, 0.80, 1.10);
       this.#motionRoot.rotation.x = 0.28;
-      this.#motionRoot.rotation.z = Math.sin(Math.PI * actionProgress) * 0.10;
-      this.#motionRoot.position.z = 0.10;
+      this.#motionRoot.rotation.z = Math.sin(Math.PI * actionProgress) * 0.26;
+      this.#motionRoot.position.y -= 0.12;
+      this.#motionRoot.position.z = 0.18;
     } else if (actionState === 'recovering' && pose.playerHealth === 0) {
       this.#arms.left.rotation.x = -0.48;
       this.#arms.right.rotation.x = 0.58;
@@ -226,10 +250,11 @@ export class PlayerView extends Group {
       this.#arms.right.rotation.z = 0.31;
       this.#legs.left.rotation.x = 0.42;
       this.#legs.right.rotation.x = -0.22;
-      this.#motionRoot.position.y -= 0.34;
+      this.#motionRoot.scale.set(1.16, 0.68, 1.08);
+      this.#motionRoot.position.y -= 0.42;
       this.#motionRoot.position.z = 0.13;
       this.#motionRoot.rotation.x = 0.34;
-      this.#motionRoot.rotation.z = 0.38;
+      this.#motionRoot.rotation.z = 0.50;
     } else if (actionState === 'seeking') {
       this.#arms.left.rotation.x = damp(this.#arms.left.rotation.x, -0.68, 18, dt);
       this.#arms.right.rotation.x = damp(this.#arms.right.rotation.x, -0.18, 18, dt);
@@ -311,7 +336,7 @@ export class PlayerView extends Group {
    * fail wherever their normal counterpart is already visible, so this is not
    * an always-on glow or a second visible character.
    */
-  #addOcclusionCue(source: Mesh, material: Material | undefined): void {
+  #addOcclusionCue(source: Mesh, material: MeshBasicMaterial | undefined): void {
     if (material === undefined) return;
     const cue = new Mesh(source.geometry, material);
     cue.name = `${source.name}/OcclusionCue`;

@@ -83,6 +83,7 @@ export class HeightfieldTerrainProbe implements TerrainProbe {
   }
 
   sampleSupport(position: PlainPoint3, radius = 0.34): SupportSample {
+    const startedAt = performance.now();
     const center = this.heightfieldCache.get(position.x, position.z);
     this.perf?.recordCollisionActivity(1, false);
     const centerValid = center.insideWorld && !center.blocked;
@@ -121,7 +122,7 @@ export class HeightfieldTerrainProbe implements TerrainProbe {
       }
     }
     const touchingFootprint = Math.abs(position.y - footprintGroundY) <= SUPPORT_CONTACT_TOLERANCE;
-    return Object.freeze({
+    const result = Object.freeze({
       // The highest accepted footprint cell owns feet height. This raises the
       // motor as its radius enters a legal step and retains that height during
       // descent only until the trailing radius clears the upper cell.
@@ -130,6 +131,8 @@ export class HeightfieldTerrainProbe implements TerrainProbe {
       clear,
       inRecovery: findRetrievalSpanRecoveryVolume(position) !== null,
     });
+    this.perf?.record('collision', performance.now() - startedAt);
+    return result;
   }
 
   private hasBodyClearance(worldX: number, worldZ: number, feetY: number): boolean {

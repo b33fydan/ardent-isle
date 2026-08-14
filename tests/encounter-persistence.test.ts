@@ -13,18 +13,19 @@ import { WorldStateStore } from '../src/world/state.ts';
 test('encounter persistence uses one stable scalar-only world-state record', () => {
   const store = new WorldStateStore();
   assert.equal(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), null);
-  writeEncounterPersistentState(store, {
-    version: 1,
+  const persisted = {
+    version: 2,
     encounterId: CINDER_ROAD_ENCOUNTER.id,
     definitionDigest: CINDER_ROAD_ENCOUNTER.digest,
     defeated: true,
-  });
-  assert.deepEqual(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), {
-    version: 1,
-    encounterId: CINDER_ROAD_ENCOUNTER.id,
-    definitionDigest: CINDER_ROAD_ENCOUNTER.digest,
-    defeated: true,
-  });
+    defeatPositionX: -31.25,
+    defeatPositionY: 8,
+    defeatPositionZ: -28.25,
+    defeatFacingX: 0.6,
+    defeatFacingZ: 0.8,
+  } as const;
+  writeEncounterPersistentState(store, persisted);
+  assert.deepEqual(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), persisted);
   assert.equal(
     JSON.stringify(WorldStateStore.fromSnapshot(JSON.parse(JSON.stringify(store.snapshot()))).snapshot()),
     JSON.stringify(store.snapshot()),
@@ -34,10 +35,15 @@ test('encounter persistence uses one stable scalar-only world-state record', () 
 test('a prior definition digest remains visible for controller quarantine', () => {
   const store = new WorldStateStore();
   store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
-    version: 1,
+    version: 2,
     encounterId: CINDER_ROAD_ENCOUNTER.id,
     definitionDigest: 'cinder-court-v0:stale',
     defeated: true,
+    defeatPositionX: -31.25,
+    defeatPositionY: 8,
+    defeatPositionZ: -28.25,
+    defeatFacingX: 0.6,
+    defeatFacingZ: 0.8,
   });
   assert.equal(
     readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER)?.definitionDigest,
@@ -48,11 +54,41 @@ test('a prior definition digest remains visible for controller quarantine', () =
 test('malformed or wrong-encounter scalar records are ignored safely', () => {
   const store = new WorldStateStore();
   store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
-    version: 1,
+    version: 2,
     encounterId: 'other',
     definitionDigest: CINDER_ROAD_ENCOUNTER.digest,
     defeated: true,
+    defeatPositionX: -31.25,
+    defeatPositionY: 8,
+    defeatPositionZ: -28.25,
+    defeatFacingX: 0.6,
+    defeatFacingZ: 0.8,
   });
   assert.equal(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), null);
+
+  store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
+    version: 2,
+    encounterId: CINDER_ROAD_ENCOUNTER.id,
+    definitionDigest: CINDER_ROAD_ENCOUNTER.digest,
+    defeated: true,
+    defeatPositionX: null,
+    defeatPositionY: null,
+    defeatPositionZ: null,
+    defeatFacingX: null,
+    defeatFacingZ: null,
+  });
+  assert.equal(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), null);
+
+  store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
+    version: 1,
+    encounterId: CINDER_ROAD_ENCOUNTER.id,
+    definitionDigest: CINDER_ROAD_ENCOUNTER.digest,
+    defeated: true,
+  });
+  assert.equal(
+    readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER),
+    null,
+    'the old boolean-only schema cannot invent a transform on page reload',
+  );
   assert.throws(() => encounterStateKey('  '), /cannot be empty/);
 });

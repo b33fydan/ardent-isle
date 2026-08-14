@@ -13,6 +13,30 @@ const IDLE_MOVE = Object.freeze({ screenX: 0, screenY: 0, active: false });
 const IDLE_DIGITAL = Object.freeze({ held: false, pressed: false, released: false });
 const COURT_RESET = Object.freeze({ x: 10, y: 0, z: 10 });
 
+function combatSocket(overrides = {}) {
+  const telegraphUpdate = overrides.telegraphUpdate ?? 6;
+  const socket = overrides.socket ?? { x: 0, y: 1.35, z: 3 };
+  return Object.freeze({
+    kind: 'fixed-combat-socket',
+    id: 'fixture-enemy:ward',
+    encounterId: 'fixture-encounter',
+    encounterDigest: 'fixture-v1:00000001',
+    enemyId: 'fixture-enemy',
+    digest: 'combat-socket-v1:00000001',
+    ownerChunk: Object.freeze({ x: 0, z: 0 }),
+    maxRange: 7,
+    minAimDot: 0.82,
+    maximumSocketAbove: 8,
+    maximumSocketBelow: 3,
+    enabled: true,
+    telegraphUpdate,
+    windowFirstUpdate: 6,
+    windowLastUpdate: 35,
+    ...overrides,
+    socket: Object.freeze({ ...socket }),
+  });
+}
+
 function actionInput({
   move = IDLE_MOVE,
   primary = IDLE_DIGITAL,
@@ -35,7 +59,8 @@ function actionInput({
   });
 }
 
-function combatFixture({ blocker = () => false } = {}) {
+function combatFixture({ blocker = () => false, anchors = true } = {}) {
+  let activeBlocker = blocker;
   const terrain = {
     getHeight: () => 0,
     resolveHorizontalMove: (_from, desired) => ({ x: desired.x, y: 0, z: desired.z }),
@@ -53,8 +78,8 @@ function combatFixture({ blocker = () => false } = {}) {
     enabled: true,
   });
   const environment = {
-    getGrappleAnchors: () => [anchor],
-    isSolidVoxel: (x, y, z) => y < 0 || blocker(x, y, z),
+    getGrappleAnchors: () => anchors ? [anchor] : [],
+    isSolidVoxel: (x, y, z) => y < 0 || activeBlocker(x, y, z),
     sampleSupport: (position) => ({
       supported: Math.abs(position.y) <= 0.12,
       groundY: 0,
@@ -69,9 +94,13 @@ function combatFixture({ blocker = () => false } = {}) {
   function threat({
     hitstopActive = false,
     enemyContact = null,
-    enemyPosition = { x: 0, y: 0, z: -1 },
+    combatSocket: socketFact = null,
+    enemyPosition = socketFact === null
+      ? { x: 0, y: 0, z: -1 }
+      : { x: socketFact.socket.x, y: 0, z: socketFact.socket.z },
     enemyFacing = { x: 0, z: 1 },
-    combatSocket = null,
+    enemyPhase = enemyContact ? 'Active' : socketFact === null ? 'Alert' : 'Telegraph',
+    enemyPhaseUpdate = enemyContact ? 2 : socketFact?.telegraphUpdate ?? 0,
     resident = true,
   } = {}) {
     return Object.freeze({
@@ -84,8 +113,8 @@ function combatFixture({ blocker = () => false } = {}) {
       hitstopRemainingUpdates: hitstopActive ? 1 : 0,
       enemy: Object.freeze({
         id: 'fixture-enemy',
-        phase: enemyContact ? 'Active' : 'Alert',
-        phaseUpdate: enemyContact ? 2 : 0,
+        phase: enemyPhase,
+        phaseUpdate: enemyPhaseUpdate,
         position: Object.freeze({ ...enemyPosition }),
         facing: Object.freeze({ ...enemyFacing }),
         health: 3,
@@ -95,7 +124,7 @@ function combatFixture({ blocker = () => false } = {}) {
         defeated: false,
       }),
       enemyContact,
-      combatSocket,
+      combatSocket: socketFact,
       stateDigest: `fixture-state:${fixedUpdate}`,
     });
   }
@@ -104,12 +133,12 @@ function combatFixture({ blocker = () => false } = {}) {
     controller,
     motor,
     anchor,
+    setBlocker(value) { activeBlocker = value; },
     frame(input = actionInput(), options = {}) {
       const frameThreat = threat(options);
       const snapshot = controller.update(input, DT, {
         threat: frameThreat,
         courtResetPoint: COURT_RESET,
-        grappleInterruptCompletion: options.grappleInterruptCompletion ?? null,
       });
       fixedUpdate += 1;
       return snapshot;
@@ -147,6 +176,25 @@ function advanceUntil(run, predicate, limit = 120) {
     if (predicate(snapshot)) return snapshot;
   }
   assert.fail('combat fixture did not reach the requested state');
+}
+
+function grappleInput(pressed = false, released = false) {
+  return actionInput({ grapple: { held: !released, pressed, released } });
+}
+
+function lockCombatSocket(run, firstTelegraphUpdate = 6) {
+  const seeking = run.frame(grappleInput(true), {
+    combatSocket: combatSocket({ telegraphUpdate: firstTelegraphUpdate }),
+  });
+  assert.equal(seeking.state, 'Seeking');
+  let snapshot = seeking;
+  for (let offset = 1; offset <= 3; offset += 1) {
+    snapshot = run.frame(grappleInput(), {
+      combatSocket: combatSocket({ telegraphUpdate: firstTelegraphUpdate + offset }),
+    });
+  }
+  assert.equal(snapshot.state, 'Firing');
+  return snapshot;
 }
 
 test('primary and dodge use exact three-update buffers and dodge wins Grounded priority', () => {
@@ -228,6 +276,50 @@ test('step two queues only from first Active 1 through Recovery 6 and reuses the
   assert.equal(activeZero.attackChainQueued, false);
   const completed = advanceUntil(illegal, (snapshot) => snapshot.state === 'Grounded');
   assert.equal(completed.attackSequenceId, null);
+});
+
+test('Recovery 7 primary and dodge edges cannot leak into Grounded', () => {
+  for (const [label, lateInput] of [
+    ['primary', pressPrimary()],
+    ['dodge', pressDodge()],
+  ]) {
+    const run = combatFixture();
+    run.frame(pressPrimary());
+    advanceUntil(
+      run,
+      (snapshot) => snapshot.state === 'AttackRecovery'
+        && snapshot.combatPhaseUpdate === 6,
+    );
+
+    const boundary = run.frame(lateInput);
+    assert.equal(boundary.state, 'Grounded', `${label} at Recovery 7 cannot cancel recovery`);
+    assert.equal(boundary.attackChainQueued, false);
+    assert.equal(boundary.primaryBufferUpdates, 0);
+    assert.equal(boundary.dodgeBufferUpdates, 0);
+
+    const next = run.frame();
+    assert.equal(next.state, 'Grounded', `${label} at Recovery 7 cannot start on the next update`);
+    assert.equal(next.attackSequenceId, null);
+  }
+});
+
+test('terminal noncancellable combat-state edges are cleared before Grounded', () => {
+  const run = combatFixture();
+  run.frame(pressDodge());
+  advanceUntil(
+    run,
+    (snapshot) => snapshot.state === 'Dodging'
+      && snapshot.combatPhaseUpdate === 18,
+  );
+
+  const terminal = run.frame(actionInput({
+    primary: { held: true, pressed: true },
+    dodge: { held: true, pressed: true },
+  }));
+  assert.equal(terminal.state, 'Grounded');
+  assert.equal(terminal.primaryBufferUpdates, 0);
+  assert.equal(terminal.dodgeBufferUpdates, 0);
+  assert.equal(run.frame().state, 'Grounded');
 });
 
 test('dodge pins direction, exact displacement, and invulnerability only on updates 2 through 9', () => {
@@ -370,55 +462,175 @@ test('hitstop freezes only combat truth while buffers age; existing Seeking cont
   assert.equal(advanced.selection.selected?.anchorId, queryBefore);
 });
 
-test('validated grapple completion emits one interrupt and returns Grounded without pull or damage', () => {
+test('eligible combat has categorical priority, locks on update three, and exposes discriminated truth', () => {
   const run = combatFixture();
-  run.frame(actionInput({ grapple: { held: true, pressed: true } }));
-  let firing = null;
-  for (let update = 0; update < 8; update += 1) {
-    firing = run.frame(actionInput({ grapple: { held: true } }));
-    if (firing.state === 'Firing') break;
+  const first = run.frame(grappleInput(true), {
+    combatSocket: combatSocket({ telegraphUpdate: 6 }),
+  });
+  assert.equal(first.state, 'Seeking');
+  assert.equal(first.selection.selected?.anchorId, 'fixture-anchor');
+  assert.equal(first.combatSelection.eligible, true);
+  assert.equal(first.combatSelection.targetId, 'fixture-enemy:ward');
+  assert.equal(first.lockedTargetKind, null);
+
+  const one = run.frame(grappleInput(), { combatSocket: combatSocket({ telegraphUpdate: 7 }) });
+  const two = run.frame(grappleInput(), { combatSocket: combatSocket({ telegraphUpdate: 8 }) });
+  const three = run.frame(grappleInput(), { combatSocket: combatSocket({ telegraphUpdate: 9 }) });
+  assert.equal(one.state, 'Seeking');
+  assert.equal(two.state, 'Seeking');
+  assert.equal(three.state, 'Firing');
+  assert.equal(three.lockedTargetKind, 'fixed-combat-socket');
+  assert.equal(three.lockedTargetId, 'fixture-enemy:ward');
+  assert.equal(three.lockedTargetDigest, 'combat-socket-v1:00000001');
+  assert.deepEqual(three.lockedSocket, { x: 0, y: 1.35, z: 3 });
+  assert.equal(three.lockedLanding, null);
+  assert.equal(three.selection.selected?.anchorId, 'fixture-anchor', 'fixed selection stays untouched');
+  assert.equal(three.combatSelection.definition?.telegraphUpdate, 9);
+});
+
+test('ineligible combat preserves the exact fixed-anchor traversal path', () => {
+  const run = combatFixture();
+  const rejected = (update) => combatSocket({
+    telegraphUpdate: update,
+    socket: { x: 0, y: 1.35, z: -1 },
+  });
+  const first = run.frame(grappleInput(true), { combatSocket: rejected(6) });
+  assert.equal(first.combatSelection.eligible, false);
+  assert.ok(first.combatSelection.rejectionReasons.includes('outside-cone'));
+  assert.equal(first.selection.selected?.anchorId, 'fixture-anchor');
+  let snapshot = first;
+  for (let update = 7; update <= 9; update += 1) {
+    snapshot = run.frame(grappleInput(), { combatSocket: rejected(update) });
   }
-  assert.equal(firing.state, 'Firing');
+  assert.equal(snapshot.state, 'Firing');
+  assert.equal(snapshot.lockedTargetKind, 'fixed-anchor');
+  assert.equal(snapshot.lockedTargetId, 'fixture-anchor');
+  assert.equal(snapshot.lockedTargetDigest, run.anchor.expectedDigest);
+  assert.deepEqual(snapshot.lockedLanding, run.anchor.definition.landing);
+
+  for (let update = 10; update < 40 && snapshot.state === 'Firing'; update += 1) {
+    snapshot = run.frame(grappleInput(), { combatSocket: rejected(update) });
+  }
+  assert.equal(snapshot.state, 'Pulling');
+});
+
+test('combat cable arrival emits one monotonic interrupt and never enters Pulling or moves the player', () => {
+  const run = combatFixture();
+  lockCombatSocket(run, 6);
   const before = { ...run.motor.position };
-  const socket = Object.freeze({
-    kind: 'fixed-combat-socket',
-    id: 'fixture-enemy:ward',
-    encounterId: 'fixture-encounter',
-    encounterDigest: 'fixture-v1:00000001',
-    enemyId: 'fixture-enemy',
-    digest: 'combat-socket-v1:00000001',
-    socket: Object.freeze({ x: 0, y: 1.35, z: -1 }),
-    ownerChunk: Object.freeze({ x: 0, z: 0 }),
-    maxRange: 7,
-    minAimDot: 0.82,
-    maximumSocketAbove: 8,
-    maximumSocketBelow: 3,
-    enabled: true,
-    telegraphUpdate: 6,
-    windowFirstUpdate: 6,
-    windowLastUpdate: 35,
-  });
-  const completion = Object.freeze({
-    attemptId: 77,
-    targetId: socket.id,
-    targetDigest: socket.digest,
-  });
-  const interrupted = run.frame(actionInput({ grapple: { held: true } }), {
-    combatSocket: socket,
-    grappleInterruptCompletion: completion,
-  });
-  assert.equal(interrupted.state, 'Grounded');
-  assert.equal(interrupted.health, 3);
-  assert.deepEqual(interrupted.position, before);
-  assert.equal(interrupted.lockedTargetId, null);
-  assert.equal(interrupted.pullProgress, 0);
-  assert.deepEqual(interrupted.combatIntents, [{
+  const visited = [];
+  let interrupted = null;
+  for (let update = 10; update <= 20; update += 1) {
+    const snapshot = run.frame(grappleInput(), {
+      combatSocket: combatSocket({ telegraphUpdate: update }),
+    });
+    visited.push(snapshot.state);
+    const intent = snapshot.combatIntents.find((value) => value.kind === 'grapple-interrupt');
+    if (intent) {
+      interrupted = { snapshot, intent };
+      break;
+    }
+  }
+  assert.ok(interrupted);
+  assert.deepEqual(interrupted.snapshot.position, before);
+  assert.equal(interrupted.snapshot.health, 3);
+  assert.equal(interrupted.snapshot.state, 'Grounded');
+  assert.equal(interrupted.snapshot.pullProgress, 0);
+  assert.equal(visited.includes('Pulling'), false);
+  assert.deepEqual(interrupted.intent, {
     kind: 'grapple-interrupt',
-    fixedUpdate: 4,
-    attemptId: 77,
-    targetId: socket.id,
-    targetDigest: socket.digest,
-  }]);
+    fixedUpdate: 7,
+    attemptId: 1,
+    targetId: 'fixture-enemy:ward',
+    targetDigest: 'combat-socket-v1:00000001',
+  });
+
+  lockCombatSocket(run, 20);
+  let secondIntent = null;
+  for (let update = 24; update <= 35; update += 1) {
+    const snapshot = run.frame(grappleInput(), {
+      combatSocket: combatSocket({ telegraphUpdate: update }),
+    });
+    secondIntent = snapshot.combatIntents.find((value) => value.kind === 'grapple-interrupt') ?? null;
+    if (secondIntent) break;
+  }
+  assert.ok(secondIntent);
+  assert.equal(secondIntent.attemptId, 2);
+});
+
+test('locked combat revalidates window, digest, socket, and LOS without retargeting', () => {
+  const cases = [
+    {
+      name: 'window',
+      options: { combatSocket: null },
+      expected: 'target-unavailable',
+    },
+    {
+      name: 'digest',
+      options: { combatSocket: combatSocket({ telegraphUpdate: 10, digest: 'combat-socket-v1:changed' }) },
+      expected: 'target-unavailable',
+    },
+    {
+      name: 'socket',
+      options: { combatSocket: combatSocket({ telegraphUpdate: 10, socket: { x: 0.25, y: 1.35, z: 3 } }) },
+      expected: 'target-unavailable',
+    },
+    {
+      name: 'los',
+      options: { combatSocket: combatSocket({ telegraphUpdate: 10 }) },
+      expected: 'occluded',
+      block: true,
+    },
+  ];
+
+  for (const scenario of cases) {
+    const run = combatFixture();
+    lockCombatSocket(run, 6);
+    if (scenario.block) {
+      run.setBlocker((x, y, z) => x === 0 && y === 1 && z === 1);
+    }
+    const failed = run.frame(grappleInput(), scenario.options);
+    assert.equal(failed.state, 'Grounded', scenario.name);
+    assert.equal(failed.failureReason, scenario.expected, scenario.name);
+    assert.equal(failed.lockedTargetKind, null, scenario.name);
+    assert.equal(failed.lockedTargetId, null, `${scenario.name} cannot retarget the eligible anchor`);
+  }
+});
+
+test('rejected relevant combat facts close Seeking with exact isolated failures', () => {
+  const cases = [
+    {
+      expected: 'occluded',
+      socket: combatSocket({ telegraphUpdate: 6 }),
+      blocker: (x, y, z) => x === 0 && y === 1 && z === 1,
+    },
+    {
+      expected: 'target-unavailable',
+      socket: combatSocket({ telegraphUpdate: 6, encounterDigest: 'stale-digest' }),
+    },
+    {
+      expected: 'no-candidate',
+      socket: combatSocket({ telegraphUpdate: 6, socket: { x: 0, y: 1.35, z: -1 } }),
+    },
+  ];
+  for (const scenario of cases) {
+    const run = combatFixture({ anchors: false, blocker: scenario.blocker });
+    run.frame(grappleInput(true), { combatSocket: scenario.socket });
+    const nextSocket = combatSocket({
+      ...scenario.socket,
+      telegraphUpdate: 7,
+      socket: scenario.socket.socket,
+    });
+    const closed = run.frame(grappleInput(false, true), { combatSocket: nextSocket });
+    assert.equal(closed.state, 'Grounded');
+    assert.equal(closed.failureReason, scenario.expected);
+    assert.equal(closed.selection.selected, null);
+  }
+
+  const ordinary = combatFixture({ anchors: false });
+  ordinary.frame(grappleInput(true));
+  const noWindow = ordinary.frame(grappleInput(false, true));
+  assert.equal(noWindow.failureReason, 'no-candidate', 'no window retains Slice 2A failure semantics');
 });
 
 test('PAC intents commit directly through the authored two-phase encounter order', () => {

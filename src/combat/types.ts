@@ -301,10 +301,16 @@ export type CombatEvent =
   | PersistenceQuarantinedEvent;
 
 export interface EncounterPersistentState {
-  readonly version: 1;
+  readonly version: 2;
   readonly encounterId: string;
   readonly definitionDigest: string;
   readonly defeated: boolean;
+  /** Scalar terminal transform; null when the encounter is undefeated. */
+  readonly defeatPositionX: number | null;
+  readonly defeatPositionY: number | null;
+  readonly defeatPositionZ: number | null;
+  readonly defeatFacingX: number | null;
+  readonly defeatFacingZ: number | null;
 }
 
 export interface EncounterPersistenceLoadResult {

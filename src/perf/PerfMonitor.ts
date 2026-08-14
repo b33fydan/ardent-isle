@@ -50,6 +50,12 @@ interface SceneCounts {
   uniqueMaterials: number;
 }
 
+export interface PerfActivityTotals {
+  readonly collisionQueries: number;
+  readonly collisionCorrections: number;
+  readonly collisionMilliseconds: number;
+}
+
 const FRAME_WARMUP_COUNT = 120;
 const FRAME_WINDOW_SIZE = 240;
 const MAX_TIMING_SAMPLES = 7_200;
@@ -77,6 +83,7 @@ export class PerfMonitor {
   private collisionWalkCellCount = 0;
   private collisionQueries = 0;
   private collisionCorrections = 0;
+  private collisionMilliseconds = 0;
   private observer: PerformanceObserver | null = null;
 
   constructor(renderer: WebGLRenderer) {
@@ -122,9 +129,11 @@ export class PerfMonitor {
   }
 
   record(label: string, milliseconds: number): void {
+    if (!Number.isFinite(milliseconds) || milliseconds < 0) return;
     const samples = this.timings.get(label) ?? [];
     pushBounded(samples, milliseconds, MAX_TIMING_SAMPLES);
     this.timings.set(label, samples);
+    if (label === 'collision') this.collisionMilliseconds += milliseconds;
   }
 
   recordCollisionActivity(queries: number, corrected: boolean): void {
@@ -141,6 +150,15 @@ export class PerfMonitor {
     this.sceneCounts = counts;
   }
 
+  /** Monotonic counters for exact fixed-update deltas in runtime receipts. */
+  getActivityTotals(): PerfActivityTotals {
+    return Object.freeze({
+      collisionQueries: this.collisionQueries,
+      collisionCorrections: this.collisionCorrections,
+      collisionMilliseconds: this.collisionMilliseconds,
+    });
+  }
+
   reset(): void {
     this.frames.length = 0;
     this.timings.clear();
@@ -152,6 +170,7 @@ export class PerfMonitor {
     this.framesOver50Ms = 0;
     this.collisionQueries = 0;
     this.collisionCorrections = 0;
+    this.collisionMilliseconds = 0;
     this.longTasks = 0;
     this.lastFrameNow = performance.now();
   }

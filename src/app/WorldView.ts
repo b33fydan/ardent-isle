@@ -52,6 +52,13 @@ export interface WorldViewStats {
   pooledStatus: 'not-used';
 }
 
+export interface WorldViewRuntimeTimingSample {
+  readonly sequence: number;
+  readonly name: 'workerBuild' | 'mainThreadCommit';
+  readonly key: string;
+  readonly milliseconds: number;
+}
+
 /** Plain evidence copied from a live committed resident mesh. */
 export interface ResidentGrappleAnchorEvidence {
   readonly sourceChunkKey: string;
@@ -299,6 +306,8 @@ export class WorldView extends Group {
   }>();
   private grappleEvidenceRevision = 0;
   private encounterEvidenceRevision = 0;
+  private runtimeTimingSequence = 0;
+  private readonly runtimeTimingSamples: WorldViewRuntimeTimingSample[] = [];
 
   constructor(seed: WorldSeed, material: Material) {
     super();
@@ -504,6 +513,15 @@ export class WorldView extends Group {
       pooledChunks: null,
       pooledStatus: 'not-used',
     };
+  }
+
+  /**
+   * Returns each newly observed worker/commit measurement exactly once. The
+   * values originate at their real measurement sites and are never inferred
+   * from the sticky last/max diagnostic fields in getStats().
+   */
+  consumeRuntimeTimingSamples(): WorldViewRuntimeTimingSample[] {
+    return this.runtimeTimingSamples.splice(0);
   }
 
   beginChunkTransition(
@@ -719,6 +737,7 @@ export class WorldView extends Group {
     slot.key = null;
     this.lastWorkerBuildMs = payload.buildMs;
     this.maxWorkerBuildMs = Math.max(this.maxWorkerBuildMs, payload.buildMs);
+    this.pushRuntimeTimingSample('workerBuild', payload.key, payload.buildMs);
     if (this.activeTransition?.target?.desiredKeys.includes(payload.key)) {
       const provenance = buildProvenance.receiptId === this.activeTransition.id
         ? 'started-during-receipt'
@@ -782,6 +801,7 @@ export class WorldView extends Group {
     this.loadCount += 1;
     this.lastCommitMs = performance.now() - startedAt;
     this.maxCommitMs = Math.max(this.maxCommitMs, this.lastCommitMs);
+    this.pushRuntimeTimingSample('mainThreadCommit', payload.key, this.lastCommitMs);
     if (this.activeTransition?.target?.desiredKeys.includes(payload.key)) {
       addTimingSample(
         this.activeTransition.mainThreadCommit,
@@ -790,6 +810,23 @@ export class WorldView extends Group {
         'committed-during-receipt',
         false,
       );
+    }
+  }
+
+  private pushRuntimeTimingSample(
+    name: WorldViewRuntimeTimingSample['name'],
+    key: string,
+    milliseconds: number,
+  ): void {
+    this.runtimeTimingSequence += 1;
+    this.runtimeTimingSamples.push(Object.freeze({
+      sequence: this.runtimeTimingSequence,
+      name,
+      key,
+      milliseconds,
+    }));
+    if (this.runtimeTimingSamples.length > 512) {
+      this.runtimeTimingSamples.splice(0, this.runtimeTimingSamples.length - 512);
     }
   }
 

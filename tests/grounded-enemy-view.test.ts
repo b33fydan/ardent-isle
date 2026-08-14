@@ -125,10 +125,10 @@ test('watcher is exactly one fixed-capacity strict-cuboid batch using caller res
   assert.ok(view.mesh.instanceColor, 'instance colors must be prewarmed in the constructor');
   assert.equal(view.mesh.instanceColor.count, 20);
   assert.deepEqual(GROUNDED_ENEMY_PALETTE_ROLES, [
-    'basalt', 'basalt', 'wetSlate', 'wetSlate', 'stormSlate',
-    'basalt', 'cinderStone', 'ochre', 'wetSlate', 'ember',
-    'stormSlate', 'cinderStone', 'wetSlate', 'weatheredLeather',
-    'weatheredLeather', 'granite', 'basalt', 'quartz', 'saltFoam', 'beacon',
+    'basalt', 'basalt', 'stormSlate', 'stormSlate', 'stormSlate',
+    'stormSlate', 'cinderStone', 'ochre', 'cinderStone', 'ember',
+    'granite', 'granite', 'stormSlate', 'weatheredLeather',
+    'ochre', 'ember', 'basalt', 'quartz', 'saltFoam', 'beacon',
   ]);
 
   const geometry = view.mesh.geometry;
@@ -191,8 +191,15 @@ test('every combat phase has a distinct, readable axis-aligned silhouette', () =
 
   view.update(encounterSnapshot('Telegraph', 18, combatSocket(18)));
   const telegraphWeaponHead = transformAt(view, GROUNDED_ENEMY_PART_INDEX.strikerHead);
-  assert.ok(telegraphWeaponHead.position.x > alertWeaponHead.position.x + 0.3);
+  assert.ok(telegraphWeaponHead.position.x > alertWeaponHead.position.x + 0.8);
   assert.ok(telegraphWeaponHead.position.y > alertWeaponHead.position.y + 0.5);
+  assertClose(telegraphWeaponHead.scale.x, 0.82);
+  assertClose(telegraphWeaponHead.scale.y, 0.36);
+  assertClose(telegraphWeaponHead.scale.z, 0.46);
+  assert.equal(
+    colorAt(view, GROUNDED_ENEMY_PART_INDEX.strikerHaft).getHex(),
+    ARDENT_PALETTE.ochre,
+  );
 
   view.update(encounterSnapshot('Active', 2));
   const activeWeaponHead = transformAt(view, GROUNDED_ENEMY_PART_INDEX.strikerHead);
@@ -278,6 +285,17 @@ test('ward presentation mirrors immutable socket truth and never retains a stale
   assertClose(pin.position.y, firstSocket.socket.y);
   assertClose(pin.position.z, firstSocket.socket.z);
   assert.ok(pin.scale.lengthSq() > 0);
+  const stem = transformAt(view, GROUNDED_ENEMY_PART_INDEX.wardStem);
+  const crossbar = transformAt(view, GROUNDED_ENEMY_PART_INDEX.wardCrossbar);
+  assertClose(stem.position.x, firstSocket.socket.x - 0.62);
+  assertClose(stem.position.y, firstSocket.socket.y - 0.164);
+  assertClose(stem.scale.x, 0.22);
+  assertClose(stem.scale.y, 1.18 / 5);
+  assertClose(crossbar.position.x, firstSocket.socket.x - 0.31);
+  assertClose(crossbar.position.y, firstSocket.socket.y + 0.82 / 5);
+  assertClose(crossbar.scale.x, 1.10);
+  assertClose(crossbar.scale.y, 0.24);
+  assertClose(pin.scale.x, 0.34 * (0.90 + 1 * 0.22));
   assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.wardStem).getHex(), ARDENT_PALETTE.quartz);
   assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.wardCrossbar).getHex(), ARDENT_PALETTE.saltFoam);
   assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.wardSocket).getHex(), ARDENT_PALETTE.beacon);
@@ -287,6 +305,18 @@ test('ward presentation mirrors immutable socket truth and never retains a stale
   assert.equal(view.wardSocketPosition, stablePosition, 'presentation reuses one vector');
   assertClose(stablePosition.x, movedSocket.socket.x);
   assertClose(stablePosition.z, movedSocket.socket.z);
+
+  const alignedPreCommitSocket = combatSocket(6, -32.1, 9.4, -29.1);
+  view.update(
+    encounterSnapshot('Telegraph', 7, movedSocket),
+    alignedPreCommitSocket,
+  );
+  assert.equal(view.wardTelegraphUpdate, 6, 'explicit targeting truth owns the presented ward update');
+  assertClose(stablePosition.x, alignedPreCommitSocket.socket.x);
+  assertClose(stablePosition.z, alignedPreCommitSocket.socket.z);
+
+  view.update(encounterSnapshot('Telegraph', 36, movedSocket), null);
+  assert.equal(view.wardSocketVisible, false, 'an explicitly closed ward cannot leak post-commit socket truth');
 
   view.update(encounterSnapshot('Staggered', 0, null));
   assert.equal(view.wardSocketVisible, false);
@@ -298,6 +328,39 @@ test('ward presentation mirrors immutable socket truth and never retains a stale
   assert.equal(transformAt(view, GROUNDED_ENEMY_PART_INDEX.wardStem).scale.lengthSq(), 0);
   assert.equal(transformAt(view, GROUNDED_ENEMY_PART_INDEX.wardCrossbar).scale.lengthSq(), 0);
   assert.equal(transformAt(view, GROUNDED_ENEMY_PART_INDEX.wardSocket).scale.lengthSq(), 0);
+
+  view.dispose();
+  materials.dispose();
+});
+
+test('enemy damage confirmation holds an eight-update two-level value flash', () => {
+  const materials = createVoxelMaterials();
+  const view = new GroundedEnemyView(materials.voxel);
+  const base = new Color(ARDENT_PALETTE.cinderStone);
+  const flash = new Color(ARDENT_PALETTE.saltFoam);
+
+  view.update(encounterSnapshot('Approach', 0, null), null, undefined, 8);
+  assert.equal(
+    colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+    base.clone().lerp(flash, 0.75).getHex(),
+  );
+  view.update(encounterSnapshot('Approach', 0, null), null, undefined, 5);
+  assert.equal(
+    colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+    base.clone().lerp(flash, 0.75).getHex(),
+  );
+  view.update(encounterSnapshot('Approach', 0, null), null, undefined, 4);
+  assert.equal(
+    colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+    base.clone().lerp(flash, 0.40).getHex(),
+  );
+  view.update(encounterSnapshot('Approach', 0, null), null, undefined, 1);
+  assert.equal(
+    colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+    base.clone().lerp(flash, 0.40).getHex(),
+  );
+  view.update(encounterSnapshot('Approach', 0, null), null, undefined, 0);
+  assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(), base.getHex());
 
   view.dispose();
   materials.dispose();

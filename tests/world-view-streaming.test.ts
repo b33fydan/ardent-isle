@@ -114,6 +114,48 @@ test('resident-ring geometry prewarms without joining the 25-chunk active set', 
   }
 });
 
+test('worker-build and main-thread-commit runtime timings are consumed exactly once', () => {
+  const originalWorker = globalThis.Worker;
+  globalThis.Worker = WorkerStub;
+  const material = new MeshBasicMaterial({ vertexColors: true });
+  const world = new WorldView('runtime-timing-contract', material);
+
+  try {
+    world.update(0, 0);
+    const slot = world.workers.find((candidate) => candidate.busy && candidate.key !== null);
+    assert.ok(slot?.key);
+    const key = slot.key;
+    const [x, z] = key.split(':').map(Number);
+    const built = payload(key, x, z, world.seed);
+    built.buildMs = 2.75;
+    world.handleWorkerResult(slot, built);
+    world.update(0, 0);
+
+    const observed = world.consumeRuntimeTimingSamples();
+    assert.deepEqual(observed.map(({ sequence, name, key: sampleKey, milliseconds }) => ({
+      sequence,
+      name,
+      key: sampleKey,
+      milliseconds,
+    })), [
+      { sequence: 1, name: 'workerBuild', key, milliseconds: 2.75 },
+      {
+        sequence: 2,
+        name: 'mainThreadCommit',
+        key,
+        milliseconds: observed[1].milliseconds,
+      },
+    ]);
+    assert.ok(observed[1].milliseconds >= 0);
+    assert.deepEqual(world.consumeRuntimeTimingSamples(), [], 'sticky stats cannot replay old samples');
+    assert.equal(world.getStats().lastWorkerBuildMs, 2.75);
+  } finally {
+    world.dispose();
+    material.dispose();
+    globalThis.Worker = originalWorker;
+  }
+});
+
 test('runtime transition receipts retain 250 ms of render prehistory and settle for 30 frames', () => {
   const originalWorker = globalThis.Worker;
   globalThis.Worker = WorkerStub;

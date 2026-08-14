@@ -5,6 +5,7 @@ import test from 'node:test';
 import { Color, Matrix4, Vector3 } from 'three';
 import {
   ARDENT_PALETTE,
+  GRAPPLE_COMBAT_TETHER_PRESENTATION,
   GrappleTetherView,
   GRAPPLE_TETHER_CAPACITY,
   GRAPPLE_TETHER_PRESENTATION,
@@ -95,6 +96,57 @@ test('grapple tether uses one bounded strict-cuboid instance pool', () => {
   tether.clear();
   assert.equal(tether.activeCount, 0);
   assert.equal(tether.mesh.visible, false);
+  tether.dispose();
+  materials.dispose();
+});
+
+test('combat emphasis and interrupt confirmation reuse the traversal tether pool', () => {
+  const materials = createVoxelMaterials();
+  const tether = new GrappleTetherView(materials.voxel);
+  const mesh = tether.mesh;
+  const geometry = tether.mesh.geometry;
+  const material = tether.mesh.material;
+  const matrixBuffer = tether.mesh.instanceMatrix.array;
+  const colorBuffer = tether.mesh.instanceColor.array;
+  const start = new Vector3(0, 1, 0);
+  const end = new Vector3(4, 2, -2);
+  const matrix = new Matrix4();
+  const color = new Color();
+
+  assert.deepEqual(GRAPPLE_COMBAT_TETHER_PRESENTATION, {
+    bodyScale: { x: 0.30, y: 0.24, z: 0.30 },
+    headScale: { x: 0.62, y: 0.70, z: 0.62 },
+    interruptBodyTone: ARDENT_PALETTE.beacon,
+    interruptHeadTone: ARDENT_PALETTE.saltFoam,
+  });
+
+  tether.update({ visible: true, start, end, progress: 1, valid: true, mode: 'combat' });
+  tether.mesh.getMatrixAt(0, matrix);
+  assertMatrixScale(matrix, [0.30, 0.24, 0.30]);
+  tether.mesh.getColorAt(0, color);
+  assertColorClose(color, ARDENT_PALETTE.saltFoam);
+  tether.mesh.getMatrixAt(tether.activeCount - 1, matrix);
+  assertMatrixScale(matrix, [0.62, 0.70, 0.62]);
+  tether.mesh.getColorAt(tether.activeCount - 1, color);
+  assertColorClose(color, ARDENT_PALETTE.beacon);
+
+  tether.update({ visible: true, start, end, progress: 1, valid: true, mode: 'interrupt' });
+  tether.mesh.getColorAt(0, color);
+  assertColorClose(color, ARDENT_PALETTE.beacon);
+  tether.mesh.getColorAt(tether.activeCount - 1, color);
+  assertColorClose(color, ARDENT_PALETTE.saltFoam);
+
+  tether.update({ visible: true, start, end, progress: 1, valid: true, mode: 'traversal' });
+  tether.mesh.getMatrixAt(0, matrix);
+  assertMatrixScale(matrix, [0.22, 0.18, 0.22]);
+  tether.mesh.getMatrixAt(tether.activeCount - 1, matrix);
+  assertMatrixScale(matrix, [0.46, 0.54, 0.46]);
+  assert.equal(tether.mesh, mesh);
+  assert.equal(tether.mesh.geometry, geometry);
+  assert.equal(tether.mesh.material, material);
+  assert.equal(tether.mesh.instanceMatrix.array, matrixBuffer);
+  assert.equal(tether.mesh.instanceColor.array, colorBuffer);
+
   tether.dispose();
   materials.dispose();
 });

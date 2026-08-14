@@ -7,7 +7,12 @@ import {
   GroundedEncounterController,
   resolveEnemyContactThreat,
 } from "../src/combat/index.ts";
+import {
+  readEncounterPersistentState,
+  writeEncounterPersistentState,
+} from "../src/app/EncounterPersistence.ts";
 import { CINDER_ROAD_ENCOUNTER } from "../src/world/cinderRoadEncounter.ts";
+import { WorldStateStore } from "../src/world/state.ts";
 
 const ENTRY = CINDER_ROAD_ENCOUNTER.reset;
 const OUTSIDE = Object.freeze({ x: -20, y: 6, z: -15 });
@@ -92,6 +97,44 @@ test("only a Grounded resident entry triggers aggro and Alert lasts exactly 18 u
   run.frame();
   assert.equal(run.controller.snapshot().enemy.phase, "Approach");
   assert.equal(run.controller.snapshot().enemy.phaseUpdate, 0);
+});
+
+test("state digest ignores no-op commit history and resident unload/reload", () => {
+  const run = runner();
+  const initialDigest = run.controller.snapshot().stateDigest;
+
+  const residentNoOp = run.frame({ playerPosition: OUTSIDE });
+  assert.equal(residentNoOp.threat.stateDigest, initialDigest);
+  assert.equal(residentNoOp.step.snapshot.stateDigest, initialDigest);
+
+  const unloadedNoOp = run.frame({ playerPosition: OUTSIDE, resident: false });
+  assert.equal(unloadedNoOp.threat.stateDigest, initialDigest);
+  assert.equal(unloadedNoOp.step.snapshot.stateDigest, initialDigest);
+
+  const reloadedNoOp = run.frame({ playerPosition: OUTSIDE, resident: true });
+  assert.equal(reloadedNoOp.threat.stateDigest, initialDigest);
+  assert.equal(reloadedNoOp.step.snapshot.stateDigest, initialDigest);
+
+  assert.throws(
+    () => run.controller.commit({
+      threat: unloadedNoOp.threat,
+      playerPosition: OUTSIDE,
+      intents: [],
+    }),
+    /stale/,
+    "the fixed-update guard remains monotonic even though commit history is not semantic digest state",
+  );
+});
+
+test("state digest changes when semantic encounter truth changes", () => {
+  const run = runner();
+  const dormantDigest = run.controller.snapshot().stateDigest;
+  const aggro = run.frame();
+  assert.notEqual(aggro.step.snapshot.stateDigest, dormantDigest);
+
+  const alertDigest = aggro.step.snapshot.stateDigest;
+  const advanced = run.frame();
+  assert.notEqual(advanced.step.snapshot.stateDigest, alertDigest);
 });
 
 test("Approach is deterministic at 1.60 units/second and remains on the half-open court", () => {
@@ -307,6 +350,11 @@ test("Active contact is consumed on invulnerability and a simultaneous hit suppr
 test("Defeated persists by matching digest, stale persistence is quarantined, and reset is explicit", () => {
   const run = runner();
   run.frame();
+  advanceToPhase(run, "Approach");
+  run.frame({ playerPosition: { x: -29.5, y: 8, z: -25.5 } });
+  const movedEnemy = run.controller.snapshot().enemy;
+  assert.notDeepEqual(movedEnemy.position, CINDER_ROAD_ENCOUNTER.enemy.spawn);
+  let defeatTransition = null;
   for (let hit = 1; hit <= 3; hit += 1) {
     const position = { x: -31.5, y: 8, z: -29.5 };
     const frame = run.frame({
@@ -314,16 +362,92 @@ test("Defeated persists by matching digest, stale persistence is quarantined, an
       intents: (threat) => [strikeIntent(threat, 100 + hit)],
     });
     assert.equal(frame.step.snapshot.enemy.health, 3 - hit);
-    clearHitstop(run, position);
+    if (hit < 3) {
+      clearHitstop(run, position);
+      continue;
+    }
+    defeatTransition = frame;
   }
-  assert.equal(run.controller.snapshot().enemy.phase, "Defeated");
+
+  assert.ok(defeatTransition);
+  assert.equal(defeatTransition.step.snapshot.enemy.phase, "Defeated");
+  assert.equal(
+    defeatTransition.step.snapshot.hitstopRemainingUpdates,
+    ENCOUNTER_TIMING.playerHitstopUpdates,
+    "the killing hit keeps the same two-update confirmation as a nonlethal hit",
+  );
+  assert.deepEqual(
+    defeatTransition.step.snapshot.enemy.position,
+    movedEnemy.position,
+    "the killing hit cannot visibly snap the enemy back to its authored spawn",
+  );
+  assert.deepEqual(
+    defeatTransition.step.snapshot.enemy.facing,
+    movedEnemy.facing,
+    "the killing hit preserves the last deterministic facing",
+  );
+  assert.equal(defeatTransition.step.snapshot.enemy.attackSequenceId, 0);
+  assert.equal(defeatTransition.step.snapshot.enemy.contactConsumed, false);
+
+  const plannedBeforeFirstFreeze = run.controller.planThreat({
+    fixedUpdate: run.update + 100,
+    playerPosition: OUTSIDE,
+    playerActionState: "Grounded",
+    resident: true,
+  });
+  const firstFreeze = run.frame({ playerPosition: OUTSIDE });
+  assert.equal(firstFreeze.step.snapshot.hitstopRemainingUpdates, 1);
+  assert.equal(
+    firstFreeze.step.snapshot.stateDigest,
+    defeatTransition.step.snapshot.stateDigest,
+    "terminal semantic truth does not change while ephemeral defeat hitstop settles",
+  );
+  assert.throws(
+    () => run.controller.commit({
+      threat: plannedBeforeFirstFreeze,
+      playerPosition: OUTSIDE,
+      intents: [],
+    }),
+    /stale/,
+    "excluding terminal hitstop from the digest does not weaken stale-threat validation",
+  );
+  const secondFreeze = run.frame({ playerPosition: OUTSIDE });
+  assert.equal(secondFreeze.step.snapshot.hitstopRemainingUpdates, 0);
+  assert.equal(secondFreeze.step.snapshot.stateDigest, defeatTransition.step.snapshot.stateDigest);
+
+  const settledDefeat = run.controller.snapshot();
+  assert.equal(settledDefeat.enemy.phase, "Defeated");
   const persisted = run.controller.exportPersistentState();
   const encoded = JSON.stringify(persisted);
   const restored = runner(JSON.parse(encoded));
-  assert.equal(restored.controller.snapshot().enemy.phase, "Defeated");
-  assert.equal(restored.controller.snapshot().persistence.status, "matched");
+  const restoredDefeat = restored.controller.snapshot();
+  assert.equal(restoredDefeat.enemy.phase, "Defeated");
+  assert.equal(restoredDefeat.persistence.status, "matched");
+  assert.equal(
+    defeatTransition.step.snapshot.stateDigest,
+    restoredDefeat.stateDigest,
+    "live defeat and JSON reconstruction share one canonical durable digest",
+  );
+  assert.deepEqual(restoredDefeat, settledDefeat);
   assert.deepEqual(restored.controller.exportPersistentState(), persisted);
   assert.deepEqual(restored.frame({ playerPosition: OUTSIDE }).step.events, []);
+
+  const store = new WorldStateStore();
+  writeEncounterPersistentState(store, persisted);
+  const reloadedStore = WorldStateStore.fromSnapshot(
+    JSON.parse(JSON.stringify(store.snapshot())),
+  );
+  const pageReloadState = readEncounterPersistentState(reloadedStore, CINDER_ROAD_ENCOUNTER);
+  assert.ok(pageReloadState);
+  const pageReloaded = runner(pageReloadState);
+  assert.deepEqual(
+    pageReloaded.controller.snapshot(),
+    settledDefeat,
+    "a serialized WorldStateStore page reload preserves Defeated without transform drift",
+  );
+  assert.deepEqual(pageReloaded.frame({ resident: false }).step.events, []);
+  assert.deepEqual(pageReloaded.frame({ resident: true }).step.events, []);
+  assert.deepEqual(pageReloaded.controller.snapshot(), settledDefeat);
 
   const stale = runner({ ...persisted, definitionDigest: "cinder-court-v0:deadbeef" });
   assert.equal(stale.controller.snapshot().enemy.phase, "Dormant");

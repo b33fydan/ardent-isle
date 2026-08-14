@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   Color,
   Fog,
+  Matrix4,
   MeshStandardMaterial,
   Scene,
   Vector3,
@@ -133,6 +134,53 @@ test('voxel chip pool is fixed-capacity and retires instances', () => {
   pool.update(0.05);
   assert.equal(pool.activeCount, 0);
   assert.equal(pool.capacity, 2);
+  pool.dispose();
+  material.dispose();
+});
+
+test('voxel chip bursts accept bounded presentation size and lifetime without replacing buffers', () => {
+  const material = new MeshStandardMaterial({ vertexColors: true });
+  const pool = new VoxelChipPool({ material, capacity: 4 });
+  const matrixBuffer = pool.mesh.instanceMatrix.array;
+  const colorBuffer = pool.mesh.instanceColor;
+  const spawned = pool.burst({
+    origin: new Vector3(2, 3, 4),
+    role: 'saltFoam',
+    seed: 91,
+    count: 4,
+    force: 1.9,
+    baseSize: 0.2,
+    sizeJitter: 0,
+    baseLifetime: 0.1,
+    lifetimeJitter: 0,
+  });
+  assert.equal(spawned, 4);
+  assert.equal(pool.activeCount, 4);
+  const matrix = new Matrix4();
+  for (let index = 0; index < 4; index += 1) {
+    pool.mesh.getMatrixAt(index, matrix);
+    close(Math.abs(matrix.elements[0]), 0.2);
+    close(Math.abs(matrix.elements[5]), 0.144);
+    close(Math.abs(matrix.elements[10]), 0.18);
+  }
+  assert.equal(pool.mesh.instanceMatrix.array, matrixBuffer);
+  assert.equal(pool.mesh.instanceColor, colorBuffer);
+
+  pool.update(0.05);
+  assert.equal(pool.activeCount, 4);
+  pool.update(0.05);
+  assert.equal(pool.activeCount, 0);
+  assert.throws(() => pool.burst({
+    origin: new Vector3(),
+    role: 'ember',
+    baseSize: 0,
+  }), /base size must be positive/);
+  assert.throws(() => pool.burst({
+    origin: new Vector3(),
+    role: 'ember',
+    lifetimeJitter: -1,
+  }), /lifetime jitter must be nonnegative/);
+
   pool.dispose();
   material.dispose();
 });

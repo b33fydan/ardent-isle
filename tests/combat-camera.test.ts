@@ -4,7 +4,9 @@ import test from 'node:test';
 
 import {
   CINDER_COURT_CAMERA,
+  ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
   resolveCombatCameraAnchor,
+  resolveEnemyDamagedCameraImpulse,
 } from '../src/camera/CombatCameraComposition.ts';
 
 test('inactive combat never takes camera ownership', () => {
@@ -68,4 +70,39 @@ test('invalid or excessive impact amounts are deterministically clamped', () => 
   assert.ok(Math.abs(
     (clamped.x - baseline.x) - CINDER_COURT_CAMERA.impactMagnitude,
   ) <= 1e-12);
+});
+
+test('only committed outgoing enemy damage schedules the restrained camera event', () => {
+  const player = { x: -31.5, y: 8, z: -25.5 };
+  assert.equal(resolveEnemyDamagedCameraImpulse([
+    { kind: 'ward-block', fixedUpdate: 70 },
+  ], player), null);
+  const eventImpulse = resolveEnemyDamagedCameraImpulse([
+    {
+      kind: 'enemy-damaged',
+      fixedUpdate: 71,
+      position: { x: -31.5, y: 8, z: -28.5 },
+    },
+  ], player);
+  assert.deepEqual(eventImpulse, {
+    direction: { x: 0, z: -3 },
+    updates: ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
+    eventFixedUpdate: 71,
+  });
+
+  const baseline = resolveCombatCameraAnchor({ player, active: true });
+  const impacted = resolveCombatCameraAnchor({
+    player,
+    active: true,
+    impactDirection: eventImpulse.direction,
+    impactAmount: eventImpulse.updates / ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
+  });
+  assert.ok(impacted.z < baseline.z);
+  assert.deepEqual(resolveCombatCameraAnchor({
+    player,
+    active: true,
+    impactDirection: eventImpulse.direction,
+    impactAmount: 1,
+    reducedMotion: true,
+  }), baseline);
 });

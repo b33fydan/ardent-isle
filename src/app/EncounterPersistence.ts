@@ -4,6 +4,10 @@ import type {
 } from '../combat/types.ts';
 import { WorldStateStore } from '../world/state.ts';
 
+function finiteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 export function encounterStateKey(encounterId: string): string {
   if (!encounterId.trim()) throw new TypeError('Encounter ID cannot be empty');
   return `encounter:${encounterId}`;
@@ -17,18 +21,37 @@ export function readEncounterPersistentState(
   const stored = store.getStableEntityState(encounterStateKey(definition.id));
   if (Object.keys(stored).length === 0) return null;
   if (
-    stored.version !== 1
+    stored.version !== 2
     || stored.encounterId !== definition.id
     || typeof stored.definitionDigest !== 'string'
     || typeof stored.defeated !== 'boolean'
   ) {
     return null;
   }
+  const transform = [
+    stored.defeatPositionX,
+    stored.defeatPositionY,
+    stored.defeatPositionZ,
+    stored.defeatFacingX,
+    stored.defeatFacingZ,
+  ];
+  if (
+    stored.defeated
+      ? !transform.every(finiteNumber)
+      : !transform.every((value) => value === null)
+  ) {
+    return null;
+  }
   return Object.freeze({
-    version: 1 as const,
+    version: 2 as const,
     encounterId: stored.encounterId,
     definitionDigest: stored.definitionDigest,
     defeated: stored.defeated,
+    defeatPositionX: stored.defeatPositionX as number | null,
+    defeatPositionY: stored.defeatPositionY as number | null,
+    defeatPositionZ: stored.defeatPositionZ as number | null,
+    defeatFacingX: stored.defeatFacingX as number | null,
+    defeatFacingZ: stored.defeatFacingZ as number | null,
   });
 }
 
@@ -41,5 +64,10 @@ export function writeEncounterPersistentState(
     encounterId: state.encounterId,
     definitionDigest: state.definitionDigest,
     defeated: state.defeated,
+    defeatPositionX: state.defeatPositionX,
+    defeatPositionY: state.defeatPositionY,
+    defeatPositionZ: state.defeatPositionZ,
+    defeatFacingX: state.defeatFacingX,
+    defeatFacingZ: state.defeatFacingZ,
   });
 }

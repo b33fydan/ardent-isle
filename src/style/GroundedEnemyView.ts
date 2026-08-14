@@ -8,7 +8,9 @@ import {
 } from 'three';
 
 import type {
+  CombatSocketDefinition,
   EnemyPhase,
+  EnemyRuntimeSnapshot,
   GroundedEncounterSnapshot,
 } from '../combat/types.ts';
 import { createUnitCuboidGeometry } from './cuboids.ts';
@@ -45,20 +47,20 @@ export const GROUNDED_ENEMY_PART_INDEX = Object.freeze({
 export const GROUNDED_ENEMY_PALETTE_ROLES = Object.freeze([
   'basalt',
   'basalt',
-  'wetSlate',
-  'wetSlate',
   'stormSlate',
-  'basalt',
+  'stormSlate',
+  'stormSlate',
+  'stormSlate',
   'cinderStone',
   'ochre',
-  'wetSlate',
-  'ember',
-  'stormSlate',
   'cinderStone',
-  'wetSlate',
-  'weatheredLeather',
-  'weatheredLeather',
+  'ember',
   'granite',
+  'granite',
+  'stormSlate',
+  'weatheredLeather',
+  'ochre',
+  'ember',
   'basalt',
   'quartz',
   'saltFoam',
@@ -75,6 +77,10 @@ export const GROUNDED_ENEMY_PRESENTATION = Object.freeze({
   recoveryValue: 0.84,
   defeatedValue: 0.58,
   hitstopFlashMix: 0.42,
+  damageFlashUpdates: 8,
+  damageFlashStrongMinimum: 5,
+  damageFlashStrongMix: 0.75,
+  damageFlashTailMix: 0.40,
 } as const);
 
 const POSE_COMPONENTS = 6;
@@ -107,7 +113,7 @@ const UPRIGHT_POSE = new Float32Array([
   -0.69, 1.30, 0.04, 0.32, 0.58, 0.34, // off arm
    0.70, 1.29, 0.12, 0.34, 0.62, 0.36, // striker forearm
    0.70, 1.13, 0.55, 0.18, 0.18, 0.82, // striker haft
-   0.70, 1.13, 1.00, 0.66, 0.30, 0.38, // striker head
+   0.70, 1.13, 1.00, 0.82, 0.36, 0.46, // striker head
    0.00, 1.44, -0.40, 0.54, 0.38, 0.24, // back counterweight
    0.00, 0.00, 0.00, 0.00, 0.00, 0.00, // ward stem (snapshot placed)
    0.00, 0.00, 0.00, 0.00, 0.00, 0.00, // ward crossbar (snapshot placed)
@@ -140,20 +146,20 @@ const DEFEATED_POSE = new Float32Array([
 const PART_TONES = new Uint32Array([
   ARDENT_PALETTE.basalt,
   ARDENT_PALETTE.basalt,
-  ARDENT_PALETTE.wetSlate,
-  ARDENT_PALETTE.wetSlate,
   ARDENT_PALETTE.stormSlate,
-  ARDENT_PALETTE.basalt,
+  ARDENT_PALETTE.stormSlate,
+  ARDENT_PALETTE.stormSlate,
+  ARDENT_PALETTE.stormSlate,
   ARDENT_PALETTE.cinderStone,
   ARDENT_PALETTE.ochre,
-  ARDENT_PALETTE.wetSlate,
-  ARDENT_PALETTE.ember,
-  ARDENT_PALETTE.stormSlate,
   ARDENT_PALETTE.cinderStone,
-  ARDENT_PALETTE.wetSlate,
-  ARDENT_PALETTE.weatheredLeather,
-  ARDENT_PALETTE.weatheredLeather,
+  ARDENT_PALETTE.ember,
   ARDENT_PALETTE.granite,
+  ARDENT_PALETTE.granite,
+  ARDENT_PALETTE.stormSlate,
+  ARDENT_PALETTE.weatheredLeather,
+  ARDENT_PALETTE.ochre,
+  ARDENT_PALETTE.ember,
   ARDENT_PALETTE.basalt,
   ARDENT_PALETTE.quartz,
   ARDENT_PALETTE.saltFoam,
@@ -163,9 +169,9 @@ const PART_TONES = new Uint32Array([
 /**
  * A single-batch, original strict-voxel Cinder Court watcher.
  *
- * Gameplay state remains wholly external. update() consumes one immutable
- * encounter snapshot, writes only presentation buffers, and reuses every
- * matrix, vector, color, and pose buffer allocated by the constructor.
+ * Gameplay state remains wholly external. update() consumes immutable
+ * encounter/presentation facts, writes only presentation buffers, and reuses
+ * every matrix, vector, color, and pose buffer allocated by the constructor.
  */
 export class GroundedEnemyView {
   readonly mesh: InstancedMesh;
@@ -229,14 +235,19 @@ export class GroundedEnemyView {
     this.clear();
   }
 
-  update(snapshot: Readonly<GroundedEncounterSnapshot>): void {
-    this.#originX = snapshot.enemy.position.x;
-    this.#originY = snapshot.enemy.position.y;
-    this.#originZ = snapshot.enemy.position.z;
-    const facingLength = Math.hypot(snapshot.enemy.facing.x, snapshot.enemy.facing.z);
+  update(
+    snapshot: Readonly<GroundedEncounterSnapshot>,
+    combatSocket: CombatSocketDefinition | null = snapshot.combatSocket,
+    enemy: EnemyRuntimeSnapshot = snapshot.enemy,
+    damageFlashUpdates = 0,
+  ): void {
+    this.#originX = enemy.position.x;
+    this.#originY = enemy.position.y;
+    this.#originZ = enemy.position.z;
+    const facingLength = Math.hypot(enemy.facing.x, enemy.facing.z);
     if (facingLength > 0.000001) {
-      this.#forwardX = snapshot.enemy.facing.x / facingLength;
-      this.#forwardZ = snapshot.enemy.facing.z / facingLength;
+      this.#forwardX = enemy.facing.x / facingLength;
+      this.#forwardZ = enemy.facing.z / facingLength;
     } else {
       this.#forwardX = 0;
       this.#forwardZ = 1;
@@ -244,28 +255,29 @@ export class GroundedEnemyView {
     this.#rightX = this.#forwardZ;
     this.#rightZ = -this.#forwardX;
     this.#swapHorizontalAxes = Math.abs(this.#forwardX) > Math.abs(this.#forwardZ);
-    this.#phase = snapshot.enemy.phase;
+    this.#phase = enemy.phase;
     this.#telegraphPulse = this.#resolveTelegraphPulse(
-      snapshot.enemy.phase,
-      snapshot.enemy.phaseUpdate,
+      enemy.phase,
+      enemy.phaseUpdate,
     );
 
     this.#pose.set(
-      snapshot.enemy.phase === 'Defeated' ? DEFEATED_POSE : UPRIGHT_POSE,
+      enemy.phase === 'Defeated' ? DEFEATED_POSE : UPRIGHT_POSE,
     );
-    this.#applyPhasePose(snapshot.enemy.phase, snapshot.enemy.phaseUpdate);
+    this.#applyPhasePose(enemy.phase, enemy.phaseUpdate);
 
     for (let index = 0; index < GROUNDED_ENEMY_PRESENTATION.bodyPartCount; index += 1) {
       this.#writeLocalPart(index);
       this.#writePartColor(
         index,
-        snapshot.enemy.phase,
-        snapshot.enemy.health,
+        enemy.phase,
+        enemy.health,
         snapshot.hitstopRemainingUpdates,
+        damageFlashUpdates,
       );
     }
 
-    const socket = snapshot.combatSocket;
+    const socket = combatSocket;
     this.#wardSocketVisible = socket !== null;
     if (socket !== null) {
       this.#wardSocketPosition.set(socket.socket.x, socket.socket.y, socket.socket.z);
@@ -290,9 +302,10 @@ export class GroundedEnemyView {
     ) {
       this.#writePartColor(
         index,
-        snapshot.enemy.phase,
-        snapshot.enemy.health,
+        enemy.phase,
+        enemy.health,
         snapshot.hitstopRemainingUpdates,
+        damageFlashUpdates,
       );
     }
 
@@ -304,8 +317,8 @@ export class GroundedEnemyView {
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.userData.usedInstances = usedInstances;
-    this.mesh.userData.enemyId = snapshot.enemy.id;
-    this.mesh.userData.phase = snapshot.enemy.phase;
+    this.mesh.userData.enemyId = enemy.id;
+    this.mesh.userData.phase = enemy.phase;
     this.mesh.userData.wardSocketVisible = this.#wardSocketVisible;
     this.mesh.userData.wardSocketId = this.#wardSocketId;
     this.mesh.userData.wardSocketDigest = this.#wardSocketDigest;
@@ -396,9 +409,9 @@ export class GroundedEnemyView {
         this.#offset(GROUNDED_ENEMY_PART_INDEX.offShoulder, -0.10, -0.03, -0.08);
         this.#offset(GROUNDED_ENEMY_PART_INDEX.offArm, -0.13, -0.04, -0.08);
         this.#offset(GROUNDED_ENEMY_PART_INDEX.weaponShoulder, 0.18, 0.11, 0.10);
-        this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerForearm, 0.29, 0.17, 0.16);
-        this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHaft, 0.33, 0.46, 0.04);
-        this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHead, 0.35, 0.58, 0.03);
+        this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerForearm, 0.42, 0.17, 0.16);
+        this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHaft, 0.62, 0.46, 0.04);
+        this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHead, 0.86, 0.58, 0.03);
         break;
       case 'Active':
         this.#offset(GROUNDED_ENEMY_PART_INDEX.pelvis, 0, -0.04, 0.06);
@@ -482,30 +495,30 @@ export class GroundedEnemyView {
     const pulseScale = 0.90 + this.#telegraphPulse * 0.22;
     this.#writeWorldPart(
       GROUNDED_ENEMY_PART_INDEX.wardStem,
-      x + this.#rightX * 0.46,
-      y - (1 - rise) * 0.34,
-      z + this.#rightZ * 0.46,
-      0.16,
-      0.88 * rise,
-      0.16,
+      x - this.#rightX * 0.62,
+      y + rise * 0.38 - (1 - rise) * 0.30,
+      z - this.#rightZ * 0.62,
+      0.22,
+      1.18 * rise,
+      0.22,
     );
     this.#writeWorldPart(
       GROUNDED_ENEMY_PART_INDEX.wardCrossbar,
-      x + this.#rightX * 0.10,
-      y + 0.34 * rise,
-      z + this.#rightZ * 0.10,
-      0.76,
-      0.18,
-      0.18,
+      x - this.#rightX * 0.31,
+      y + 0.82 * rise,
+      z - this.#rightZ * 0.31,
+      1.10,
+      0.24,
+      0.24,
     );
     this.#writeWorldPart(
       GROUNDED_ENEMY_PART_INDEX.wardSocket,
       x,
       y,
       z,
-      0.22 * pulseScale,
-      0.22 * pulseScale,
-      0.18 * pulseScale,
+      0.34 * pulseScale,
+      0.34 * pulseScale,
+      0.28 * pulseScale,
     );
   }
 
@@ -536,6 +549,7 @@ export class GroundedEnemyView {
     phase: EnemyPhase,
     health: number,
     hitstopRemainingUpdates: number,
+    damageFlashUpdates: number,
   ): void {
     this.#color.set(PART_TONES[part] ?? ARDENT_PALETTE.basalt);
     if (phase === 'Dormant') {
@@ -577,7 +591,19 @@ export class GroundedEnemyView {
     if (part === GROUNDED_ENEMY_PART_INDEX.eye && health <= 1 && phase !== 'Defeated') {
       this.#color.multiplyScalar(0.72);
     }
+    const damageFlashMix = damageFlashUpdates >= GROUNDED_ENEMY_PRESENTATION.damageFlashStrongMinimum
+      ? GROUNDED_ENEMY_PRESENTATION.damageFlashStrongMix
+      : damageFlashUpdates > 0
+        ? GROUNDED_ENEMY_PRESENTATION.damageFlashTailMix
+        : 0;
     if (
+      damageFlashMix > 0
+      && part < GROUNDED_ENEMY_PRESENTATION.wardFirstPart
+      && phase !== 'Dormant'
+      && phase !== 'Defeated'
+    ) {
+      this.#color.lerp(this.#flashColor, damageFlashMix);
+    } else if (
       hitstopRemainingUpdates > 0
       && part < GROUNDED_ENEMY_PRESENTATION.wardFirstPart
       && phase !== 'Dormant'

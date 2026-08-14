@@ -1,4 +1,5 @@
 import type { CameraPoint3 } from './GrappleCameraComposition.ts';
+import type { CombatEvent } from '../combat/types.ts';
 
 export const CINDER_COURT_CAMERA = Object.freeze({
   target: Object.freeze({ x: -31.5, y: 11.2, z: -27 }),
@@ -7,12 +8,47 @@ export const CINDER_COURT_CAMERA = Object.freeze({
   impactMagnitude: 0.18,
 });
 
+export const ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES = 3;
+
+export interface CombatCameraEventImpulse {
+  readonly direction: Readonly<{ x: number; z: number }>;
+  readonly updates: typeof ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES;
+  readonly eventFixedUpdate: number;
+}
+
 export interface CombatCameraCompositionInput {
   readonly player: CameraPoint3;
   readonly active: boolean;
   readonly impactDirection?: Readonly<{ x: number; z: number }> | null;
   readonly impactAmount?: number;
   readonly reducedMotion?: boolean;
+}
+
+/**
+ * Converts only a committed outgoing damage event into a short presentation
+ * impulse. It reads no targeting state and writes no gameplay state.
+ */
+export function resolveEnemyDamagedCameraImpulse(
+  events: readonly CombatEvent[],
+  player: Readonly<{ x: number; z: number }>,
+): CombatCameraEventImpulse | null {
+  let event: Extract<CombatEvent, { kind: 'enemy-damaged' }> | null = null;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const candidate = events[index];
+    if (candidate?.kind === 'enemy-damaged') {
+      event = candidate;
+      break;
+    }
+  }
+  if (event === null) return null;
+  const x = event.position.x - player.x;
+  const z = event.position.z - player.z;
+  if (Math.hypot(x, z) <= 1e-9) return null;
+  return Object.freeze({
+    direction: Object.freeze({ x, z }),
+    updates: ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
+    eventFixedUpdate: event.fixedUpdate,
+  });
 }
 
 /**

@@ -1,5 +1,14 @@
 import type { GrappleAnchorRecord, GrappleFailureReason, GrappleOccupancy, GrappleSelection, GrappleVec3 } from '../../grapple/index.ts';
 import { compareGrappleScores, createGrapplePullTrajectory, createLockedCableFlight, sampleGrapplePull, sampleGrappleReleaseVelocity, sampleGrappleSweep, sampleLockedCableFlight, selectGrappleAnchor, sweepGrappleSegment, testGrappleLandingClearance } from '../../grapple/index.ts';
+import {
+  arbitrateGrappleTarget,
+  createLockedCombatCable,
+  evaluateCombatSocketTarget,
+  revalidateLockedCombatCable,
+  type ActionGrappleTarget,
+  type CombatSocketEvaluation,
+  type LockedCombatCable,
+} from '../../combat/combatSocketTargeting.ts';
 import { resolveEnemyContactThreat } from '../../combat/GroundedEncounterController.ts';
 import type {
   CombatThreatSnapshot,
@@ -33,17 +42,10 @@ export interface PlayerActionEnvironment extends GrappleOccupancy {
   readonly recordTargetQueryMilliseconds?: (milliseconds: number) => void;
 }
 
-export interface CombatGrappleInterruptCompletion {
-  readonly attemptId: number;
-  readonly targetId: string;
-  readonly targetDigest: string;
-}
-
 /** Optional encounter truth for one two-phase combat fixed update. */
 export interface CombatFrame {
   readonly threat: CombatThreatSnapshot;
   readonly courtResetPoint: PlainPoint3;
-  readonly grappleInterruptCompletion?: CombatGrappleInterruptCompletion | null;
 }
 
 export interface PlayerActionSnapshot {
@@ -54,8 +56,11 @@ export interface PlayerActionSnapshot {
   readonly grappleAimWorld: Readonly<{ x: number; z: number }>;
   readonly selection: GrappleSelection;
   readonly lockedTargetId: string | null;
+  readonly lockedTargetKind: ActionGrappleTarget['kind'] | null;
+  readonly lockedTargetDigest: string | null;
   readonly lockedSocket: GrappleVec3 | null;
   readonly lockedLanding: GrappleVec3 | null;
+  readonly combatSelection: CombatSocketEvaluation;
   readonly cableProgress: number;
   readonly pullProgress: number;
   readonly cableSweepSamples: number;
@@ -84,6 +89,16 @@ const EMPTY_GRAPPLE_SELECTION: GrappleSelection = Object.freeze({
   failureReason: 'no-aim',
   selected: null,
   evaluations: Object.freeze([]),
+});
+
+const EMPTY_COMBAT_SELECTION: CombatSocketEvaluation = Object.freeze({
+  definition: null,
+  targetId: null,
+  targetDigest: null,
+  eligible: false,
+  rejectionReasons: Object.freeze(['no-window' as const]),
+  score: null,
+  diagnostics: null,
 });
 
 const DIGITAL_BUFFER_UPDATES = 3;
@@ -142,10 +157,13 @@ export class PlayerActionController {
   private stateValue: PlayerActionState = 'Grounded';
   private readonly safeGround: SafeGroundTracker;
   private selectionValue: GrappleSelection = EMPTY_GRAPPLE_SELECTION;
-  private stableTargetId: string | null = null;
+  private combatSelectionValue: CombatSocketEvaluation = EMPTY_COMBAT_SELECTION;
+  private candidateTarget: ActionGrappleTarget | null = null;
+  private stableTargetKey: string | null = null;
   private stableTargetUpdates = 0;
   private phaseUpdate = 0;
-  private lockedTarget: GrappleAnchorRecord | null = null;
+  private lockedTarget: ActionGrappleTarget | null = null;
+  private lockedCombatCable: LockedCombatCable | null = null;
   private cable: ReturnType<typeof createLockedCableFlight> | null = null;
   private pull: ReturnType<typeof createGrapplePullTrajectory> | null = null;
   private pullProgress = 0;
@@ -173,6 +191,8 @@ export class PlayerActionController {
   private hitstunSequenceId: number | null = null;
   private combatRecoveryActive = false;
   private combatRecoveryPoint: PlainPoint3 | null = null;
+  private grappleAttemptCounter = 0;
+  private activeGrappleAttemptId: number | null = null;
   readonly motor: ProductionPlayerMotor;
   private readonly environment: PlayerActionEnvironment;
 
@@ -215,16 +235,15 @@ export class PlayerActionController {
         if (input.grapple.released || !input.grapple.held) {
           this.failure = input.grapple.forcedRelease !== 'none'
             ? input.grapple.forcedRelease
-            : this.selectionValue.selected === null
+            : this.candidateTarget === null
               ? resolveGrappleAttemptFailure(this.selectionValue)
               : 'released-before-latch';
           this.enter('Grounded');
           break;
         }
         this.trackCandidate();
-        if (this.stableTargetUpdates >= 3 && this.selectionValue.selected) {
-          this.lockedTarget = this.selectionValue.selected.anchor;
-          this.cable = createLockedCableFlight({ targetId: this.lockedTarget.definition.id, start: point(this.motor.position), socket: this.lockedTarget.definition.socket });
+        if (this.stableTargetUpdates >= 3 && this.candidateTarget?.kind === 'fixed-anchor') {
+          this.lockCandidateTarget();
           this.enter('Firing');
         }
         break;
@@ -251,7 +270,9 @@ export class PlayerActionController {
         if (!cableSweep.clear) { this.failure = 'path-blocked'; this.enter('Grounded'); break; }
         this.phaseUpdate += 1;
         if (cableSample.arrived) {
-          this.pull = createGrapplePullTrajectory({ targetId: this.lockedTarget!.definition.id, start: point(this.motor.position), landing: this.lockedTarget!.definition.landing });
+          const target = this.lockedTarget;
+          if (target?.kind !== 'fixed-anchor') throw new Error('Traversal cable requires a fixed anchor');
+          this.pull = createGrapplePullTrajectory({ targetId: target.record.definition.id, start: point(this.motor.position), landing: target.record.definition.landing });
           this.enter('Pulling');
         }
         break;
@@ -389,43 +410,12 @@ export class PlayerActionController {
       return this.snapshot(aim, intents);
     }
 
-    const completion = combatFrame.grappleInterruptCompletion ?? null;
-    if (completion !== null) {
-      const socket = combatFrame.threat.combatSocket;
-      if (
-        this.stateValue !== 'Firing'
-        || socket === null
-        || !combatFrame.threat.resident
-        || completion.targetId !== socket.id
-        || completion.targetDigest !== socket.digest
-        || !Number.isSafeInteger(completion.attemptId)
-        || completion.attemptId < 0
-      ) {
-        throw new RangeError('Combat grapple completion does not match the legal locked socket');
-      }
-      intents.push(Object.freeze({
-        kind: 'grapple-interrupt' as const,
-        fixedUpdate,
-        attemptId: completion.attemptId,
-        targetId: completion.targetId,
-        targetDigest: completion.targetDigest,
-      }));
-      this.clearCombatActionTruth();
-      this.clearGrapple();
-      this.failure = 'none';
-      this.recoveryTrigger = 'none';
-      this.selectionValue = EMPTY_GRAPPLE_SELECTION;
-      this.enterCombatState('Grounded');
-      this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
-      this.ageCombatBuffers();
-      return this.snapshot(aim, intents);
-    }
-
     // Existing traversal/fall/ordinary recovery remains the accepted Slice 2A path.
     if (
-      this.stateValue !== 'Grounded'
-      && !isCombatActionState(this.stateValue)
-      && !(this.stateValue === 'Recovering' && this.combatRecoveryActive)
+      this.stateValue === 'Pulling'
+      || this.stateValue === 'Landing'
+      || this.stateValue === 'Falling'
+      || (this.stateValue === 'Recovering' && !this.combatRecoveryActive)
     ) {
       this.updateSlice2A(input, fixedSeconds);
       this.ageCombatBuffers();
@@ -434,7 +424,19 @@ export class PlayerActionController {
 
     switch (this.stateValue) {
       case 'Grounded':
-        this.runCombatGroundedUpdate(input, fixedSeconds);
+        this.runCombatGroundedUpdate(input, fixedSeconds, aim, combatFrame.threat);
+        break;
+      case 'Seeking':
+        this.runCombatSeekingUpdate(input, fixedSeconds, aim, combatFrame.threat);
+        break;
+      case 'Firing':
+        this.runCombatFiringUpdate(
+          input,
+          fixedSeconds,
+          fixedUpdate,
+          combatFrame.threat,
+          intents,
+        );
         break;
       case 'AttackWindup':
         this.captureAttackChainPress(input);
@@ -463,7 +465,12 @@ export class PlayerActionController {
     return this.snapshot(aim, intents);
   }
 
-  private runCombatGroundedUpdate(input: PlayerInputSnapshot, fixedSeconds: number): void {
+  private runCombatGroundedUpdate(
+    input: PlayerInputSnapshot,
+    fixedSeconds: number,
+    aim: Readonly<{ x: number; z: number }>,
+    threat: CombatThreatSnapshot,
+  ): void {
     const hasBufferedCombatAction = this.dodgeBufferUpdates > 0 || this.primaryBufferUpdates > 0;
     const hasFreshAction = hasBufferedCombatAction || input.grapple.pressed;
     if (hasFreshAction) {
@@ -481,10 +488,6 @@ export class PlayerActionController {
       }
     }
 
-    if (input.grapple.forcedRelease !== 'none') {
-      this.updateSlice2A(input, fixedSeconds);
-      return;
-    }
     if (this.dodgeBufferUpdates > 0) {
       this.dodgeBufferUpdates = 0;
       this.beginDodge(input);
@@ -498,8 +501,114 @@ export class PlayerActionController {
       return;
     }
 
-    // Grapple press and ordinary movement use the unchanged Slice 2A ordering.
-    this.updateSlice2A(input, fixedSeconds);
+    // Grapple press and ordinary movement share the accepted post-move query.
+    this.motor.updateGrounded(input.move, fixedSeconds);
+    this.refreshSelection(aim, threat);
+    const support = this.trackSafe();
+    if (support.inRecovery || this.environment.findRecoveryVolume(this.motor.position) !== null) {
+      this.beginRecovery('recovery-volume');
+    } else if (!support.supported) {
+      this.enter('Falling');
+    } else if (input.grapple.pressed) {
+      this.failure = 'none';
+      this.recoveryTrigger = 'none';
+      this.enter('Seeking');
+    }
+  }
+
+  private runCombatSeekingUpdate(
+    input: PlayerInputSnapshot,
+    fixedSeconds: number,
+    aim: Readonly<{ x: number; z: number }>,
+    threat: CombatThreatSnapshot,
+  ): void {
+    this.motor.updateGrounded(input.move, fixedSeconds, 0.6);
+    this.refreshSelection(aim, threat);
+    if (input.grapple.released || !input.grapple.held) {
+      this.failure = input.grapple.forcedRelease !== 'none'
+        ? input.grapple.forcedRelease
+        : this.candidateTarget === null
+          ? this.resolveCombinedAttemptFailure()
+          : 'released-before-latch';
+      this.enter('Grounded');
+      return;
+    }
+    this.trackCandidate();
+    if (this.stableTargetUpdates >= 3 && this.candidateTarget !== null) {
+      this.lockCandidateTarget();
+      this.enter('Firing');
+    }
+  }
+
+  private runCombatFiringUpdate(
+    input: PlayerInputSnapshot,
+    fixedSeconds: number,
+    fixedUpdate: number,
+    threat: CombatThreatSnapshot,
+    intents: PlayerCombatIntent[],
+  ): void {
+    this.motor.updateGrounded({ screenX: 0, screenY: 0, active: false }, fixedSeconds, 0, 65);
+    if (input.grapple.released || !input.grapple.held) {
+      this.failure = input.grapple.forcedRelease === 'none'
+        ? 'released-before-latch'
+        : input.grapple.forcedRelease;
+      this.enter('Grounded');
+      return;
+    }
+    const lockedFailure = this.revalidateLockedTarget(true, threat);
+    if (lockedFailure !== 'none') {
+      this.failure = lockedFailure;
+      this.enter('Grounded');
+      return;
+    }
+    const cable = this.cable;
+    if (cable === null) throw new Error('Firing requires one immutable cable');
+    const cableSample = sampleLockedCableFlight(cable, this.phaseUpdate, fixedSeconds);
+    this.cableProgress = cableSample.progress;
+    const previousCablePosition = sampleLockedCableFlight(
+      cable,
+      Math.max(0, this.phaseUpdate - 1),
+      fixedSeconds,
+    ).position;
+    const cableSweep = sweepGrappleSegment(previousCablePosition, cableSample.position, {
+      isBlocked: (value) => this.environment.isSolidVoxel(
+        Math.floor(value.x),
+        Math.floor(value.y),
+        Math.floor(value.z),
+      ),
+    });
+    this.cableSweepSamples += cableSweep.samples.length;
+    if (!cableSweep.clear) {
+      this.failure = 'path-blocked';
+      this.enter('Grounded');
+      return;
+    }
+    this.phaseUpdate += 1;
+    if (!cableSample.arrived) return;
+
+    const target = this.lockedTarget;
+    if (target?.kind === 'fixed-combat-socket') {
+      const attemptId = this.activeGrappleAttemptId;
+      if (attemptId === null) throw new Error('Combat cable arrival requires an active attempt');
+      intents.push(Object.freeze({
+        kind: 'grapple-interrupt' as const,
+        fixedUpdate,
+        attemptId,
+        targetId: target.definition.id,
+        targetDigest: target.definition.digest,
+      }));
+      this.failure = 'none';
+      this.recoveryTrigger = 'none';
+      this.enter('Grounded');
+      return;
+    }
+    if (target?.kind !== 'fixed-anchor') throw new Error('Traversal arrival requires a fixed anchor');
+    this.pull = createGrapplePullTrajectory({
+      targetId: target.record.definition.id,
+      start: point(this.motor.position),
+      landing: target.record.definition.landing,
+    });
+    this.enter('Pulling');
   }
 
   private runAttackWindupUpdate(input: PlayerInputSnapshot, fixedSeconds: number): void {
@@ -618,10 +727,13 @@ export class PlayerActionController {
     this.motor.spawnAt(position);
     this.stateValue = 'Grounded';
     this.selectionValue = EMPTY_GRAPPLE_SELECTION;
-    this.stableTargetId = null;
+    this.combatSelectionValue = EMPTY_COMBAT_SELECTION;
+    this.candidateTarget = null;
+    this.stableTargetKey = null;
     this.stableTargetUpdates = 0;
     this.phaseUpdate = 0;
     this.lockedTarget = null;
+    this.lockedCombatCable = null;
     this.cable = null;
     this.pull = null;
     this.cableProgress = 0;
@@ -641,6 +753,7 @@ export class PlayerActionController {
     this.clearCombatActionTruth();
     this.combatRecoveryActive = false;
     this.combatRecoveryPoint = null;
+    this.activeGrappleAttemptId = null;
     this.safeGround.reset(position);
   }
   snapshot(
@@ -656,6 +769,24 @@ export class PlayerActionController {
       && lastProcessedUpdate !== null
       && lastProcessedUpdate >= 2
       && lastProcessedUpdate <= 9;
+    const lockedTargetId = this.lockedTarget === null
+      ? null
+      : this.lockedTarget.kind === 'fixed-anchor'
+        ? this.lockedTarget.record.definition.id
+        : this.lockedTarget.definition.id;
+    const lockedTargetDigest = this.lockedTarget === null
+      ? null
+      : this.lockedTarget.kind === 'fixed-anchor'
+        ? this.lockedTarget.record.expectedDigest
+        : this.lockedTarget.definition.digest;
+    const lockedSocket = this.lockedTarget === null
+      ? null
+      : this.lockedTarget.kind === 'fixed-anchor'
+        ? this.lockedTarget.record.definition.socket
+        : this.lockedTarget.definition.socket;
+    const lockedLanding = this.lockedTarget?.kind === 'fixed-anchor'
+      ? this.lockedTarget.record.definition.landing
+      : null;
     return Object.freeze({
       state: this.stateValue,
       position: point(this.motor.position),
@@ -663,9 +794,12 @@ export class PlayerActionController {
       facing: Object.freeze({ x: this.motor.facing.x, z: this.motor.facing.y }),
       grappleAimWorld: Object.freeze({ x: aim.x, z: aim.z }),
       selection: this.selectionValue,
-      lockedTargetId: this.lockedTarget?.definition.id ?? null,
-      lockedSocket: this.lockedTarget?.definition.socket ?? null,
-      lockedLanding: this.lockedTarget?.definition.landing ?? null,
+      combatSelection: this.combatSelectionValue,
+      lockedTargetId,
+      lockedTargetKind: this.lockedTarget?.kind ?? null,
+      lockedTargetDigest,
+      lockedSocket,
+      lockedLanding,
       cableProgress: this.cableProgress,
       pullProgress: this.pullProgress,
       cableSweepSamples: this.cableSweepSamples,
@@ -696,8 +830,17 @@ export class PlayerActionController {
   }
 
   private enter(state: PlayerActionState): void {
+    const previousState = this.stateValue;
     this.stateValue = state;
     this.phaseUpdate = 0;
+    // Primary/dodge buffers authorize a Grounded start only when the edge was
+    // sampled while already Grounded. An edge from a noncancellable action may
+    // remain observable while that action runs, but it cannot cross the state
+    // boundary and start a new action on the following fixed update.
+    if (state === 'Grounded' && previousState !== 'Grounded') {
+      this.primaryBufferUpdates = 0;
+      this.dodgeBufferUpdates = 0;
+    }
     if (state !== 'Grounded') this.safeGround.resetProgress();
     if (state === 'Seeking') {
       this.failure = 'none';
@@ -707,13 +850,17 @@ export class PlayerActionController {
       this.cableSweepSamples = 0;
       this.playerSweepSamples = 0;
       this.lastAppliedPullIndex = null;
+      this.grappleAttemptCounter += 1;
+      this.activeGrappleAttemptId = this.grappleAttemptCounter;
     }
     if (state !== 'Seeking') {
-      this.stableTargetId = null;
+      this.stableTargetKey = null;
       this.stableTargetUpdates = 0;
+      this.candidateTarget = null;
     }
     if (['Grounded', 'Landing', 'Falling', 'Recovering', 'AttackWindup', 'AttackActive', 'AttackRecovery', 'Dodging', 'Hitstun'].includes(state)) {
       this.selectionValue = EMPTY_GRAPPLE_SELECTION;
+      this.combatSelectionValue = EMPTY_COMBAT_SELECTION;
     }
     if (state === 'Grounded' || state === 'Falling' || isCombatActionState(state)) this.clearGrapple();
     if (state === 'Falling') this.fallingSeconds = 0;
@@ -873,37 +1020,131 @@ export class PlayerActionController {
     if (moved > 1e-9) this.motor.facing.set(direction.x, direction.z);
   }
 
-  private trackCandidate(): void { const id = this.selectionValue.selected?.anchorId ?? null; if (id === null) { this.stableTargetId = null; this.stableTargetUpdates = 0; } else if (id === this.stableTargetId) this.stableTargetUpdates += 1; else { this.stableTargetId = id; this.stableTargetUpdates = 1; } }
+  private trackCandidate(): void {
+    const target = this.candidateTarget;
+    if (target === null) {
+      this.stableTargetKey = null;
+      this.stableTargetUpdates = 0;
+      return;
+    }
+    const key = target.kind === 'fixed-anchor'
+      ? `fixed-anchor:${target.record.definition.id}`
+      : `fixed-combat-socket:${target.definition.id}:${target.definition.digest}`;
+    if (key === this.stableTargetKey) this.stableTargetUpdates += 1;
+    else {
+      this.stableTargetKey = key;
+      this.stableTargetUpdates = 1;
+    }
+  }
+
+  private lockCandidateTarget(): void {
+    const target = this.candidateTarget;
+    if (target === null) throw new Error('A stable grapple candidate is required to lock');
+    this.lockedTarget = target;
+    if (target.kind === 'fixed-anchor') {
+      this.lockedCombatCable = null;
+      this.cable = createLockedCableFlight({
+        targetId: target.record.definition.id,
+        start: point(this.motor.position),
+        socket: target.record.definition.socket,
+      });
+      return;
+    }
+    const lock = createLockedCombatCable({
+      evaluation: this.combatSelectionValue,
+      start: point(this.motor.position),
+    });
+    this.lockedCombatCable = lock;
+    this.cable = lock.flight;
+  }
+
+  private resolveCombinedAttemptFailure(): GrappleFailureReason {
+    const combat = this.combatSelectionValue;
+    if (combat.definition === null || combat.rejectionReasons.includes('no-window')) {
+      return resolveGrappleAttemptFailure(this.selectionValue);
+    }
+    if (combat.rejectionReasons.includes('target-unavailable')) return 'target-unavailable';
+    if (combat.rejectionReasons.includes('occluded')) return 'occluded';
+    return 'no-candidate';
+  }
+
   private trackSafe(): SupportSample {
     const support = this.environment.sampleSupport(this.motor.position, 0.34);
     this.safeGround.update(point(this.motor.position), support);
     return support;
   }
 
-  private refreshSelection(aim: Readonly<{ x: number; z: number }>): void {
+  private refreshSelection(
+    aim: Readonly<{ x: number; z: number }>,
+    threat?: CombatThreatSnapshot,
+  ): void {
     const anchors = this.environment.getGrappleAnchors();
     const startedAt = highResolutionNow();
+    const playerChest = {
+      x: this.motor.position.x,
+      y: this.motor.position.y + 1.1,
+      z: this.motor.position.z,
+    };
     const selection = selectGrappleAnchor({
-      playerChest: { x: this.motor.position.x, y: this.motor.position.y + 1.1, z: this.motor.position.z },
+      playerChest,
       aimWorld: aim,
       anchors,
       occupancy: this.environment,
     });
+    const combatSelection = threat === undefined
+      ? EMPTY_COMBAT_SELECTION
+      : evaluateCombatSocketTarget({
+        playerChest,
+        aimWorld: aim,
+        occupancy: this.environment,
+        encounter: threat,
+      });
+    const combined = arbitrateGrappleTarget(selection, combatSelection);
     const milliseconds = Math.max(0, highResolutionNow() - startedAt);
     this.environment.recordTargetQueryMilliseconds?.(milliseconds);
     this.selectionValue = selection;
+    this.combatSelectionValue = combatSelection;
+    this.candidateTarget = 'kind' in combined && combined.kind === 'fixed-combat-socket'
+      ? Object.freeze({
+        kind: 'fixed-combat-socket' as const,
+        definition: combined.definition,
+      })
+      : selection.selected === null
+        ? null
+        : Object.freeze({
+          kind: 'fixed-anchor' as const,
+          record: selection.selected.anchor,
+        });
   }
 
-  private revalidateLockedTarget(checkLineOfSight: boolean): GrappleFailureReason {
+  private revalidateLockedTarget(
+    checkLineOfSight: boolean,
+    threat?: CombatThreatSnapshot,
+  ): GrappleFailureReason {
     const target = this.lockedTarget;
     if (target === null) return 'target-unavailable';
+    if (target.kind === 'fixed-combat-socket') {
+      const lock = this.lockedCombatCable;
+      if (lock === null || threat === undefined) return 'target-unavailable';
+      return revalidateLockedCombatCable({
+        lock,
+        playerChest: {
+          x: this.motor.position.x,
+          y: this.motor.position.y + 1.1,
+          z: this.motor.position.z,
+        },
+        occupancy: this.environment,
+        encounter: threat,
+      }).failureReason;
+    }
+    const record = target.record;
     const current = this.environment.getGrappleAnchors()
-      .find((anchor) => anchor.definition.id === target.definition.id);
+      .find((anchor) => anchor.definition.id === record.definition.id);
     if (
       current === undefined
-      || current.expectedDigest !== target.expectedDigest
-      || current.socketDigest !== target.socketDigest
-      || current.landingDigest !== target.landingDigest
+      || current.expectedDigest !== record.expectedDigest
+      || current.socketDigest !== record.socketDigest
+      || current.landingDigest !== record.landingDigest
       || !current.socketResident
       || !current.landingResident
     ) return 'target-unavailable';
@@ -995,8 +1236,14 @@ export class PlayerActionController {
 
   private clearGrapple(): void {
     this.lockedTarget = null;
+    this.lockedCombatCable = null;
     this.cable = null;
     this.pull = null;
+    this.candidateTarget = null;
+    this.stableTargetKey = null;
+    this.stableTargetUpdates = 0;
+    this.activeGrappleAttemptId = null;
+    this.combatSelectionValue = EMPTY_COMBAT_SELECTION;
     this.cableProgress = 0;
     this.pullProgress = 0;
     this.lastAppliedPullIndex = null;

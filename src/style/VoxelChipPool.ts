@@ -32,6 +32,10 @@ export interface VoxelChipBurst {
   readonly seed?: number;
   readonly count?: number;
   readonly force?: number;
+  readonly baseLifetime?: number;
+  readonly lifetimeJitter?: number;
+  readonly baseSize?: number;
+  readonly sizeJitter?: number;
 }
 
 function nextRandom(state: { value: number }): number {
@@ -70,6 +74,7 @@ export class VoxelChipPool {
   readonly #yRotation = new Quaternion();
   readonly #zRotation = new Quaternion();
   readonly #eulerAxis = new Vector3();
+  readonly #color = new Color();
   #activeCount = 0;
 
   constructor(options: VoxelChipPoolOptions) {
@@ -103,6 +108,13 @@ export class VoxelChipPool {
     this.mesh.receiveShadow = false;
     this.mesh.frustumCulled = false;
     this.object = this.mesh;
+    this.#color.set(ARDENT_PALETTE.beacon);
+    for (let slot = 0; slot < capacity; slot += 1) {
+      this.mesh.setColorAt(slot, this.#color);
+    }
+    if (this.mesh.instanceColor !== null) {
+      this.mesh.instanceColor.setUsage(DynamicDrawUsage);
+    }
     this.clear();
   }
 
@@ -138,7 +150,8 @@ export class VoxelChipPool {
     this.#ry[slot] = 0;
     this.#rz[slot] = 0;
     this.#spin[slot] = chip.spin ?? 8;
-    this.mesh.setColorAt(slot, new Color(ARDENT_PALETTE[chip.role]));
+    this.#color.set(ARDENT_PALETTE[chip.role]);
+    this.mesh.setColorAt(slot, this.#color);
     this.#writeMatrix(slot, 1);
     if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -148,6 +161,22 @@ export class VoxelChipPool {
   burst(options: VoxelChipBurst): number {
     const count = Math.max(0, Math.floor(options.count ?? 9));
     const force = options.force ?? 3.2;
+    const baseLifetime = options.baseLifetime ?? 0.45;
+    const lifetimeJitter = options.lifetimeJitter ?? 0.34;
+    const baseSize = options.baseSize ?? 0.075;
+    const sizeJitter = options.sizeJitter ?? 0.065;
+    if (!Number.isFinite(baseLifetime) || baseLifetime <= 0) {
+      throw new RangeError(`Voxel chip burst base lifetime must be positive and finite; received ${baseLifetime}`);
+    }
+    if (!Number.isFinite(lifetimeJitter) || lifetimeJitter < 0) {
+      throw new RangeError(`Voxel chip burst lifetime jitter must be nonnegative and finite; received ${lifetimeJitter}`);
+    }
+    if (!Number.isFinite(baseSize) || baseSize <= 0) {
+      throw new RangeError(`Voxel chip burst base size must be positive and finite; received ${baseSize}`);
+    }
+    if (!Number.isFinite(sizeJitter) || sizeJitter < 0) {
+      throw new RangeError(`Voxel chip burst size jitter must be nonnegative and finite; received ${sizeJitter}`);
+    }
     const random = { value: (options.seed ?? 0x51_f1_23) || 1 };
     let spawned = 0;
     for (let index = 0; index < count; index += 1) {
@@ -162,8 +191,8 @@ export class VoxelChipPool {
         position: options.origin,
         velocity,
         role: options.role,
-        lifetime: 0.45 + nextRandom(random) * 0.34,
-        size: 0.075 + nextRandom(random) * 0.065,
+        lifetime: baseLifetime + nextRandom(random) * lifetimeJitter,
+        size: baseSize + nextRandom(random) * sizeJitter,
         spin: (nextRandom(random) < 0.5 ? -1 : 1) * (6 + nextRandom(random) * 8),
       })) {
         spawned += 1;

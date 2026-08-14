@@ -1,14 +1,24 @@
 import type { PerfSnapshot } from '../perf/PerfMonitor.ts';
 import type { ChunkTransitionLedger, WorldViewStats } from '../app/WorldView.ts';
+import type {
+  CombatReceiptCoordinationSnapshot,
+  CombatReceiptLedgerSnapshot,
+} from '../perf/CombatReceiptLedger.ts';
 import type { GrappleReceiptLedgerSnapshot } from '../perf/GrappleReceiptLedger.ts';
 import type { PlayerActionSnapshot } from '../player/action/index.ts';
 import type { PlayerInputSnapshot } from '../player/Input.ts';
+import type {
+  CombatEvent,
+  DirectionalHitVolume,
+  GroundedEncounterSnapshot,
+} from '../combat/index.ts';
 
 export interface InstrumentationSnapshot {
   performance: PerfSnapshot;
   streaming: WorldViewStats;
   transitions: ChunkTransitionLedger;
   grapple: GrappleReceiptLedgerSnapshot;
+  combat: CombatReceiptLedgerSnapshot;
   grapplePerformance: {
     readonly status: 'measured' | 'pending';
     readonly targetQuery: PerfSnapshot['timings'][string] | null;
@@ -17,6 +27,20 @@ export interface InstrumentationSnapshot {
       readonly targetQuery: 0.25;
       readonly grappleUpdate: 0.5;
     };
+  };
+  combatPerformance: {
+    readonly status: 'measured' | 'pending';
+    readonly targetQuery: PerfSnapshot['timings'][string] | null;
+    readonly grappleUpdate: PerfSnapshot['timings'][string] | null;
+    readonly actionUpdate: PerfSnapshot['timings'][string] | null;
+    readonly encounterUpdate: PerfSnapshot['timings'][string] | null;
+    readonly gatesP95Ms: {
+      readonly frame: CombatReceiptLedgerSnapshot['gates']['frameP95Ms'];
+      readonly targetQuery: CombatReceiptLedgerSnapshot['gates']['targetQueryP95Ms'];
+      readonly grappleUpdate: CombatReceiptLedgerSnapshot['gates']['grappleUpdateP95Ms'];
+      readonly encounterUpdate: CombatReceiptLedgerSnapshot['gates']['encounterUpdateP95Ms'];
+    };
+    readonly actionFrameMaximumMs: CombatReceiptLedgerSnapshot['gates']['actionFrameMaximumMs'];
   };
 }
 
@@ -31,6 +55,8 @@ export interface ArdentTextState {
     velocityZ: number;
     chunkX: number;
     chunkZ: number;
+    health: PlayerActionSnapshot['health'];
+    maxHealth: PlayerActionSnapshot['maxHealth'];
   };
   action: {
     state: PlayerActionSnapshot['state'];
@@ -38,19 +64,59 @@ export interface ArdentTextState {
     facing: { x: number; z: number };
     aim: { x: number; z: number };
     input: PlayerInputSnapshot['grapple'];
+    primaryInput: PlayerInputSnapshot['primary'];
+    dodgeInput: PlayerInputSnapshot['dodge'];
     source: PlayerInputSnapshot['source'];
     selectedAnchorId: string | null;
+    selectedTargetKind: 'fixed-anchor' | 'fixed-combat-socket' | null;
+    selectedTargetId: string | null;
+    selectedTargetDigest: string | null;
     selectedSocket: { x: number; y: number; z: number } | null;
     selectedLanding: { x: number; y: number; z: number } | null;
     distance: number | null;
     eligible: boolean;
     lockedTargetId: string | null;
+    lockedTargetKind: PlayerActionSnapshot['lockedTargetKind'];
+    lockedTargetDigest: PlayerActionSnapshot['lockedTargetDigest'];
     pullProgress: number;
     cableProgress: number;
+    combatPhaseUpdate: PlayerActionSnapshot['combatPhaseUpdate'];
     tetherPhase: 'hidden' | 'preview' | 'flight' | 'taut';
     latestFailure: PlayerActionSnapshot['failureReason'];
     safeRecoveryPoint: { x: number; y: number; z: number };
     nearbyEligibleAnchorIds: string[];
+  };
+  combat: {
+    resident: boolean;
+    encounterId: GroundedEncounterSnapshot['encounterId'];
+    enemyId: GroundedEncounterSnapshot['enemy']['id'];
+    phase: GroundedEncounterSnapshot['enemy']['phase'];
+    phaseUpdate: GroundedEncounterSnapshot['enemy']['phaseUpdate'];
+    enemyPosition: GroundedEncounterSnapshot['enemy']['position'];
+    enemyFacing: GroundedEncounterSnapshot['enemy']['facing'];
+    enemyHealth: GroundedEncounterSnapshot['enemy']['health'];
+    enemyMaxHealth: GroundedEncounterSnapshot['enemy']['maxHealth'];
+    enemyDefeated: GroundedEncounterSnapshot['enemy']['defeated'];
+    enemyAttackSequenceId: GroundedEncounterSnapshot['enemy']['attackSequenceId'];
+    playerAttackSequenceId: PlayerActionSnapshot['attackSequenceId'];
+    playerAttackStepIndex: PlayerActionSnapshot['attackStepIndex'];
+    playerAttackChainQueued: PlayerActionSnapshot['attackChainQueued'];
+    dodgeInvulnerable: PlayerActionSnapshot['dodgeInvulnerable'];
+    playerAttackHitVolume: DirectionalHitVolume | null;
+    enemyAttackHitVolume: DirectionalHitVolume | null;
+    wardWindow: {
+      readonly firstUpdate: 6;
+      readonly lastUpdate: 35;
+      readonly currentUpdate: number;
+      readonly open: boolean;
+    } | null;
+    socketEligible: PlayerActionSnapshot['combatSelection']['eligible'];
+    socketId: PlayerActionSnapshot['combatSelection']['targetId'];
+    socketDigest: PlayerActionSnapshot['combatSelection']['targetDigest'];
+    hitstopRemainingUpdates: GroundedEncounterSnapshot['hitstopRemainingUpdates'];
+    persistenceStatus: GroundedEncounterSnapshot['persistence']['status'];
+    stateDigest: GroundedEncounterSnapshot['stateDigest'];
+    lastEvent: CombatEvent | null;
   };
   world: {
     seed: number;
@@ -67,6 +133,7 @@ export interface ArdentDebugApi {
   getState(): ArdentTextState;
   getMetrics(): PerfSnapshot;
   getInstrumentation(): InstrumentationSnapshot;
+  getCombatCoordination(receiptId: string): CombatReceiptCoordinationSnapshot;
   resetMetrics(): void;
   startPlaying(): void;
   teleport(worldX: number, worldZ: number): void;

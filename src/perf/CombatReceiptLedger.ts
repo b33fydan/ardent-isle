@@ -16,8 +16,19 @@ import {
 export const COMBAT_RECEIPT_CAPACITY = 16 as const;
 export const COMBAT_RECEIPT_PREHISTORY_MS = 250 as const;
 export const COMBAT_RECEIPT_SETTLED_FRAMES = 30 as const;
+/** Covers a little over 136 seconds at 60 rendered/fixed updates per second. */
+export const COMBAT_RECEIPT_FRAME_SAMPLE_CAPACITY = 8_192 as const;
+export const COMBAT_RECEIPT_TIMING_SAMPLE_CAPACITY = 8_192 as const;
+/** Matches WorldView's bounded one-shot runtime timing buffer. */
+export const COMBAT_RECEIPT_POST_OUTCOME_STREAM_BATCH_CAPACITY = 512 as const;
+/** Debug coordination is deliberately tiny even when the exact receipt is several MB. */
+export const COMBAT_RECEIPT_COORDINATION_RECENT_CAPACITY = 64 as const;
 
 const RENDER_HISTORY_MS = 1_000;
+const COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY = 2_048;
+const COMBAT_RECEIPT_STATE_TRANSITION_CAPACITY = 8_192;
+const COMBAT_RECEIPT_RESOURCE_SAMPLE_CAPACITY = 512;
+const COMBAT_RECEIPT_ISSUE_SAMPLE_CAPACITY = 512;
 
 export const COMBAT_RECEIPT_PLAYER_PHASES = Object.freeze([
   "Grounded",
@@ -388,6 +399,44 @@ export interface CombatReceiptLedgerSnapshot {
   readonly receipts: CombatEncounterReceipt[];
 }
 
+export interface CombatReceiptCoordinationRecentWindow<T> {
+  /** Absolute index of values[0] in the exact receipt history. */
+  readonly offset: number;
+  readonly values: readonly T[];
+}
+
+/**
+ * A read-only polling surface. It intentionally excludes frame, timing,
+ * resource, input, and state-digest histories; getLedger() remains the exact
+ * final evidence export after the encounter has completed.
+ */
+export interface CombatReceiptCoordinationSnapshot {
+  readonly status: "runtime-owned-compact";
+  readonly receiptId: string;
+  readonly receiptStatus: CombatReceiptStatus;
+  readonly outcomeKind: CombatReceiptOutcomeKind | null;
+  readonly settledFrames: number;
+  readonly requiredSettledFrames: 30;
+  readonly counts: {
+    readonly inputSamples: number;
+    readonly primaryPressEdges: number;
+    readonly playerPhases: number;
+    readonly enemyPhases: number;
+    readonly events: number;
+    readonly resetEvents: number;
+    readonly grappleInterruptEvents: number;
+    readonly hits: number;
+    readonly damagingEnemyHits: number;
+    readonly invulnerableEnemyHits: number;
+  };
+  readonly recent: {
+    readonly hits: CombatReceiptCoordinationRecentWindow<CombatReceiptHitEvidence>;
+    readonly events: CombatReceiptCoordinationRecentWindow<CombatEvent>;
+    readonly playerPhases: CombatReceiptCoordinationRecentWindow<CombatReceiptPlayerPhaseStamp>;
+    readonly enemyPhases: CombatReceiptCoordinationRecentWindow<CombatReceiptEnemyPhaseStamp>;
+  };
+}
+
 type EncounterAggroEvent = Extract<CombatEvent, { kind: "encounter-aggro" }>;
 
 export interface BeginCombatEncounterInput {
@@ -479,10 +528,49 @@ export interface FinalizeCombatEncounterInput {
   readonly finalStateDigest: string;
 }
 
+export interface CombatReceiptReloadEvidenceInput {
+  readonly stage: "beforeUnload" | "afterReload";
+  readonly fixedUpdate: number;
+  readonly timestampMs: number;
+  readonly stateDigest: string;
+  readonly residentIntegrity: CombatReceiptResidentIntegritySnapshot;
+}
+
+export interface CombatReceiptPostOutcomeStreamTimingInput {
+  readonly fixedUpdate: number;
+  readonly timestampMs: number;
+  readonly timingSamples: readonly Readonly<{
+    name: "workerBuild" | "mainThreadCommit";
+    milliseconds: number;
+  }>[];
+}
+
 interface RenderFrameRecord {
   readonly renderedFrame: number;
   readonly timestampMs: number;
   readonly intervalMs: number | null;
+}
+
+interface PendingReloadEvidence {
+  readonly fixedUpdate: number;
+  readonly timestampMs: number;
+  readonly stateDigest: string;
+  readonly residentIntegrity: CombatReceiptResidentIntegritySnapshot;
+}
+
+interface ExactNumberAccumulator {
+  readonly values: number[];
+  sum: number;
+  over16_7: number;
+  over20: number;
+  over25: number;
+  over33: number;
+  over50: number;
+}
+
+interface GrappleAttemptIndex {
+  readonly byGrappleReceiptId: Map<string, CombatReceiptGrappleAttemptTruth>;
+  readonly byCombatAttemptId: Map<number, CombatReceiptGrappleAttemptTruth>;
 }
 
 const EVENT_KINDS = Object.freeze([
@@ -520,6 +608,11 @@ const TIMING_THRESHOLDS: Readonly<Record<CombatReceiptTimingName, number | null>
 export class CombatReceiptLedger {
   private readonly receipts: CombatEncounterReceipt[] = [];
   private readonly renderHistory: RenderFrameRecord[] = [];
+  private readonly pendingReloadEvidence = new Map<string, PendingReloadEvidence>();
+  private readonly frameAccumulators = new WeakMap<CombatReceiptFrameWindow, ExactNumberAccumulator>();
+  private readonly timingAccumulators = new WeakMap<CombatReceiptTimingEvidence, ExactNumberAccumulator>();
+  private readonly stateTransitionIndexes = new WeakMap<CombatEncounterReceipt, Map<number, CombatReceiptStateDigestTransition>>();
+  private readonly grappleAttemptIndexes = new WeakMap<CombatEncounterReceipt, GrappleAttemptIndex>();
   private encounterSequence = 0;
   private renderedFrames = 0;
   private lastRenderedAtMs: number | null = null;
@@ -527,7 +620,11 @@ export class CombatReceiptLedger {
   private benchmarkEncounterReceiptId: string | null = null;
 
   /** Called once immediately after a real production render submission. */
-  noteRenderedFrame(timestampMs: number, encounterSettledAndResidentStable: boolean): void {
+  noteRenderedFrame(
+    timestampMs: number,
+    encounterSettledAndResidentStable: boolean,
+    renderSubmitMilliseconds?: number,
+  ): void {
     const timestamp = finite("Rendered-frame timestamp", timestampMs);
     const settled = booleanValue(
       "Rendered-frame settled/resident-stable flag",
@@ -536,6 +633,9 @@ export class CombatReceiptLedger {
     if (this.lastRenderedAtMs !== null && timestamp < this.lastRenderedAtMs) {
       throw new RangeError("Rendered-frame timestamps must be monotonic");
     }
+    const renderSubmit = renderSubmitMilliseconds === undefined
+      ? null
+      : nonNegativeFinite("Render-submit milliseconds", renderSubmitMilliseconds);
 
     this.renderedFrames += 1;
     const frame: RenderFrameRecord = Object.freeze({
@@ -546,7 +646,25 @@ export class CombatReceiptLedger {
 
     for (const receipt of this.receipts) {
       if (receipt.status === "completed") continue;
-      receipt.frameWindow.samples.push(toFrameSample(frame, "post-aggro", settled));
+      const sample = toFrameSample(frame, "post-aggro", settled);
+      const removed = pushBounded(
+        receipt.frameWindow.samples,
+        sample,
+        COMBAT_RECEIPT_FRAME_SAMPLE_CAPACITY,
+      );
+      const accumulator = this.requireFrameAccumulator(receipt.frameWindow);
+      if (removed?.intervalMs !== null && removed?.intervalMs !== undefined) {
+        removeNumber(accumulator, removed.intervalMs);
+      }
+      if (sample.intervalMs !== null) addNumber(accumulator, sample.intervalMs);
+      if (renderSubmit !== null) {
+        this.appendTimingSample(receipt, Object.freeze({
+          name: "renderSubmit" as const,
+          milliseconds: renderSubmit,
+          fixedUpdate: receipt.fixedUpdates.lastUpdated,
+          timestampMs: timestamp,
+        }));
+      }
       if (receipt.status === "settling") {
         receipt.settledFrames = settled ? receipt.settledFrames + 1 : 0;
         if (receipt.settledFrames === COMBAT_RECEIPT_SETTLED_FRAMES) {
@@ -555,7 +673,7 @@ export class CombatReceiptLedger {
           receipt.frameWindow.completedAtMs = timestamp;
         }
       }
-      refreshFrameWindow(receipt);
+      refreshFrameWindow(receipt, accumulator);
     }
 
     this.renderHistory.push(frame);
@@ -654,6 +772,17 @@ export class CombatReceiptLedger {
       requiredSettledFrames: COMBAT_RECEIPT_SETTLED_FRAMES,
       completedAtRenderedFrame: null,
     };
+    this.frameAccumulators.set(
+      receipt.frameWindow,
+      createAccumulator(receipt.frameWindow.samples.flatMap((sample) => (
+        sample.intervalMs === null ? [] : [sample.intervalMs]
+      ))),
+    );
+    this.stateTransitionIndexes.set(receipt, new Map([[stateTransition.fixedUpdate, stateTransition]]));
+    this.grappleAttemptIndexes.set(receipt, createGrappleAttemptIndex(receipt.grappleAttempts));
+    for (const evidence of Object.values(receipt.timings)) {
+      this.timingAccumulators.set(evidence, createAccumulator([]));
+    }
     this.receipts.push(receipt);
     this.activeEncounterReceiptId = id;
     return id;
@@ -661,92 +790,182 @@ export class CombatReceiptLedger {
 
   updateEncounter(receiptId: string, update: UpdateCombatEncounterInput): void {
     const index = this.requireActiveReceiptIndex(receiptId);
-    const receipt = mutableCopy(this.receipts[index] as CombatEncounterReceipt);
+    const receipt = this.receipts[index] as CombatEncounterReceipt;
     const fixedUpdate = assertFixedUpdateProgress(receipt, update.fixedUpdate);
     const timestampMs = assertTimestampProgress(receipt, update.timestampMs);
 
-    if (update.input) {
-      receipt.inputSamples.push(cloneInputSample(
+    // Clone and validate every value into bounded staging collections before
+    // mutating live evidence. The draft copies only the small set-once truth;
+    // growing histories are never deep-cloned per fixed update.
+    const inputSample = update.input
+      ? cloneInputSample(
         fixedUpdate,
         timestampMs,
         update.input.inputSource,
         update.input.edges,
-      ));
-    }
-    for (const phase of update.playerPhases ?? []) {
-      receipt.phases.player.push(clonePlayerPhaseStamp(phase, fixedUpdate, timestampMs));
-    }
-    for (const phase of update.enemyPhases ?? []) {
-      receipt.phases.enemy.push(cloneEnemyPhaseStamp(phase, fixedUpdate, timestampMs));
-    }
-
-    if (update.lockSocket) lockSocketTruth(receipt, update.lockSocket);
+      )
+      : null;
+    const playerPhases = (update.playerPhases ?? []).map((phase) => (
+      clonePlayerPhaseStamp(phase, fixedUpdate, timestampMs)
+    ));
+    const enemyPhases = (update.enemyPhases ?? []).map((phase) => (
+      cloneEnemyPhaseStamp(phase, fixedUpdate, timestampMs)
+    ));
+    const draft = createSetOnceDraft(receipt);
+    if (update.lockSocket) lockSocketTruth(draft, update.lockSocket);
+    const grappleAttemptIndex = this.grappleAttemptIndexes.get(receipt)
+      ?? createGrappleAttemptIndex(receipt.grappleAttempts);
+    this.grappleAttemptIndexes.set(receipt, grappleAttemptIndex);
+    const stagedGrappleAttempts: CombatReceiptGrappleAttemptTruth[] = [];
+    const stagedGrappleAttemptsByReceiptId = new Map<string, CombatReceiptGrappleAttemptTruth>();
+    const stagedGrappleAttemptsByCombatId = new Map<number, CombatReceiptGrappleAttemptTruth>();
     for (const attempt of update.grappleAttempts ?? []) {
-      recordGrappleAttempt(receipt, fixedUpdate, timestampMs, attempt);
+      lockSocketTruth(draft, attempt.socket);
+      const value = cloneGrappleAttempt(fixedUpdate, timestampMs, attempt, receipt.encounter);
+      const priorByReceipt = stagedGrappleAttemptsByReceiptId.get(value.grappleReceiptId)
+        ?? grappleAttemptIndex.byGrappleReceiptId.get(value.grappleReceiptId);
+      const priorByCombat = stagedGrappleAttemptsByCombatId.get(value.combatAttemptId)
+        ?? grappleAttemptIndex.byCombatAttemptId.get(value.combatAttemptId);
+      const prior = priorByReceipt ?? priorByCombat;
+      if (
+        (priorByReceipt !== undefined && priorByCombat !== undefined && priorByReceipt !== priorByCombat)
+        || (prior !== undefined && !plainEqual(prior, value))
+      ) {
+        throw new Error("Grapple attempt/socket cross-reference truth is already recorded");
+      }
+      if (prior === undefined) {
+        stagedGrappleAttempts.push(value);
+        stagedGrappleAttemptsByReceiptId.set(value.grappleReceiptId, value);
+        stagedGrappleAttemptsByCombatId.set(value.combatAttemptId, value);
+      }
     }
-    for (const intent of update.intents ?? []) {
-      receipt.intents.push(cloneCombatIntent(receipt, fixedUpdate, intent));
-    }
-    for (const event of update.events ?? []) {
-      receipt.events.push(cloneCombatEvent(receipt, fixedUpdate, event));
-    }
-    for (const attack of update.attacks ?? []) {
-      receipt.attacks.push(cloneAttackEvidence(fixedUpdate, timestampMs, attack));
-    }
-    for (const hit of update.hits ?? []) {
-      receipt.hits.push(cloneHitEvidence(fixedUpdate, timestampMs, hit));
-    }
+    const findGrappleAttempt = (combatAttemptId: number): CombatReceiptGrappleAttemptTruth | undefined => (
+      stagedGrappleAttemptsByCombatId.get(combatAttemptId)
+      ?? grappleAttemptIndex.byCombatAttemptId.get(combatAttemptId)
+    );
+    const intents = (update.intents ?? []).map((intent) => (
+      cloneCombatIntent(draft, fixedUpdate, intent, findGrappleAttempt)
+    ));
+    const events = (update.events ?? []).map((event) => (
+      cloneCombatEvent(draft, fixedUpdate, event, findGrappleAttempt)
+    ));
+    const attacks = (update.attacks ?? []).map((attack) => (
+      cloneAttackEvidence(fixedUpdate, timestampMs, attack)
+    ));
+    const hits = (update.hits ?? []).map((hit) => (
+      cloneHitEvidence(fixedUpdate, timestampMs, hit)
+    ));
 
     for (const evidence of update.chunkSnapshots ?? []) {
-      recordChunkSnapshot(receipt, evidence.stage, evidence.snapshot);
+      recordChunkSnapshot(draft, evidence.stage, evidence.snapshot);
     }
     for (const evidence of update.residentIntegrity ?? []) {
-      recordResidentIntegrity(receipt, evidence.stage, evidence.snapshot);
+      recordResidentIntegrity(draft, evidence.stage, evidence.snapshot);
     }
+    const transitionIndex = this.stateTransitionIndexes.get(receipt)
+      ?? new Map(receipt.stateDigests.transitions.map((value) => [value.fixedUpdate, value]));
+    this.stateTransitionIndexes.set(receipt, transitionIndex);
+    const stagedTransitions: CombatReceiptStateDigestTransition[] = [];
+    const stagedTransitionIndex = new Map<number, CombatReceiptStateDigestTransition>();
     for (const transition of update.stateTransitions ?? []) {
-      recordStateTransition(receipt, cloneStateTransition(
+      const value = cloneStateTransition(
         fixedUpdate,
         timestampMs,
         transition.before,
         transition.after,
-      ));
+      );
+      const prior = stagedTransitionIndex.get(value.fixedUpdate)
+        ?? transitionIndex.get(value.fixedUpdate);
+      if (prior !== undefined && !plainEqual(prior, value)) {
+        throw new Error(`State digest transition for fixed update ${value.fixedUpdate} is already recorded`);
+      }
+      if (prior === undefined) {
+        stagedTransitions.push(value);
+        stagedTransitionIndex.set(value.fixedUpdate, value);
+      }
     }
     if (update.defeatStateDigest !== undefined) {
       recordSetOnceString(
-        receipt.stateDigests,
+        draft.stateDigests,
         "defeat",
         "Defeat state digest",
         update.defeatStateDigest,
       );
     }
     if (update.reloadComparison) {
-      recordReloadComparison(receipt, update.reloadComparison);
+      recordReloadComparison(draft, update.reloadComparison);
     }
 
-    for (const sample of update.timingSamples ?? []) {
-      recordTimingSample(receipt, fixedUpdate, timestampMs, sample);
+    const timingSamples = (update.timingSamples ?? []).map((sample) => (
+      cloneTimingSample(fixedUpdate, timestampMs, sample)
+    ));
+    const resourceSamples = (update.resourceSamples ?? []).map((sample) => (
+      cloneResourceSample(fixedUpdate, timestampMs, sample)
+    ));
+    const continuityFailures = (update.continuityFailures ?? []).map((message) => (
+      cloneIssueStamp(fixedUpdate, timestampMs, message)
+    ));
+    const errors = (update.errors ?? []).map((message) => (
+      cloneIssueStamp(fixedUpdate, timestampMs, message)
+    ));
+
+    if (inputSample) pushBounded(receipt.inputSamples, inputSample, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    pushManyBounded(receipt.phases.player, playerPhases, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    pushManyBounded(receipt.phases.enemy, enemyPhases, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    pushManyBounded(receipt.intents, intents, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    pushManyBounded(receipt.events, events, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    pushManyBounded(receipt.attacks, attacks, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    pushManyBounded(receipt.hits, hits, COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY);
+    receipt.socket = draft.socket;
+    for (const attempt of stagedGrappleAttempts) {
+      const removed = pushBounded(
+        receipt.grappleAttempts,
+        attempt,
+        COMBAT_RECEIPT_EVENT_SAMPLE_CAPACITY,
+      );
+      if (removed) {
+        if (grappleAttemptIndex.byGrappleReceiptId.get(removed.grappleReceiptId) === removed) {
+          grappleAttemptIndex.byGrappleReceiptId.delete(removed.grappleReceiptId);
+        }
+        if (grappleAttemptIndex.byCombatAttemptId.get(removed.combatAttemptId) === removed) {
+          grappleAttemptIndex.byCombatAttemptId.delete(removed.combatAttemptId);
+        }
+      }
+      grappleAttemptIndex.byGrappleReceiptId.set(attempt.grappleReceiptId, attempt);
+      grappleAttemptIndex.byCombatAttemptId.set(attempt.combatAttemptId, attempt);
     }
-    for (const sample of update.resourceSamples ?? []) {
-      receipt.resourceSamples.push(cloneResourceSample(fixedUpdate, timestampMs, sample));
-    }
-    for (const message of update.continuityFailures ?? []) {
-      receipt.continuityFailures.push(cloneIssueStamp(fixedUpdate, timestampMs, message));
-    }
-    for (const message of update.errors ?? []) {
-      receipt.errors.push(cloneIssueStamp(fixedUpdate, timestampMs, message));
-    }
+    receipt.chunks.defeat = draft.chunks.defeat;
+    receipt.residentIntegrity.defeat = draft.residentIntegrity.defeat;
+    receipt.residentIntegrity.beforeUnload = draft.residentIntegrity.beforeUnload;
+    receipt.residentIntegrity.afterReload = draft.residentIntegrity.afterReload;
+    receipt.stateDigests.defeat = draft.stateDigests.defeat;
+    receipt.stateDigests.reload = draft.stateDigests.reload;
+    this.commitStateTransitions(receipt, stagedTransitions);
+    for (const sample of timingSamples) this.appendTimingSample(receipt, sample);
+    pushManyBounded(
+      receipt.resourceSamples,
+      resourceSamples,
+      COMBAT_RECEIPT_RESOURCE_SAMPLE_CAPACITY,
+    );
+    pushManyBounded(
+      receipt.continuityFailures,
+      continuityFailures,
+      COMBAT_RECEIPT_ISSUE_SAMPLE_CAPACITY,
+    );
+    pushManyBounded(receipt.errors, errors, COMBAT_RECEIPT_ISSUE_SAMPLE_CAPACITY);
 
     receipt.fixedUpdates.lastUpdated = fixedUpdate;
     receipt.timestamps.lastUpdated = timestampMs;
-    this.receipts[index] = receipt;
   }
 
   finalizeEncounter(receiptId: string, input: FinalizeCombatEncounterInput): void {
     const index = this.requireActiveReceiptIndex(receiptId);
-    const receipt = mutableCopy(this.receipts[index] as CombatEncounterReceipt);
+    const receipt = this.receipts[index] as CombatEncounterReceipt;
     const fixedUpdate = assertFixedUpdateProgress(receipt, input.fixedUpdate);
     const timestampMs = assertTimestampProgress(receipt, input.timestampMs);
     const outcome = closedOutcomeKind(input.outcome);
+    const reason = nullableNonEmpty("Combat outcome reason", input.reason ?? null);
+    const finalStateDigest = nonEmpty("Final state digest", input.finalStateDigest);
 
     if (outcome === "defeated") {
       if (receipt.chunks.defeat === null) {
@@ -768,16 +987,145 @@ export class CombatReceiptLedger {
     receipt.timestamps.lastUpdated = timestampMs;
     receipt.timestamps.finalized = timestampMs;
     receipt.outcome.kind = outcome;
-    receipt.outcome.reason = nullableNonEmpty("Combat outcome reason", input.reason ?? null);
-    receipt.outcome.finalStateDigest = nonEmpty("Final state digest", input.finalStateDigest);
+    receipt.outcome.reason = reason;
+    receipt.outcome.finalStateDigest = finalStateDigest;
     receipt.outcome.finalizedAtMs = timestampMs;
     receipt.status = "settling";
     receipt.frameWindow.status = "settling";
     receipt.frameWindow.reason = (
       "Encounter outcome is closed; awaiting 30 contiguous settled, resident-stable rendered frames."
     );
-    this.receipts[index] = receipt;
     this.activeEncounterReceiptId = null;
+  }
+
+  /**
+   * Adds owner-chunk unload/reload proof after a defeated outcome has closed.
+   * Each stage is set once and may be recorded while the receipt is settling
+   * or after its 30-frame completion tail. Outcome chronology is never
+   * rewritten by this post-outcome evidence.
+   */
+  recordReloadEvidence(
+    receiptId: string,
+    input: CombatReceiptReloadEvidenceInput,
+  ): void {
+    const receipt = this.requireDefeatedOutcomeReceipt(receiptId);
+    const fixedUpdate = nonNegativeInteger("Reload evidence fixedUpdate", input.fixedUpdate);
+    const timestampMs = finite("Reload evidence timestampMs", input.timestampMs);
+    if (
+      fixedUpdate < (receipt.fixedUpdates.finalized ?? 0)
+      || timestampMs < (receipt.timestamps.finalized ?? 0)
+    ) {
+      throw new RangeError("Reload evidence cannot precede the defeated outcome");
+    }
+    const stateDigest = nonEmpty("Reload evidence state digest", input.stateDigest);
+    const residentIntegrity = cloneResidentIntegrity(input.residentIntegrity);
+
+    if (input.stage === "beforeUnload") {
+      const complete = receipt.stateDigests.reload;
+      const pending = this.pendingReloadEvidence.get(receiptId);
+      const priorDigest = complete?.beforeUnload ?? pending?.stateDigest ?? null;
+      const priorIntegrity = receipt.residentIntegrity.beforeUnload;
+      if (priorDigest !== null && priorDigest !== stateDigest) {
+        throw new Error("Combat beforeUnload state digest is already recorded");
+      }
+      if (priorIntegrity !== null && !plainEqual(priorIntegrity, residentIntegrity)) {
+        throw new Error("Combat beforeUnload resident integrity is already recorded");
+      }
+      if (pending && (
+        pending.fixedUpdate !== fixedUpdate
+        || pending.timestampMs !== timestampMs
+        || !plainEqual(pending.residentIntegrity, residentIntegrity)
+      )) {
+        throw new Error("Combat beforeUnload reload evidence is already recorded");
+      }
+      if (priorIntegrity === null) receipt.residentIntegrity.beforeUnload = residentIntegrity;
+      if (!pending && complete === null) {
+        this.pendingReloadEvidence.set(receiptId, Object.freeze({
+          fixedUpdate,
+          timestampMs,
+          stateDigest,
+          residentIntegrity,
+        }));
+      }
+      return;
+    }
+    if (input.stage !== "afterReload") {
+      throw new TypeError(`Unknown combat reload evidence stage: ${String(input.stage)}`);
+    }
+
+    const pending = this.pendingReloadEvidence.get(receiptId);
+    const beforeUnload = receipt.stateDigests.reload?.beforeUnload ?? pending?.stateDigest ?? null;
+    if (beforeUnload === null) {
+      throw new Error("Combat afterReload evidence requires beforeUnload evidence first");
+    }
+    const comparison: CombatReceiptReloadComparison = Object.freeze({
+      beforeUnload,
+      afterReload: stateDigest,
+      equal: beforeUnload === stateDigest,
+    });
+    const priorIntegrity = receipt.residentIntegrity.afterReload;
+    const priorComparison = receipt.stateDigests.reload;
+    if (priorIntegrity !== null && !plainEqual(priorIntegrity, residentIntegrity)) {
+      throw new Error("Combat afterReload resident integrity is already recorded");
+    }
+    if (priorComparison !== null && !plainEqual(priorComparison, comparison)) {
+      throw new Error("Combat unload/reload state comparison is already recorded");
+    }
+    if (priorIntegrity === null) receipt.residentIntegrity.afterReload = residentIntegrity;
+    if (priorComparison === null) receipt.stateDigests.reload = comparison;
+    this.pendingReloadEvidence.delete(receiptId);
+  }
+
+  /**
+   * Retains the worker/commit work caused by the defeated encounter's
+   * same-page owner unload/reload route. This additive evidence is accepted
+   * only after a defeated outcome has closed; it never reopens settlement,
+   * extends the exact render tail, or changes finalized chronology.
+   */
+  recordPostOutcomeStreamTimings(
+    receiptId: string,
+    input: CombatReceiptPostOutcomeStreamTimingInput,
+  ): void {
+    const receipt = this.requireDefeatedOutcomeReceipt(receiptId);
+    const fixedUpdate = nonNegativeInteger(
+      "Post-outcome stream timing fixedUpdate",
+      input.fixedUpdate,
+    );
+    const timestampMs = finite(
+      "Post-outcome stream timing timestampMs",
+      input.timestampMs,
+    );
+    if (
+      fixedUpdate < (receipt.fixedUpdates.finalized ?? 0)
+      || timestampMs < (receipt.timestamps.finalized ?? 0)
+    ) {
+      throw new RangeError("Post-outcome stream timing cannot precede the defeated outcome");
+    }
+    if (input.timingSamples.length > COMBAT_RECEIPT_POST_OUTCOME_STREAM_BATCH_CAPACITY) {
+      throw new RangeError(
+        `Post-outcome stream timing batch exceeds ${COMBAT_RECEIPT_POST_OUTCOME_STREAM_BATCH_CAPACITY}`,
+      );
+    }
+
+    const samples = input.timingSamples.map((source) => {
+      if (source.name !== "workerBuild" && source.name !== "mainThreadCommit") {
+        throw new TypeError(`Post-outcome timing cannot record ${String(source.name)}`);
+      }
+      return cloneTimingSample(fixedUpdate, timestampMs, source);
+    });
+    const latest = [
+      receipt.timings.workerBuild.samples.at(-1),
+      receipt.timings.mainThreadCommit.samples.at(-1),
+    ].filter((sample): sample is CombatReceiptTimingSample => sample !== undefined);
+    if (
+      latest.some((sample) => (
+        fixedUpdate < sample.fixedUpdate || timestampMs < sample.timestampMs
+      ))
+    ) {
+      throw new RangeError("Post-outcome stream timing chronology regressed");
+    }
+
+    for (const sample of samples) this.appendTimingSample(receipt, sample);
   }
 
   /** Pins one receipt against capacity pruning while a benchmark consumes it. */
@@ -789,6 +1137,22 @@ export class CombatReceiptLedger {
   }
 
   getLedger(): CombatReceiptLedgerSnapshot {
+    // Percentiles are exact over the bounded raw histories and are computed
+    // only at the diagnostic read boundary, never in the update/render loop.
+    for (const receipt of this.receipts) {
+      const frameAccumulator = this.requireFrameAccumulator(receipt.frameWindow);
+      receipt.frameWindow.intervalMs = summarizeAccumulator(frameAccumulator);
+      for (const evidence of Object.values(receipt.timings)) {
+        const accumulator = this.timingAccumulators.get(evidence)
+          ?? createAccumulator(evidence.samples.map((sample) => sample.milliseconds));
+        this.timingAccumulators.set(evidence, accumulator);
+        const summary = summarizeAccumulator(accumulator);
+        evidence.p50 = summary.p50;
+        evidence.p95 = summary.p95;
+        evidence.p99 = summary.p99;
+        evidence.max = summary.max;
+      }
+    }
     const snapshot: CombatReceiptLedgerSnapshot = {
       status: "runtime-owned",
       detail: "Receipts begin on production encounter aggro, retain literal rendered-frame evidence from at least 250 ms before aggro, and complete on exactly the 30th contiguous settled, resident-stable rendered frame.",
@@ -821,6 +1185,56 @@ export class CombatReceiptLedger {
     return JSON.parse(JSON.stringify(snapshot)) as CombatReceiptLedgerSnapshot;
   }
 
+  getCoordination(receiptId: string): CombatReceiptCoordinationSnapshot {
+    const id = nonEmpty("Combat coordination receipt ID", receiptId);
+    const receipt = this.receipts.find((candidate) => candidate.id === id);
+    if (!receipt) throw new Error(`Unknown combat encounter receipt: ${id}`);
+
+    const damagingEnemyHits = receipt.hits.filter((hit) => (
+      hit.sourceId === receipt.encounter.enemyId
+      && hit.targetId === "player"
+      && hit.result === "damage"
+    )).length;
+    const invulnerableEnemyHits = receipt.hits.filter((hit) => (
+      hit.sourceId === receipt.encounter.enemyId
+      && hit.targetId === "player"
+      && hit.result === "invulnerable"
+    )).length;
+
+    return Object.freeze({
+      status: "runtime-owned-compact" as const,
+      receiptId: receipt.id,
+      receiptStatus: receipt.status,
+      outcomeKind: receipt.outcome.kind,
+      settledFrames: receipt.settledFrames,
+      requiredSettledFrames: COMBAT_RECEIPT_SETTLED_FRAMES,
+      counts: Object.freeze({
+        inputSamples: receipt.inputSamples.length,
+        primaryPressEdges: receipt.inputSamples.filter(
+          (sample) => sample.edges.primary.pressed,
+        ).length,
+        playerPhases: receipt.phases.player.length,
+        enemyPhases: receipt.phases.enemy.length,
+        events: receipt.events.length,
+        resetEvents: receipt.events.filter((event) => (
+          event.kind === "encounter-reset" && event.reason === "player-zero-health"
+        )).length,
+        grappleInterruptEvents: receipt.events.filter(
+          (event) => event.kind === "grapple-interrupt",
+        ).length,
+        hits: receipt.hits.length,
+        damagingEnemyHits,
+        invulnerableEnemyHits,
+      }),
+      recent: Object.freeze({
+        hits: coordinationRecentWindow(receipt.hits),
+        events: coordinationRecentWindow(receipt.events),
+        playerPhases: coordinationRecentWindow(receipt.phases.player),
+        enemyPhases: coordinationRecentWindow(receipt.phases.enemy),
+      }),
+    });
+  }
+
   private requireActiveReceiptIndex(receiptId: string): number {
     const index = this.receipts.findIndex((candidate) => candidate.id === receiptId);
     if (index < 0) throw new Error(`Unknown combat encounter receipt: ${receiptId}`);
@@ -829,6 +1243,78 @@ export class CombatReceiptLedger {
       throw new Error(`Combat encounter receipt ${receiptId} is not active`);
     }
     return index;
+  }
+
+  private requireDefeatedOutcomeReceipt(receiptId: string): CombatEncounterReceipt {
+    const receipt = this.receipts.find((candidate) => candidate.id === receiptId);
+    if (!receipt) throw new Error(`Unknown combat encounter receipt: ${receiptId}`);
+    if (
+      receipt.status === "tracking"
+      || receipt.outcome.kind !== "defeated"
+      || receipt.fixedUpdates.finalized === null
+      || receipt.timestamps.finalized === null
+    ) {
+      throw new Error(`Combat encounter receipt ${receiptId} is not a finalized defeated outcome`);
+    }
+    return receipt;
+  }
+
+  private requireFrameAccumulator(
+    frameWindow: CombatReceiptFrameWindow,
+  ): ExactNumberAccumulator {
+    const existing = this.frameAccumulators.get(frameWindow);
+    if (existing) return existing;
+    const created = createAccumulator(frameWindow.samples.flatMap((sample) => (
+      sample.intervalMs === null ? [] : [sample.intervalMs]
+    )));
+    this.frameAccumulators.set(frameWindow, created);
+    return created;
+  }
+
+  private appendTimingSample(
+    receipt: CombatEncounterReceipt,
+    sample: CombatReceiptTimingSample,
+  ): void {
+    const evidence = receipt.timings[sample.name];
+    const accumulator = this.timingAccumulators.get(evidence)
+      ?? createAccumulator(evidence.samples.map((entry) => entry.milliseconds));
+    this.timingAccumulators.set(evidence, accumulator);
+    const removed = pushBounded(
+      evidence.samples,
+      sample,
+      COMBAT_RECEIPT_TIMING_SAMPLE_CAPACITY,
+    );
+    if (removed) {
+      removeNumber(accumulator, removed.milliseconds);
+      if (
+        evidence.thresholdMs !== null
+        && removed.milliseconds > evidence.thresholdMs
+      ) {
+        evidence.overThresholdCount = Math.max(0, (evidence.overThresholdCount ?? 0) - 1);
+      }
+    }
+    addNumber(accumulator, sample.milliseconds);
+    refreshTimingEvidence(evidence, accumulator, sample.milliseconds);
+  }
+
+  private commitStateTransitions(
+    receipt: CombatEncounterReceipt,
+    staged: readonly CombatReceiptStateDigestTransition[],
+  ): void {
+    const index = this.stateTransitionIndexes.get(receipt)
+      ?? new Map(receipt.stateDigests.transitions.map((value) => [value.fixedUpdate, value]));
+    this.stateTransitionIndexes.set(receipt, index);
+    for (const transition of staged) {
+      const prior = index.get(transition.fixedUpdate);
+      if (prior) continue;
+      const removed = pushBounded(
+        receipt.stateDigests.transitions,
+        transition,
+        COMBAT_RECEIPT_STATE_TRANSITION_CAPACITY,
+      );
+      if (removed) index.delete(removed.fixedUpdate);
+      index.set(transition.fixedUpdate, transition);
+    }
   }
 
   private ensureCapacityForNewEncounter(): void {
@@ -841,7 +1327,8 @@ export class CombatReceiptLedger {
           "Combat receipt capacity is full of active, settling, or benchmark-protected evidence",
         );
       }
-      this.receipts.splice(removableIndex, 1);
+      const [removed] = this.receipts.splice(removableIndex, 1);
+      if (removed) this.pendingReloadEvidence.delete(removed.id);
     }
   }
 
@@ -860,6 +1347,16 @@ export class CombatReceiptLedger {
       .slice(startIndex)
       .filter((frame) => frame.timestampMs <= aggroAtMs);
   }
+}
+
+function coordinationRecentWindow<T>(
+  values: readonly T[],
+): CombatReceiptCoordinationRecentWindow<T> {
+  const offset = Math.max(0, values.length - COMBAT_RECEIPT_COORDINATION_RECENT_CAPACITY);
+  return Object.freeze({
+    offset,
+    values: Object.freeze(values.slice(offset)),
+  });
 }
 
 function cloneEncounterTruth(source: CombatReceiptEncounterTruth): CombatReceiptEncounterTruth {
@@ -935,6 +1432,7 @@ function cloneCombatIntent(
   receipt: CombatEncounterReceipt,
   fixedUpdate: number,
   source: PlayerCombatIntent,
+  findGrappleAttempt: (combatAttemptId: number) => CombatReceiptGrappleAttemptTruth | undefined,
 ): PlayerCombatIntent {
   const kind = (source as { kind?: unknown }).kind;
   if (typeof kind !== "string" || !INTENT_KINDS.includes(kind as (typeof INTENT_KINDS)[number])) {
@@ -969,9 +1467,7 @@ function cloneCombatIntent(
       break;
     case "grapple-interrupt": {
       nonNegativeInteger("Combat grapple attempt ID", intent.attemptId);
-      const link = receipt.grappleAttempts.find((candidate) => (
-        candidate.combatAttemptId === intent.attemptId
-      ));
+      const link = findGrappleAttempt(intent.attemptId);
       if (
         !link
         || link.socket.id !== intent.targetId
@@ -991,6 +1487,7 @@ function cloneCombatEvent(
   receipt: CombatEncounterReceipt,
   fixedUpdate: number,
   source: CombatEvent,
+  findGrappleAttempt: (combatAttemptId: number) => CombatReceiptGrappleAttemptTruth | undefined,
 ): CombatEvent {
   const kind = (source as { kind?: unknown }).kind;
   if (typeof kind !== "string" || !EVENT_KINDS.includes(kind as (typeof EVENT_KINDS)[number])) {
@@ -1047,9 +1544,7 @@ function cloneCombatEvent(
     case "grapple-interrupt": {
       validateEnemyId(receipt, event.enemyId, "Grapple interrupt event");
       nonNegativeInteger("Combat grapple attempt ID", event.attemptId);
-      const link = receipt.grappleAttempts.find((candidate) => (
-        candidate.combatAttemptId === event.attemptId
-      ));
+      const link = findGrappleAttempt(event.attemptId);
       if (
         !link
         || link.socket.id !== event.targetId
@@ -1180,31 +1675,19 @@ function lockSocketTruth(receipt: CombatEncounterReceipt, source: CombatSocketDe
   }
 }
 
-function recordGrappleAttempt(
-  receipt: CombatEncounterReceipt,
+function cloneGrappleAttempt(
   fixedUpdate: number,
   timestampMs: number,
   input: CombatReceiptGrappleAttemptInput,
-): void {
-  lockSocketTruth(receipt, input.socket);
-  const value: CombatReceiptGrappleAttemptTruth = Object.freeze({
+  encounter: CombatReceiptEncounterTruth,
+): CombatReceiptGrappleAttemptTruth {
+  return Object.freeze({
     fixedUpdate,
     timestampMs,
     grappleReceiptId: nonEmpty("Grapple receipt ID", input.grappleReceiptId),
     combatAttemptId: nonNegativeInteger("Combat grapple attempt ID", input.combatAttemptId),
-    socket: cloneSocket(input.socket, receipt.encounter),
+    socket: cloneSocket(input.socket, encounter),
   });
-  const prior = receipt.grappleAttempts.find((candidate) => (
-    candidate.grappleReceiptId === value.grappleReceiptId
-    || candidate.combatAttemptId === value.combatAttemptId
-  ));
-  if (prior === undefined) {
-    receipt.grappleAttempts.push(value);
-    return;
-  }
-  if (!plainEqual(prior, value)) {
-    throw new Error("Grapple attempt/socket cross-reference truth is already recorded");
-  }
 }
 
 function cloneSocket(
@@ -1324,22 +1807,6 @@ function cloneStateTransition(
   });
 }
 
-function recordStateTransition(
-  receipt: CombatEncounterReceipt,
-  transition: CombatReceiptStateDigestTransition,
-): void {
-  const prior = receipt.stateDigests.transitions.find((candidate) => (
-    candidate.fixedUpdate === transition.fixedUpdate
-  ));
-  if (prior === undefined) {
-    receipt.stateDigests.transitions.push(transition);
-    return;
-  }
-  if (!plainEqual(prior, transition)) {
-    throw new Error(`State digest transition for fixed update ${transition.fixedUpdate} is already recorded`);
-  }
-}
-
 function recordReloadComparison(
   receipt: CombatEncounterReceipt,
   source: Readonly<{ beforeUnload: string; afterReload: string }>,
@@ -1401,34 +1868,20 @@ function createTimingEvidence(name: CombatReceiptTimingName): CombatReceiptTimin
   };
 }
 
-function recordTimingSample(
-  receipt: CombatEncounterReceipt,
+function cloneTimingSample(
   fixedUpdate: number,
   timestampMs: number,
   source: CombatReceiptTimingSampleInput,
-): void {
+): CombatReceiptTimingSample {
   if (!COMBAT_RECEIPT_TIMING_NAMES.includes(source.name)) {
     throw new TypeError(`Unknown combat timing name: ${source.name}`);
   }
-  const sample: CombatReceiptTimingSample = Object.freeze({
+  return Object.freeze({
     name: source.name,
     milliseconds: nonNegativeFinite("Combat timing milliseconds", source.milliseconds),
     fixedUpdate,
     timestampMs,
   });
-  const evidence = receipt.timings[source.name];
-  evidence.samples.push(sample);
-  const summary = summarizeNumbers(evidence.samples.map((entry) => entry.milliseconds));
-  evidence.sampleCount = evidence.samples.length;
-  evidence.last = sample.milliseconds;
-  evidence.mean = summary.mean;
-  evidence.p50 = summary.p50;
-  evidence.p95 = summary.p95;
-  evidence.p99 = summary.p99;
-  evidence.max = summary.max;
-  evidence.overThresholdCount = evidence.thresholdMs === null
-    ? null
-    : evidence.samples.filter((entry) => entry.milliseconds > (evidence.thresholdMs as number)).length;
 }
 
 function cloneResourceSample(
@@ -1609,13 +2062,13 @@ function toFrameSample(
   return Object.freeze({ ...frame, phase, settledResidentStable });
 }
 
-function refreshFrameWindow(receipt: CombatEncounterReceipt): void {
+function refreshFrameWindow(
+  receipt: CombatEncounterReceipt,
+  accumulator: ExactNumberAccumulator,
+): void {
   const evidence = receipt.frameWindow;
   const first = evidence.samples[0];
   const last = evidence.samples.at(-1);
-  const intervals = evidence.samples.flatMap((sample) => (
-    sample.intervalMs === null ? [] : [sample.intervalMs]
-  ));
   evidence.status = receipt.status;
   evidence.reason = receipt.status === "completed"
     ? "Finalized on exactly the 30th contiguous settled, resident-stable rendered frame."
@@ -1626,28 +2079,85 @@ function refreshFrameWindow(receipt: CombatEncounterReceipt): void {
   evidence.postAggroDurationMs = last ? Math.max(0, last.timestampMs - evidence.aggroAtMs) : 0;
   evidence.totalWindowDurationMs = first && last ? Math.max(0, last.timestampMs - first.timestampMs) : 0;
   evidence.frameSampleCount = evidence.samples.length;
-  evidence.intervalSampleCount = intervals.length;
-  evidence.intervalMs = summarizeNumbers(intervals);
-  evidence.framesOver16_7Ms = intervals.filter((interval) => interval > 16.7).length;
-  evidence.framesOver20Ms = intervals.filter((interval) => interval > 20).length;
-  evidence.framesOver25Ms = intervals.filter((interval) => interval > 25).length;
-  evidence.framesOver33Ms = intervals.filter((interval) => interval > 33).length;
-  evidence.framesOver50Ms = intervals.filter((interval) => interval > 50).length;
+  evidence.intervalSampleCount = accumulator.values.length;
+  // Exact percentiles are refreshed at getLedger(), keeping the render path
+  // linear-time and allocation-free apart from its one retained frame fact.
+  evidence.framesOver16_7Ms = accumulator.over16_7;
+  evidence.framesOver20Ms = accumulator.over20;
+  evidence.framesOver25Ms = accumulator.over25;
+  evidence.framesOver33Ms = accumulator.over33;
+  evidence.framesOver50Ms = accumulator.over50;
 }
 
-function summarizeNumbers(values: readonly number[]): CombatReceiptFrameWindow["intervalMs"] {
-  if (values.length === 0) return { mean: 0, p50: 0, p95: 0, p99: 0, max: 0 };
-  const sorted = [...values].sort((left, right) => left - right);
+function createAccumulator(values: readonly number[]): ExactNumberAccumulator {
+  const accumulator: ExactNumberAccumulator = {
+    values: [],
+    sum: 0,
+    over16_7: 0,
+    over20: 0,
+    over25: 0,
+    over33: 0,
+    over50: 0,
+  };
+  for (const value of values) addNumber(accumulator, value);
+  return accumulator;
+}
+
+function addNumber(accumulator: ExactNumberAccumulator, value: number): void {
+  accumulator.values.push(value);
+  accumulator.sum += value;
+  if (value > 16.7) accumulator.over16_7 += 1;
+  if (value > 20) accumulator.over20 += 1;
+  if (value > 25) accumulator.over25 += 1;
+  if (value > 33) accumulator.over33 += 1;
+  if (value > 50) accumulator.over50 += 1;
+}
+
+function removeNumber(accumulator: ExactNumberAccumulator, value: number): void {
+  const index = accumulator.values.indexOf(value);
+  if (index < 0) {
+    throw new Error("Incremental combat evidence lost an exact numeric sample");
+  }
+  accumulator.values.splice(index, 1);
+  accumulator.sum -= value;
+  if (value > 16.7) accumulator.over16_7 -= 1;
+  if (value > 20) accumulator.over20 -= 1;
+  if (value > 25) accumulator.over25 -= 1;
+  if (value > 33) accumulator.over33 -= 1;
+  if (value > 50) accumulator.over50 -= 1;
+}
+
+function summarizeAccumulator(
+  accumulator: ExactNumberAccumulator,
+): CombatReceiptFrameWindow["intervalMs"] {
+  const sorted = [...accumulator.values].sort((left, right) => left - right);
+  if (sorted.length === 0) return { mean: 0, p50: 0, p95: 0, p99: 0, max: 0 };
   const percentile = (fraction: number): number => (
     sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * fraction))] ?? 0
   );
   return {
-    mean: sorted.reduce((total, value) => total + value, 0) / sorted.length,
+    mean: accumulator.sum / sorted.length,
     p50: percentile(0.5),
     p95: percentile(0.95),
     p99: percentile(0.99),
     max: sorted.at(-1) ?? 0,
   };
+}
+
+function refreshTimingEvidence(
+  evidence: CombatReceiptTimingEvidence,
+  accumulator: ExactNumberAccumulator,
+  last: number,
+): void {
+  evidence.sampleCount = evidence.samples.length;
+  evidence.last = last;
+  evidence.mean = accumulator.values.length > 0
+    ? accumulator.sum / accumulator.values.length
+    : 0;
+  evidence.max = Math.max(evidence.max, last);
+  if (evidence.thresholdMs !== null && last > evidence.thresholdMs) {
+    evidence.overThresholdCount = (evidence.overThresholdCount ?? 0) + 1;
+  }
 }
 
 function assertFixedUpdateProgress(receipt: CombatEncounterReceipt, value: number): number {
@@ -1733,8 +2243,45 @@ function plainEqual(left: unknown, right: unknown): boolean {
     ));
 }
 
-function mutableCopy<T>(source: T): T {
-  return JSON.parse(JSON.stringify(source)) as T;
+function createSetOnceDraft(
+  receipt: CombatEncounterReceipt,
+): CombatEncounterReceipt {
+  return {
+    ...receipt,
+    // Growing histories are staged independently with indexes. The draft is
+    // only the fixed-size set-once truth needed for transactional validation.
+    grappleAttempts: [],
+    chunks: { ...receipt.chunks },
+    residentIntegrity: { ...receipt.residentIntegrity },
+    stateDigests: {
+      transitions: [],
+      defeat: receipt.stateDigests.defeat,
+      reload: receipt.stateDigests.reload,
+    },
+  };
+}
+
+function createGrappleAttemptIndex(
+  attempts: readonly CombatReceiptGrappleAttemptTruth[],
+): GrappleAttemptIndex {
+  const byGrappleReceiptId = new Map<string, CombatReceiptGrappleAttemptTruth>();
+  const byCombatAttemptId = new Map<number, CombatReceiptGrappleAttemptTruth>();
+  for (const attempt of attempts) {
+    byGrappleReceiptId.set(attempt.grappleReceiptId, attempt);
+    byCombatAttemptId.set(attempt.combatAttemptId, attempt);
+  }
+  return { byGrappleReceiptId, byCombatAttemptId };
+}
+
+function pushBounded<T>(target: T[], value: T, maximum: number): T | null {
+  target.push(value);
+  return target.length > maximum ? target.shift() ?? null : null;
+}
+
+function pushManyBounded<T>(target: T[], values: readonly T[], maximum: number): void {
+  if (values.length === 0) return;
+  target.push(...values);
+  if (target.length > maximum) target.splice(0, target.length - maximum);
 }
 
 function cloneJsonSafe<T>(label: string, source: T): T {

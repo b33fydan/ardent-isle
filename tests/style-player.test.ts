@@ -8,7 +8,11 @@ import {
   PlayerView,
   WAYFARER_PRESENTATION_SCALE,
 } from '../src/player/PlayerView.ts';
-import { CuboidGeometryCache, createVoxelMaterials } from '../src/style/index.ts';
+import {
+  ARDENT_PALETTE,
+  CuboidGeometryCache,
+  createVoxelMaterials,
+} from '../src/style/index.ts';
 
 test('Wayfarer silhouette uses only strict cuboids and shared resources', () => {
   assert.equal(WAYFARER_PRESENTATION_SCALE, 1.3);
@@ -183,10 +187,14 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
       actionProgress: update / 7,
       attackStep: 1,
       playerHealth: 3,
+      combatActive: true,
     });
   }
   assert.ok(rightArm.rotation.x < leftArm.rotation.x - 0.5, 'step one coils the weapon-side arm');
   assert.ok(motionRoot.rotation.x > 0, 'windup leans away from the strike');
+  assert.equal(rightArm.scale.y, 1.28, 'windup lengthens only the striking side');
+  assert.equal(leftArm.scale.y, 1);
+  assert.equal(materials.occludedWayfarer.color.getHex(), ARDENT_PALETTE.ember);
 
   player.update(1 / 60, {
     moveSpeed: 0,
@@ -195,10 +203,13 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
     actionProgress: 0.5,
     attackStep: 1,
     playerHealth: 3,
+    combatActive: true,
   });
   assert.ok(rightArm.rotation.x < -1.4);
   assert.ok(leftArm.rotation.x > 0.4);
   assert.ok(motionRoot.rotation.x < 0, 'active beat commits the center mass forward');
+  assert.equal(rightArm.scale.y, 1.52);
+  assert.equal(leftArm.scale.y, 1);
 
   player.update(1 / 60, {
     moveSpeed: 0,
@@ -207,9 +218,12 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
     actionProgress: 0.5,
     attackStep: 2,
     playerHealth: 3,
+    combatActive: true,
   });
   assert.ok(leftArm.rotation.x < -1.4, 'step two reverses the readable strike side');
   assert.ok(rightArm.rotation.x > 0.4);
+  assert.equal(leftArm.scale.y, 1.52);
+  assert.equal(rightArm.scale.y, 1);
 
   player.update(1 / 60, {
     moveSpeed: 0,
@@ -218,8 +232,10 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
     actionProgress: 0.5,
     attackStep: 2,
     playerHealth: 3,
+    combatActive: true,
   });
   assert.notEqual(leftLeg.rotation.x, rightLeg.rotation.x);
+  assert.equal(leftArm.scale.y, 1.18);
 
   player.update(1 / 60, {
     moveSpeed: 0,
@@ -242,6 +258,10 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
   assert.ok(leftArm.rotation.z < -0.4);
   assert.ok(rightArm.rotation.z > 0.4);
   assert.ok(motionRoot.rotation.x > 0.25, 'hitstun recoils the center mass');
+  assert.deepEqual(motionRoot.scale.toArray(), [1.18, 0.8, 1.1]);
+  assert.ok(motionRoot.rotation.z > 0.25);
+  assert.ok(motionRoot.position.y < -0.1);
+  assert.equal(motionRoot.position.z, 0.18);
 
   player.update(1 / 60, {
     moveSpeed: 0,
@@ -252,7 +272,8 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
     playerHealth: 0,
   });
   assert.ok(motionRoot.position.y < -0.2, 'zero-health court recovery settles low');
-  assert.ok(motionRoot.rotation.z > 0.3, 'zero-health recovery is not the ordinary fall recovery pose');
+  assert.ok(motionRoot.rotation.z >= 0.5, 'zero-health recovery is not the ordinary fall recovery pose');
+  assert.deepEqual(motionRoot.scale.toArray(), [1.16, 0.68, 1.08]);
 
   const zeroHealthRotation = motionRoot.rotation.z;
   player.update(1 / 60, {
@@ -262,9 +283,12 @@ test('Wayfarer combat states map to distinct readable poses without new scene re
     actionState: 'recovering',
     actionProgress: 0.5,
     playerHealth: 3,
+    combatActive: false,
   });
   assert.notEqual(motionRoot.rotation.z, zeroHealthRotation);
   assert.ok(Math.abs(motionRoot.rotation.z) < 0.01, 'ordinary recovery keeps its Slice 2A silhouette');
+  assert.deepEqual(motionRoot.scale.toArray(), [1, 1, 1]);
+  assert.equal(materials.occludedWayfarer.color.getHex(), ARDENT_PALETTE.beacon);
 
   const objectsAfter = [];
   const geometriesAfter = new Set();

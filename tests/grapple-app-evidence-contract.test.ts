@@ -15,7 +15,8 @@ test('app integration locks receipt truth, snapshots endpoints, records release,
   assert.match(source, /this\.previousActionState === 'Grounded'/);
   assert.match(source, /this\.actionSnapshot\.state === 'Seeking'/);
   assert.match(source, /this\.input\.acknowledgeActionSettled\(\)/);
-  assert.match(source, /resolvePresentedGrappleAnchorId\(this\.actionSnapshot\)/);
+  assert.match(source, /const promptTarget = this\.grapplePresentationFrames\.resolve\(/);
+  assert.match(source, /promptTarget\?\.kind === 'fixed-anchor'/);
   assert.match(source, /this\.actionSnapshot\.state === 'Seeking' \|\| lockedThisUpdate/);
   assert.match(source, /lockedTargetId: grapplePresentation === 'locked'/);
 

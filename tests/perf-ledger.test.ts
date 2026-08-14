@@ -34,7 +34,10 @@ test('performance ledger separates warmup, rolling frame percentiles, and cumula
       uniqueMaterials: 3,
     });
     monitor.setCollisionWalkCellCount(5);
+    const beforeActivity = monitor.getActivityTotals();
     monitor.recordCollisionActivity(15, true);
+    monitor.record('collision', 0.125);
+    const afterActivity = monitor.getActivityTotals();
     const snapshot = monitor.snapshot();
 
     assert.equal(snapshot.measuredFrameCount, 5);
@@ -56,6 +59,16 @@ test('performance ledger separates warmup, rolling frame percentiles, and cumula
     assert.equal(snapshot.collision.totalQueries, 15);
     assert.equal(snapshot.collision.corrections, 1);
     assert.equal(snapshot.collision.proxyCount, null);
+    assert.deepEqual(beforeActivity, {
+      collisionQueries: 0,
+      collisionCorrections: 0,
+      collisionMilliseconds: 0,
+    });
+    assert.deepEqual(afterActivity, {
+      collisionQueries: 15,
+      collisionCorrections: 1,
+      collisionMilliseconds: 0.125,
+    });
   } finally {
     globalThis.window = originalWindow;
   }

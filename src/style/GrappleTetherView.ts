@@ -16,6 +16,7 @@ export interface GrappleTetherState {
   readonly end: Readonly<Vector3>;
   readonly progress?: number;
   readonly valid?: boolean;
+  readonly mode?: 'traversal' | 'combat' | 'interrupt';
 }
 
 export const GRAPPLE_TETHER_CAPACITY = 24;
@@ -32,6 +33,14 @@ export const GRAPPLE_TETHER_PRESENTATION = Object.freeze({
   validBodyTone: ARDENT_PALETTE.saltFoam,
   validHeadTone: ARDENT_PALETTE.beacon,
   invalidTone: ARDENT_PALETTE.ember,
+} as const);
+
+/** Additive combat emphasis; traversal keeps the exact inherited values above. */
+export const GRAPPLE_COMBAT_TETHER_PRESENTATION = Object.freeze({
+  bodyScale: Object.freeze({ x: 0.30, y: 0.24, z: 0.30 }),
+  headScale: Object.freeze({ x: 0.62, y: 0.70, z: 0.62 }),
+  interruptBodyTone: ARDENT_PALETTE.beacon,
+  interruptHeadTone: ARDENT_PALETTE.saltFoam,
 } as const);
 
 /** One fixed-capacity axis-aligned cuboid chain; no runtime geometry allocation. */
@@ -71,6 +80,7 @@ export class GrappleTetherView {
       return;
     }
     const progress = Math.min(1, Math.max(0, state.progress ?? 1));
+    const mode = state.mode ?? 'traversal';
     const dx = state.end.x - state.start.x;
     const dy = state.end.y - state.start.y;
     const dz = state.end.z - state.start.z;
@@ -95,13 +105,22 @@ export class GrappleTetherView {
         quantize(state.start.z + dz * t, GRAPPLE_TETHER_PRESENTATION.quantization),
       );
       const head = index === used - 1;
-      const presentationScale = head
-        ? GRAPPLE_TETHER_PRESENTATION.headScale
-        : GRAPPLE_TETHER_PRESENTATION.bodyScale;
+      const combatEmphasis = mode === 'combat' || mode === 'interrupt';
+      const presentationScale = combatEmphasis
+        ? head
+          ? GRAPPLE_COMBAT_TETHER_PRESENTATION.headScale
+          : GRAPPLE_COMBAT_TETHER_PRESENTATION.bodyScale
+        : head
+          ? GRAPPLE_TETHER_PRESENTATION.headScale
+          : GRAPPLE_TETHER_PRESENTATION.bodyScale;
       this.scale.set(presentationScale.x, presentationScale.y, presentationScale.z);
       this.color.set(
         state.valid === false
           ? GRAPPLE_TETHER_PRESENTATION.invalidTone
+          : mode === 'interrupt'
+            ? head
+              ? GRAPPLE_COMBAT_TETHER_PRESENTATION.interruptHeadTone
+              : GRAPPLE_COMBAT_TETHER_PRESENTATION.interruptBodyTone
           : head
             ? GRAPPLE_TETHER_PRESENTATION.validHeadTone
             : GRAPPLE_TETHER_PRESENTATION.validBodyTone,

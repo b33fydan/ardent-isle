@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  COMBAT_RECEIPT_COORDINATION_RECENT_CAPACITY,
   COMBAT_RECEIPT_CAPACITY,
+  COMBAT_RECEIPT_POST_OUTCOME_STREAM_BATCH_CAPACITY,
   COMBAT_RECEIPT_PREHISTORY_MS,
   COMBAT_RECEIPT_SETTLED_FRAMES,
+  COMBAT_RECEIPT_TIMING_SAMPLE_CAPACITY,
   CombatReceiptLedger,
 } from "../src/perf/CombatReceiptLedger.ts";
 
@@ -109,6 +112,33 @@ function finalizeAborted(ledger, id, fixedUpdate = 21, timestampMs = 350.07) {
     outcome: "aborted",
     reason: "test-close",
     finalStateDigest: `combat-final-${fixedUpdate}`,
+  });
+}
+
+function finalizeDefeated(ledger, id, fixedUpdate = 21, timestampMs = 350.07) {
+  ledger.updateEncounter(id, {
+    fixedUpdate,
+    timestampMs,
+    events: [{
+      kind: "enemy-defeated",
+      encounterId: ENCOUNTER.id,
+      definitionDigest: ENCOUNTER.digest,
+      fixedUpdate,
+      enemyId: ENCOUNTER.enemyId,
+    }],
+    chunkSnapshots: [{ stage: "defeat", snapshot: CHUNKS }],
+    residentIntegrity: [{ stage: "defeat", snapshot: INTEGRITY }],
+    defeatStateDigest: "combat-state-defeated",
+    timingSamples: [
+      { name: "renderSubmit", milliseconds: 0.4 },
+      { name: "collision", milliseconds: 0.03 },
+    ],
+  });
+  ledger.finalizeEncounter(id, {
+    fixedUpdate,
+    timestampMs,
+    outcome: "defeated",
+    finalStateDigest: "combat-state-defeated",
   });
 }
 
@@ -425,6 +455,35 @@ test("runtime-owned receipt records closed combat, persistence, streaming, and p
   });
   assert.doesNotThrow(() => JSON.stringify(snapshot));
 
+  const coordination = ledger.getCoordination(id);
+  assert.equal(coordination.status, "runtime-owned-compact");
+  assert.equal(coordination.receiptId, id);
+  assert.equal(coordination.receiptStatus, "completed");
+  assert.equal(coordination.outcomeKind, "defeated");
+  assert.equal(coordination.settledFrames, 30);
+  assert.deepEqual(coordination.counts, {
+    inputSamples: 2,
+    primaryPressEdges: 1,
+    playerPhases: 4,
+    enemyPhases: 6,
+    events: 11,
+    resetEvents: 1,
+    grappleInterruptEvents: 1,
+    hits: 3,
+    damagingEnemyHits: 1,
+    invulnerableEnemyHits: 1,
+  });
+  assert.equal(coordination.recent.hits.offset, 0);
+  assert.equal(coordination.recent.hits.values.length, 3);
+  assert.equal(coordination.recent.events.values.length, 11);
+  assert.equal(coordination.recent.playerPhases.values.at(-1).phase, "Hitstun");
+  assert.equal(coordination.recent.enemyPhases.values.at(-1).phase, "Defeated");
+  assert.equal("frameWindow" in coordination, false);
+  assert.equal("timings" in coordination, false);
+  assert.equal("resourceSamples" in coordination, false);
+  assert.throws(() => coordination.recent.hits.values.length = 0, /read only|Cannot assign/);
+  assert.throws(() => ledger.getCoordination("missing-receipt"), /Unknown combat encounter/);
+
   snapshot.receipts[0].events.length = 0;
   snapshot.receipts[0].chunks.aggro.active.length = 0;
   assert.equal(ledger.getLedger().receipts[0].events.length, 11, "event snapshot is defensive");
@@ -458,6 +517,244 @@ test("settlement requires exactly 30 contiguous true render frames and false res
   receipt = ledger.getLedger().receipts[0];
   assert.equal(receipt.frameWindow.frameSampleCount, completedSampleCount, "no frame after exact completion is retained");
   assert.equal(receipt.settledFrames, 30);
+});
+
+test("compact coordination windows retain absolute offsets without truncating exact evidence", () => {
+  const ledger = new CombatReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger);
+  for (let index = 0; index < 70; index += 1) {
+    ledger.updateEncounter(id, {
+      fixedUpdate: 21 + index,
+      timestampMs: 350.07 + index * 16.67,
+      playerPhases: [index % 2 === 0 ? "AttackWindup" : "Grounded"],
+    });
+  }
+
+  const coordination = ledger.getCoordination(id);
+  assert.equal(coordination.counts.playerPhases, 71);
+  assert.equal(coordination.recent.playerPhases.values.length, 64);
+  assert.equal(coordination.recent.playerPhases.offset, 7);
+  assert.equal(ledger.getLedger().receipts[0].phases.player.length, 71);
+});
+
+test("finalized defeated receipt accepts set-once unload/reload evidence after completion", () => {
+  const ledger = new CombatReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger);
+  ledger.updateEncounter(id, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    events: [{
+      kind: "enemy-defeated",
+      encounterId: ENCOUNTER.id,
+      definitionDigest: ENCOUNTER.digest,
+      fixedUpdate: 21,
+      enemyId: ENCOUNTER.enemyId,
+    }],
+    chunkSnapshots: [{ stage: "defeat", snapshot: CHUNKS }],
+    residentIntegrity: [{ stage: "defeat", snapshot: { ...INTEGRITY, revision: 8 } }],
+    defeatStateDigest: "combat-state-defeated",
+  });
+  ledger.finalizeEncounter(id, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    outcome: "defeated",
+    finalStateDigest: "combat-state-defeated",
+  });
+  settle(ledger, 366.74);
+  assert.equal(ledger.getLedger().receipts[0].status, "completed");
+
+  const before = {
+    stage: "beforeUnload",
+    fixedUpdate: 70,
+    timestampMs: 1_200,
+    stateDigest: "combat-state-defeated",
+    residentIntegrity: { ...INTEGRITY, revision: 9 },
+  };
+  const after = {
+    stage: "afterReload",
+    fixedUpdate: 140,
+    timestampMs: 2_400,
+    stateDigest: "combat-state-defeated",
+    residentIntegrity: { ...INTEGRITY, revision: 11 },
+  };
+  ledger.recordReloadEvidence(id, before);
+  ledger.recordReloadEvidence(id, before);
+  ledger.recordReloadEvidence(id, after);
+  ledger.recordReloadEvidence(id, after);
+
+  const receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.status, "completed", "reload proof cannot reopen lifecycle truth");
+  assert.equal(receipt.residentIntegrity.beforeUnload.revision, 9);
+  assert.equal(receipt.residentIntegrity.afterReload.revision, 11);
+  assert.deepEqual(receipt.stateDigests.reload, {
+    beforeUnload: "combat-state-defeated",
+    afterReload: "combat-state-defeated",
+    equal: true,
+  });
+  assert.throws(
+    () => ledger.recordReloadEvidence(id, { ...after, stateDigest: "changed" }),
+    /already recorded/,
+  );
+});
+
+test("completed defeated receipt retains only bounded post-outcome worker/commit timings", () => {
+  const ledger = new CombatReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger);
+  finalizeDefeated(ledger, id);
+  settle(ledger, 366.74);
+
+  const completed = ledger.getLedger().receipts[0];
+  assert.equal(completed.status, "completed");
+  const closedOutcome = structuredClone(completed.outcome);
+  const closedFixedUpdates = structuredClone(completed.fixedUpdates);
+  const closedTimestamps = structuredClone(completed.timestamps);
+  const closedFrameCount = completed.frameWindow.frameSampleCount;
+  assert.equal(completed.timings.renderSubmit.sampleCount, 1);
+  assert.equal(completed.timings.collision.sampleCount, 1);
+
+  ledger.recordPostOutcomeStreamTimings(id, {
+    fixedUpdate: 70,
+    timestampMs: 1_200,
+    timingSamples: [
+      { name: "workerBuild", milliseconds: 2.5 },
+      { name: "mainThreadCommit", milliseconds: 0.6 },
+    ],
+  });
+  ledger.noteRenderedFrame(1_216.67, true, 9.9);
+
+  let receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.status, "completed", "additive stream evidence cannot reopen a receipt");
+  assert.deepEqual(receipt.outcome, closedOutcome);
+  assert.deepEqual(receipt.fixedUpdates, closedFixedUpdates);
+  assert.deepEqual(receipt.timestamps, closedTimestamps);
+  assert.equal(receipt.frameWindow.frameSampleCount, closedFrameCount);
+  assert.deepEqual(receipt.timings.workerBuild.samples.map((sample) => ({
+    fixedUpdate: sample.fixedUpdate,
+    timestampMs: sample.timestampMs,
+    milliseconds: sample.milliseconds,
+  })), [{ fixedUpdate: 70, timestampMs: 1_200, milliseconds: 2.5 }]);
+  assert.equal(receipt.timings.mainThreadCommit.samples[0].milliseconds, 0.6);
+  assert.equal(receipt.timings.renderSubmit.sampleCount, 1, "completed render tail stays exact");
+  assert.equal(receipt.timings.collision.sampleCount, 1, "post-outcome API cannot rewrite collision truth");
+
+  assert.throws(() => ledger.recordPostOutcomeStreamTimings(id, {
+    fixedUpdate: 71,
+    timestampMs: 1_220,
+    timingSamples: [
+      { name: "workerBuild", milliseconds: 3 },
+      { name: "renderSubmit", milliseconds: 4 },
+    ],
+  }), /cannot record renderSubmit/);
+  assert.throws(() => ledger.recordPostOutcomeStreamTimings(id, {
+    fixedUpdate: 69,
+    timestampMs: 1_230,
+    timingSamples: [{ name: "workerBuild", milliseconds: 3 }],
+  }), /chronology regressed/);
+  assert.throws(() => ledger.recordPostOutcomeStreamTimings(id, {
+    fixedUpdate: 71,
+    timestampMs: 1_220,
+    timingSamples: Array.from(
+      { length: COMBAT_RECEIPT_POST_OUTCOME_STREAM_BATCH_CAPACITY + 1 },
+      () => ({ name: "workerBuild", milliseconds: 0.1 }),
+    ),
+  }), /batch exceeds 512/);
+  receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.timings.workerBuild.sampleCount, 1, "rejected batches are transactional");
+  assert.equal(receipt.timings.renderSubmit.sampleCount, 1);
+  assert.equal(receipt.timings.collision.sampleCount, 1);
+});
+
+test("post-outcome stream timing history stays at the receipt timing capacity", () => {
+  const ledger = new CombatReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger);
+  finalizeDefeated(ledger, id);
+  settle(ledger, 366.74);
+
+  for (let batch = 0; batch < 17; batch += 1) {
+    ledger.recordPostOutcomeStreamTimings(id, {
+      fixedUpdate: 100 + batch,
+      timestampMs: 2_000 + batch,
+      timingSamples: Array.from(
+        { length: COMBAT_RECEIPT_POST_OUTCOME_STREAM_BATCH_CAPACITY },
+        (_, index) => ({ name: "workerBuild", milliseconds: (batch * 512 + index) / 10_000 }),
+      ),
+    });
+  }
+
+  const receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.status, "completed");
+  assert.equal(receipt.timings.workerBuild.sampleCount, COMBAT_RECEIPT_TIMING_SAMPLE_CAPACITY);
+  assert.equal(receipt.timings.workerBuild.samples.length, COMBAT_RECEIPT_TIMING_SAMPLE_CAPACITY);
+  assert.equal(receipt.timings.workerBuild.samples[0].fixedUpdate, 101);
+  assert.equal(receipt.timings.workerBuild.samples.at(-1).fixedUpdate, 116);
+});
+
+test("reload evidence rejects active, non-defeated, out-of-order, and partial conflicting proof", () => {
+  const active = new CombatReceiptLedger();
+  primeHistory(active);
+  const activeId = begin(active);
+  assert.throws(() => active.recordReloadEvidence(activeId, {
+    stage: "beforeUnload",
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    stateDigest: "state",
+    residentIntegrity: INTEGRITY,
+  }), /not a finalized defeated outcome/);
+
+  const aborted = new CombatReceiptLedger();
+  primeHistory(aborted);
+  const abortedId = begin(aborted);
+  finalizeAborted(aborted, abortedId);
+  assert.throws(() => aborted.recordReloadEvidence(abortedId, {
+    stage: "beforeUnload",
+    fixedUpdate: 22,
+    timestampMs: 366.74,
+    stateDigest: "state",
+    residentIntegrity: INTEGRITY,
+  }), /not a finalized defeated outcome/);
+
+  const defeated = new CombatReceiptLedger();
+  primeHistory(defeated);
+  const defeatedId = begin(defeated);
+  defeated.updateEncounter(defeatedId, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    events: [{
+      kind: "enemy-defeated",
+      encounterId: ENCOUNTER.id,
+      definitionDigest: ENCOUNTER.digest,
+      fixedUpdate: 21,
+      enemyId: ENCOUNTER.enemyId,
+    }],
+    chunkSnapshots: [{ stage: "defeat", snapshot: CHUNKS }],
+    residentIntegrity: [{ stage: "defeat", snapshot: INTEGRITY }],
+    defeatStateDigest: "defeated",
+  });
+  defeated.finalizeEncounter(defeatedId, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    outcome: "defeated",
+    finalStateDigest: "defeated",
+  });
+  assert.throws(() => defeated.recordReloadEvidence(defeatedId, {
+    stage: "afterReload",
+    fixedUpdate: 22,
+    timestampMs: 366.74,
+    stateDigest: "defeated",
+    residentIntegrity: INTEGRITY,
+  }), /requires beforeUnload/);
+  assert.throws(() => defeated.recordReloadEvidence(defeatedId, {
+    stage: "beforeUnload",
+    fixedUpdate: 20,
+    timestampMs: 300,
+    stateDigest: "defeated",
+    residentIntegrity: INTEGRITY,
+  }), /cannot precede/);
+  assert.equal(defeated.getLedger().receipts[0].stateDigests.reload, null);
 });
 
 test("startup prehistory shortfall is explicit and never extrapolated", () => {
@@ -690,4 +987,51 @@ test("invalid lifecycle, chronology, identity, health, and JSON evidence fails t
   assert.throws(() => ledger.noteRenderedFrame(100, true), /monotonic/);
   receipt = ledger.getLedger().receipts[0];
   assert.equal(receipt.status, "settling");
+});
+
+test("120-second receipt soak keeps update/render work bounded and exact", () => {
+  const ledger = new CombatReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger);
+  const startedAt = performance.now();
+  for (let update = 21; update < 7_221; update += 1) {
+    const timestampMs = 333.4 + (update - 20) * 16.67;
+    ledger.updateEncounter(id, {
+      fixedUpdate: update,
+      timestampMs,
+      stateTransitions: [{
+        before: `state-${update - 1}`,
+        after: `state-${update}`,
+      }],
+      timingSamples: [
+        { name: "actionUpdate", milliseconds: (update % 17) / 100 },
+        { name: "encounterUpdate", milliseconds: (update % 13) / 100 },
+        { name: "targetQuery", milliseconds: (update % 11) / 100 },
+      ],
+    });
+    ledger.noteRenderedFrame(timestampMs, false, (update % 19) / 100);
+  }
+  const elapsedMs = performance.now() - startedAt;
+  const receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.status, "tracking");
+  assert.equal(
+    receipt.frameWindow.frameSampleCount,
+    receipt.prehistory.frameCount + 7_200,
+  );
+  assert.equal(receipt.timings.actionUpdate.sampleCount, 7_200);
+  assert.equal(receipt.timings.renderSubmit.sampleCount, 7_200);
+  assert.equal(receipt.stateDigests.transitions.length, 7_201);
+  assert.ok(receipt.timings.actionUpdate.p95 > 0);
+  assert.ok(receipt.frameWindow.intervalMs.p95 > 0);
+  const coordination = ledger.getCoordination(id);
+  assert.ok(
+    JSON.stringify(coordination).length < 20_000,
+    "coordination snapshot must stay compact while exact receipt histories grow",
+  );
+  assert.ok(
+    coordination.recent.hits.values.length <= COMBAT_RECEIPT_COORDINATION_RECENT_CAPACITY,
+  );
+  assert.equal("frameWindow" in coordination, false);
+  assert.equal("timings" in coordination, false);
+  assert.ok(elapsedMs < 4_000, `bounded 120-second soak took ${elapsedMs.toFixed(1)} ms`);
 });
