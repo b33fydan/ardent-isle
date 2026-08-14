@@ -1,65 +1,73 @@
-# Ardent Isle Slice 0/1 + Slice 2A handoff
+# Ardent Isle Slice 0/1 + Slice 2A + Slice 2B handoff
 
-Updated: 2026-08-12 13:19 EDT
+Updated: 2026-08-13 23:38 EDT
 
 Repository: https://github.com/b33fydan/ardent-isle
 
-Working directory: `/Volumes/beefybackup/ardent-isle`
+Canonical working tree: `/Volumes/beefybackup/ardent-isle`
 
-Branch: `codex/player-grapple-proof`
+Isolated Slice 2B worktree: `/tmp/ardent-isle-slice2b`
 
-Slice 2A specification base: `b812cfa`
+Branch: `codex/player-combat-proof`
 
-Slice 2A implementation checkpoint: `68c4653`
+Branch base: `2119887` (`codex/player-grapple-proof`)
 
-Browser acceptance and selected captures checkpoint: `56f101c`
+Slice 2B contract checkpoints: `7f69a95`, `50f2b7e`
+
+Slice 2B source checkpoint: `ae8878d` (`feat: close grounded combat integration`)
+
+Slice 2B evidence checkpoint / current HEAD: `f4670aa`
+(`test: prove grounded combat authority`)
+
+Documentation closure commit: current handoff commit
 
 Push status: local-only and unpushed; pushing is not authorized
 
 ## Outcome
 
-The accepted Slice 0/1 Three.js foundation now carries a keyboard-complete Slice
-2A fixed-anchor grapple proof. The player can follow the Weeping Gate road to the
-authored cross-chunk Retrieval Span, acquire one stable world-space fork, fire a
-strict-voxel cable, pull along a deterministic collision-swept curve, land on the
-far pad, and return through the paired anchor. Releasing over the cut enters
-fall/recovery and restores the last supported safe point.
+The accepted Slice 0/1 world and Slice 2A fixed-anchor traversal now carry one
+bounded grounded-combat proof. From fresh spawn, the player can follow the Gate
+road, cross the Retrieval Span, enter The Unanswered Court, read one grounded
+strict-voxel foe, dodge a close strike, land a two-step primary chain, grapple a
+raised ward to cancel a later telegraph without pulling either body, take sourced
+damage, recover after zero health, defeat the enemy, unload/reload its owner
+chunk, reload the page, and return through the original traversal fixture.
 
-Slice 2A adds production movement and one action authority, not combat. Attack,
-dodge, enemies, damage, stamina, free swinging, jumping, object pulling, Tokens,
-crafting, construction, Hallucinations, Drift, day/night, and Generation
-progression remain absent.
+The Cinder Court is plain owned world data in chunk `-3:-3`, digest
+`cinder-court-v1:a015d63f`, and changes zero terrain cells. Player action remains
+single-authority. The enemy uses deterministic phases and one contact sample per
+attack sequence. Persistent defeat is keyed by stable encounter ID and digest.
 
-This is not a claim that Ardent Isle is a Tunic-scale complete game. Tunic remains
-the quality reference for composition, tactile legibility, mystery, and finish;
-no art, geometry, audio, names, text, or assets were copied. Fresh review remains
-an honest failure. After the fork/prompt repair, one critic completed the
-uncoached crossing, action, and recovery but found the landed route blended into
-its surroundings. Landing punctuation was added inside the existing anchor
-batch. The final landing-closure critic then failed to reach the Span at all;
-Tunic won the blind comparison and uncoached route/action legibility remains the
-single dominant gap.
+This is not a complete combat or survival game. A second enemy, waves, boss,
+ranged combat, equipment, lock-on, stamina, parry, block, jump, aerial combat,
+enemy pulling, loot, XP, Tokens, gathering, crafting, construction,
+Hallucinations, Drift, day/night, Generation progression, interiors, and other
+regions remain absent.
+
+No art, geometry, audio, name, text, or asset was copied from Tunic. Tunic remains
+a quality reference only. AgentVille remains audited visual reference only; its
+architecture and local MEGAVOX material were not transferred.
 
 ## Run
 
 ~~~sh
-cd /Volumes/beefybackup/ardent-isle
+cd /tmp/ardent-isle-slice2b
 COPYFILE_DISABLE=1 npm ci
-npm run dev
+npm run dev -- --port 5176
 ~~~
 
-Default local surfaces:
+Current handoff surfaces:
 
-- Game: http://127.0.0.1:5173/
-- Live build record: http://127.0.0.1:5173/progress.html
-- Progress data: http://127.0.0.1:5173/progress.json
+- Game: http://127.0.0.1:5176/
+- Live build record: http://127.0.0.1:5176/progress.html
+- Progress data: http://127.0.0.1:5176/progress.json
 
-The authority runs used port 5175 so other local work would not be disturbed.
-For a fresh run, use the port Vite prints and set `ARDENT_URL` to that port.
+The default Vite port remains 5173 when `--port` is omitted.
 
-Keyboard controls are WASD/arrows to move, Space to grapple, and F for
-fullscreen. The in-game accessibility card exposes Hold/Toggle grapple, reduced
-camera motion, and mute.
+Keyboard controls are WASD/arrows to move, Space to grapple, J for primary, K
+for dodge, and F for fullscreen. Gamepad mapping is left stick/D-pad, R2
+grapple, X primary, and B dodge. The in-game accessibility card exposes
+Hold/Toggle grapple, reduced camera motion, and mute.
 
 ## Validation
 
@@ -69,44 +77,52 @@ npm ls --all
 npm run check
 npm run build
 npm run smoke:input
-ARDENT_URL='http://127.0.0.1:5175/?debug=1' npm run acceptance:grapple
-ARDENT_URL='http://127.0.0.1:5175/?debug=1' \
-  ARDENT_RUN_LABEL=final-slice2a-landing npm run benchmark:grapple
+ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run acceptance:combat
+ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run benchmark:combat
 npm ls --omit=dev --all
 git diff --check
 find . -name '._*' -not -path './node_modules/*' -not -path './.git/*'
 ~~~
 
-The generated reports and review captures live under `output/` and are ignored.
-Only explicitly selected, visually inspected, exact 1600 by 900 Ardent captures
-under `public/captures/` may enter source control.
+Generated reports, traces, and rejected captures remain under ignored `output/`.
+Only the three explicitly selected, visually inspected, exact 1600 by 900 Slice
+2B captures under `public/captures/` enter source control.
 
 ## Evidence ledger
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| Slice 0/1 foundation | Pass | Stable seed/chunk truth, worker streaming, shared voxel style, cheap heightfield collision, follow camera, and accepted Gate-to-Crown world remain intact. |
-| Focused source checks | Pass | 176 focused tests and the production TypeScript/Vite build pass at this documentation checkpoint. |
-| Production movement/action ownership | Pass | Keyboard movement and grapple edges enter one 60 Hz action controller; only the active state writes player motion. |
-| Fixed-anchor truth | Pass | Stable ordering, aim/range/occlusion/landing rejection, three-update candidate lock, cable sweep, pull sweep, landing, release, falling, and recovery are deterministic world-space decisions. |
-| Retrieval Span | Pass | Two stable anchors, two pads, two recovery volumes, the cut, and the authored Crown obstruction witness are serializable world facts with digest `retrieval-span-v1:6b157a89`. |
-| Runnable semantic scenarios | Pass | Five real-entry production-key scenarios passed and produced exactly five receipts: no candidate, release before latch, Toggle outbound, authored occlusion, and Toggle return. |
-| Native blur scenario | Blocked | macOS Finder focus transfer was attempted, but automated Chrome retained `document.hasFocus()` with the canvas active. No receipt or synthetic fallback was fabricated. |
-| Physical controller | Blocked | No controller was present. Synthetic gamepad evidence is explicitly not accepted as physical feel/parity evidence. |
-| Repeated action authority | Pass | 120.287 measured seconds completed one early-release recovery and ten outbound/return pairs: 21/21 exact receipts, no unexpected receipt, and no browser/runtime failure. |
-| Action performance | Pass | 0.20 ms target-query p95, 0.30 ms grapple-update p95, 18.5 ms action-window p95, 18.8 ms action-window max, and zero action-window intervals above 25 ms. |
-| Whole-frame performance | Pass | Chrome 151 / Apple M4 Metal at 1600 by 900: 59.49 final rolling FPS, 16.7 ms p50, 18.4 ms p95; two full-run intervals above 25 ms were outside all action receipts and no long task was recorded. |
-| Resource contract | Pass | 45 calls, 12,076 triangles, 90 objects, four materials, 25/49/49 active/desired/resident chunks, and zero visible missing terrain at the representative final sample. |
-| Fixed presentation batches | Pass | One 24-instance tether pool and one shared anchor/landing-punctuation batch using 16 instances at final settlement; no runtime tether allocation, added mesh, or added material. |
-| Fresh actual-play critic | Fail | The first post-repair critic completed crossing/action/recovery but rejected landed-path blending. After landing punctuation, the final fresh critic failed to reach the Span; Tunic won blind and uncoached route/action legibility remains the dominant gap. |
-| Final Slice 2A captures | Pass | Ready, action, and landed frames are selected, visually inspected, and exactly 1600 by 900 under `public/captures/`. |
-| Git/source closure | Pass | Removed 334 working-tree and 20 Git-metadata AppleDouble sidecars, ran `git fsck --full --no-reflogs` successfully, audited staged paths, and created narrow local implementation (`68c4653`) and browser-evidence (`56f101c`) checkpoints. Nothing has been pushed. |
+| Slice 0/1 + 2A foundation | Pass | Stable seed/chunk truth, worker streaming, shared voxel style, heightfield collision, fixed anchors, outbound/return grapple, release/fall/recovery, accessibility, and prior receipts remain integrated. |
+| Focused source checks | Pass | 305 focused tests and the production TypeScript/Vite build pass on the post-readability source; the final handoff gate will rerun them after documentation. |
+| Player/action ownership | Pass | One 60 Hz `PlayerActionController` owns movement, attack, dodge, Hitstun, grapple, fall, and recovery. Enemy/view/audio/camera code cannot write player motion. |
+| Combat input and timing | Pass | Three-update J/X and K/B buffers, 5/4/8 + 4/4/10 chain timing, 20-update swept dodge, and inclusive invulnerability updates 2–9 are pinned in tests and production receipts. |
+| Cinder Court truth | Pass | One zero-terrain-edit definition, one owner chunk `-3:-3`, digest `cinder-court-v1:a015d63f`, stable resident evidence, and idempotent lifecycle. |
+| Enemy truth | Pass | One three-health deterministic enemy: Dormant, Alert, Approach, Telegraph, Active, Recovery, Staggered, Defeated; contact occurs only on Active update 2 and once per sequence. |
+| Ward grapple interrupt | Pass | Production Space selected `fixed-combat-socket` `cinder-court:watcher:ward`, cross-referenced `grapple-attempt-2`, latched after eight cable sweep samples, entered Staggered, dealt no damage, and moved neither body. |
+| Damage and recovery | Pass | The fresh smoke recorded three sourced 3→2→1→0 hits, a 27-update recovery, exact court reset `(-31.5,8,-25.5)`, restored player/enemy health, and no debug reset. |
+| Normal defeat | Pass | A separate fresh no-interrupt session recorded an invulnerable K dodge, an outside-volume enemy miss, a legal J/J chain, and a final J defeat with no grapple interrupt. |
+| Persistence | Pass | The final benchmark preserved Defeated, health zero, terminal transform, persistence status, and equal digest `combat-state-v1:3369b8c2` through same-page owner unload/reload and page reload; the post-reload combat receipt count was zero. |
+| Production route and traversal regression | Pass | The smoke crossed four boundaries from fresh spawn; the authority run crossed 21 total, visited nine chunks, completed the return and outbound anchors, and unloaded/reloaded the encounter owner. |
+| Repeated combat authority | Pass | 153.081-second headed Metal run: ten production resets, 53 enemy attacks, 11 dodges/invulnerable contacts, 11 J/J chains, ten interrupts, 30 sourced hits, and a final normal defeat. |
+| Combat action performance | Pass | Completed receipt: 18.2 ms p95, 18.7 ms max, zero frames above 25/33/50 ms, 0.20/0.20/0.30/0.20 ms target/grapple/action/encounter p95. |
+| Whole-frame performance | Pass | Chrome 151 / Apple M4 Metal: 60.021 final rolling FPS, 18.3 ms p95, 18.7 ms rolling max. The cumulative pre-reload counters disclose 8/7/7 intervals above 25/33/50 ms and one long task; the combat receipt separately retained zero frames above 25 ms. |
+| Combat-court resources | Pass | 45 calls, 11,898 triangles, 91 objects, four instanced meshes, 33 used instances, four materials, 25/49/49 active/desired/resident chunks, queue zero, missing terrain zero. |
+| Enemy presentation architecture | Pass | One fixed-capacity 20-instance enemy batch; source probe found one InstancedMesh construction and no separate Object3D/material/geometry constructors. |
+| Browser/runtime errors | Pass | Both authority reports contain zero console, page, crash, request, HTTP, external-origin, or WebSocket failures; benchmark continuity/focus/missing-terrain lists are empty. |
+| Final Slice 2B captures | Pass | Refreshed approach, interrupt, and defeat frames are selected, visually inspected, RGB, and exactly 1600 by 900. The interrupt has an honest running-build taut-latch manifest. |
+| Fresh Slice 2B critics | Fail | Both fresh reviews returned FAIL. After one bounded readability repair, the route and K dodge read, but close-range hit, damage-source, and ward-interrupt outcomes still did not. Exactly one dominant gap remains: combat silhouette separation from the Crown monument and foreground at engagement distance. |
+| Physical controller | Blocked | No controller was present. Synthetic gamepad tests prove mappings, not physical feel/parity. |
+| Git/source closure | Pass | Source/integration is checkpointed at `ae8878d` and evidence/captures at `f4670aa`. This documentation closure is recorded in the current handoff commit. Nothing has been pushed. |
 
-## Semantic acceptance
+## Running-build acceptance
 
-Report: `output/playwright/slice2a-semantic-acceptance/report.json`
+Report: `output/playwright/slice2b-live-smoke/report.json`
 
-Status: runnable scenarios passed; slice closure blocked
+Capture manifest: `output/playwright/slice2b-live-smoke/capture-manifest.json`
+
+Status: passed
+
+Wall duration: 127.499 seconds
 
 Mode: fresh headed system Google Chrome 151.0.7922.109
 
@@ -114,30 +130,36 @@ GPU: ANGLE Metal renderer on Apple M4, WebGL2
 
 Viewport: 1600 by 900 CSS/canvas pixels, device scale factor 1
 
-| Scenario | Result | Receipt |
-| --- | --- | --- |
-| No candidate | Pass | `grapple-attempt-1` |
-| Released before latch | Pass | `grapple-attempt-2` |
-| Native blur forced release | Blocked: automated Chrome retained document focus | none, correctly |
-| Toggle outbound, one press | Pass | `grapple-attempt-3` |
-| Authored occlusion witness | Pass: intended far anchor rejected only as `occluded` | `grapple-attempt-4` |
-| Toggle return, one press | Pass | `grapple-attempt-5` |
+| Scenario | Result |
+| --- | --- |
+| Fresh spawn → Gate → Span → court | Pass; four production-key chunk crossings and a traversal grapple |
+| Failure/reset | Pass; three visible sourced hits, zero health, recovery, exact reset point |
+| Ward interrupt | Pass; eligible Telegraph socket → Seeking/Firing → one interrupt → Staggered, no pull/damage |
+| J/J chain and defeat | Pass; both steps damaged once and final J persisted Defeated |
+| Owner unload/reload | Pass; same defeat digest and semantic state |
+| Page reload | Pass; same defeat digest and semantic state |
+| Return/outbound traversal | Pass; inherited fixed anchors completed after defeat |
+| Separate normal session | Pass; invulnerable K dodge, outside-volume miss, J/J chain, no-interrupt final J defeat |
 
-The harness entered through the real UI, changed accessibility through the UI,
-sent production keyboard events, and recorded eight Space presses. It called no
-teleport, time-step, direct-start, traversal, metric-reset, or state-mutation API.
-The route crossed three initial boundaries, visited five unique chunks, and
-covered 51.092 world units. Console, page, crash, request, HTTP, external-origin,
-and WebSocket error lists were empty.
+The harness used real UI entry and production keyboard events. It called no
+teleport, synthetic time, direct state mutation, synthetic DOM event, or debug
+gameplay action. All nine text/instrumentation parity checks passed.
 
-The blocked blur probe is an instrumentation boundary, not an application pass.
-The harness attempted to focus Finder and restored Chrome, but the observed page
-never lost focus. It therefore created no synthetic blur event and no false
-forced-release receipt.
+The refreshed capture-bearing smoke is semantic/visual evidence, not the
+performance authority. The separate screenshot-free benchmark below retains
+the same action truths and owns the performance gate.
 
-## Representative repeated-action run
+The refreshed interrupt capture manifest records production Space input, the
+selected `fixed-combat-socket` `cinder-court:watcher:ward`, socket digest
+`combat-socket-v1:3e5c4094`, tether phase `taut`, `Staggered` update zero, exact
+1600 by 900 RGB output, and 4.632 ms passive image/state correlation. The
+resulting grapple receipt is `grapple-attempt-2`. This instrumentation proves
+the frame's state correlation; the critic result below remains the authority on
+whether that outcome reads without instrumentation.
 
-Report: `output/grapple-benchmark/final-slice2a-landing.json`
+## Representative repeated-combat run
+
+Report: `output/playwright/slice2b-benchmark/report.json`
 
 Status: passed
 
@@ -147,115 +169,126 @@ GPU: ANGLE Metal renderer on Apple M4, WebGL2
 
 Viewport: 1600 by 900 CSS/canvas pixels, device scale factor 1
 
-Measured duration: 120,287.227 ms after route completion and warm-up
+Measured duration: 153,081.339 ms after route completion and prewarm
+
+Pre-page-reload measured duration: 147,633.198 ms
 
 | Measurement | Result |
 | --- | --- |
-| Schedule | One deliberate early-release recovery; 10 outbound + return pairs |
-| Receipts | 21 expected, 21 new, 0 unexpected; all completed |
-| Receipt frame evidence | 250.2 ms minimum literal prehistory; exactly 30 settled frames each; 1,900 unique post-press intervals; 0 duplicate frames |
-| Action frame timing | 16.7 ms p50; 18.5 ms p95; 18.7 ms p99; 18.8 ms max; 0 intervals above 25/33/50 ms |
-| Target query | 0.10 ms p50; 0.20 ms p95; 9.20 ms bounded retained maximum |
-| Full grapple update | 0.10 ms p50; 0.30 ms p95; 9.50 ms bounded retained maximum |
-| Final rolling frame window | 59.49 FPS; 16.7 ms p50; 18.4 ms p95; 18.7 ms p99; 51.0 ms max |
-| Full measured run | 7,095 measured frames; two intervals above 25/33 ms, one above 50 ms; 0 long tasks |
-| Renderer | 45 calls; 12,076 triangles; 65 geometries; 1 texture; 11 programs |
-| Scene | 90 objects; 73 meshes; 3 InstancedMesh nodes; 16 used instances at final settlement; 4 unique live materials |
-| Grapple batches | 24 maximum tether instances; capacity 24; one tether pool; anchor/landing batch uses 16 final instances without a new mesh or material |
-| Collision | 5 walk cells/query; 60,965 total queries; 8.593 queries/measured frame; 0.10 ms p95 |
-| Streaming | 25 active / 49 desired / 49 resident; queue/build/complete settled to 0; 0 visible missing terrain |
-| Build/commit timing | 340.5 ms worst worker build off main thread; 2.5 ms worst main-thread geometry commit |
-| Browser/runtime errors | 0 console, page, crash, request, HTTP, external-origin, WebSocket, continuity, focus, or visibility failures |
+| Schedule | 10 recovery/reset cycles plus final normal no-interrupt defeat |
+| Enemy attacks | 53 unique attack sequences |
+| Dodge | 11 K edges; 11 invulnerable contacts; health remained three on those contacts |
+| Primary | 23 J edges; 11 exact two-step chains |
+| Ward interrupt | 10 Space edges; 10 interrupts; 10 grapple cross-references; zero body displacement/damage |
+| Failure/reset | 30 sourced damaging contacts; 10 production zero-health resets; 0 debug resets |
+| Combat receipt | One completed defeat receipt, 252.8 ms literal prehistory, exactly 30 settled frames |
+| Receipt frame timing | 16.7 ms p50; 18.2 ms p95; 18.6 ms p99; 18.7 ms max; 0 above 25/33/50 ms |
+| Final rolling window | 60.021 FPS; 16.7 ms p50; 18.3 ms p95; 18.5 ms p99; 18.7 ms max |
+| Full measured run | 8,764 pre-reload measured frames; 8/7/7 intervals above 25/33/50 ms; one long task |
+| CPU p95 | 0.10 ms collision; 0.20 target; 0.20 grapple; 0.30 player action; 0.20 encounter; 1.10 render submit |
+| Renderer at court | 45 calls; 11,898 triangles; 66 geometries; 1 texture; 9 programs |
+| Scene at court | 91 objects; 74 meshes; 4 InstancedMesh nodes; 33 used instances; 4 materials |
+| Streaming | 25 active / 49 desired / 49 resident; queue zero; missing visible zero; 21 crossings; 9 unique chunks |
+| Transition/grapple receipts | 21 transitions = 13 completed + 8 linked superseded, 0 cancelled, no active receipt or issue; 13/13 grapple receipts completed, including return/outbound attempts 12/13 |
+| Owner/page persistence | Defeat digest `combat-state-v1:3369b8c2`; owner and page semantic equality true; post-page-reload combat receipt count 0 |
+| Browser/runtime errors | All recorded error/failure arrays empty |
 
-The final rolling maximum includes a 51.0 ms interval. It is disclosed,
-but it does not fail the defined action gate: every production press-through-
-settlement window stayed at or below 18.8 ms and the browser recorded no long
-task. The prior autoplay benchmark report that exposed a cold audio-context spike
-is retained under ignored output; the authority run entered through the real UI
-and did not insert or exclude a sacrificial action.
+The cumulative pre-reload counters disclose eight intervals above 25 ms, seven
+above 33/50 ms, and one long task; the completed combat receipt still contains
+zero frames above 25 ms. They are not erased or reclassified. After page reload,
+the spawn sample measured 43 calls and 13,928
+triangles—below the 15,000 absolute budget but above the court-preferred 12,676;
+the combat-court sample remains the representative Slice 2B resource gate.
 
 ## Action architecture
 
 ~~~text
-Input.sample() -- one consumed edge --> PlayerActionController (60 Hz authority)
-                                      | Grounded / Seeking / Firing / Pulling
-                                      | Landing / Falling / Recovering
-                                      v
-pure resident anchor index --> target selection --> fixed cable/pull samples
-           |                       |                    |
-           |                       +--> voxel sweeps ---+
-           +--> stable route facts / digest             |
-                                                        v
-ProductionPlayerMotor <-------------------------- one position writer
-        |
-        +--> WorldView streaming / camera / batched presentation
-        +--> GrappleReceiptLedger / PerfMonitor / render_game_to_text
+Input.sample()
+    |
+    +--> encounter.planThreat() ---------------------------+
+    |                                                      |
+    v                                                      v
+PlayerActionController (only player writer) --> closed combat intents
+    |                                                      |
+    v                                                      v
+ProductionPlayerMotor                         encounter.commit() once
+    |                                                      |
+    +---------------------- immutable snapshots/events ----+
+                                   |
+        +--------------------------+---------------------------+
+        |              |               |                       |
+    WorldView     camera/audio    enemy/tether batches   text/receipts/perf
 ~~~
 
-- Route, anchor, pad, blocker, and recovery truth are plain data independent of
-  Three.js objects. Resident object views are disposable.
-- `GrappleResidentEvidenceCache` invalidates only when the resident anchor
-  evidence revision changes. Immutable voxel and heightfield caches memoize exact
-  stable queries; they do not alter selection, trajectory, or collision answers.
-- Grounded and Seeking perform one post-move target query. Firing and Pulling lock
-  immutable target/socket/landing truth and do not recompute dynamic selection.
-- A receipt opens only on a real production Grounded-to-Seeking edge. It retains
-  input source/edges, considered anchors and closed rejection reasons, locked
-  descriptor digests, phase stamps, cable/player sweep counts, latch/landing
-  chunk snapshots, live anchor integrity, final position/failure, literal 250 ms
-  prehistory, and a 30-render-frame settled tail.
-- The cable uses one fixed-capacity `InstancedMesh` of at most 24 strict cuboids.
-  Socket brackets and landing punctuation share one existing geometry/material
-  batch, with 16 instances used at final settlement. Chips remain pooled. There
-  is no per-action tether construction, added landing mesh, or per-anchor material
-  allocation.
-- Local Web Audio is unlocked by the real entry click. It is optional and muted
-  by user setting; no network audio or external runtime call exists.
-
-## Foundation retained from Slice 0/1
-
-- World truth remains stable seed plus integer world/chunk coordinates.
-- Each chunk remains merged exposed-face `BufferGeometry` using shared
-  palette-role materials; no object/material exists per terrain voxel.
-- The 21 by 21 finite footprint remains larger than the camera/traversal envelope
-  while live cost stays bounded to 25 visible / 49 resident chunks.
-- Collision remains a deterministic height/occupancy model simpler than render
-  geometry. Slice 2A adds supported-contact and voxel-sweep truth without turning
-  scene objects into collision authority.
-- AgentVille contributes only audited visual relationships: strict cuboids, face
-  values, matte materials, warm/cool light, and voxel feedback. No farm, Skill
-  Forge, curriculum, work-order, fixed-grid architecture, source, or MEGAVOX asset
-  was copied.
+- Route, court, anchors, socket, hit volumes, reset, and persistence truth are
+  plain data independent of Three.js views.
+- The ward target reuses Seeking/Firing and cross-references the grapple ledger;
+  it never enters Pulling or Landing.
+- The combat ledger is independent of grapple and transition ledgers. It retains
+  production edges, phases, hits, resets, socket truth, persistence, resources,
+  literal prehistory, and exact settlement.
+- Local audio and bounded camera feedback consume events only. Accessibility
+  settings remain authoritative and gameplay-independent.
 
 ## Captures
 
-The accepted Slice 0/1 captures remain:
+The selected Slice 2B captures are:
 
-- `public/captures/ardent-isle-start-1600x900.png`
-- `public/captures/ardent-isle-cinder-crown-1600x900.png`
-- `public/captures/ardent-isle-upper-court-1600x900.png`
+- `public/captures/ardent-isle-cinder-court-approach-1600x900.png`
+- `public/captures/ardent-isle-cinder-court-interrupt-1600x900.png`
+- `public/captures/ardent-isle-cinder-court-defeat-1600x900.png`
 
-The selected Slice 2A captures are:
+All three are exact 1600 by 900 RGB PNGs and were visually inspected at full
+size. They show the far-pad destination, a truthful ward-interrupt latch, and
+defeated court while retaining the return route. Capture truth does not override
+the failed qualitative readability verdict. The six earlier accepted Slice 0/1
+and Slice 2A captures remain source-controlled historical evidence.
 
-- `public/captures/ardent-isle-retrieval-span-ready-1600x900.png`
-- `public/captures/ardent-isle-retrieval-span-action-1600x900.png`
-- `public/captures/ardent-isle-retrieval-span-landed-1600x900.png`
+## Fresh whole-slice criticism
 
-All three are exactly 1600 by 900 and were visually inspected at full size. They
-show truthful staging, in-flight action, and landed states; they do not convert
-the fresh critic's legibility failure into a pass.
+First review: `output/review/critic-slice2b-final/review.md`
+
+Post-repair review: `output/review/critic-slice2b-readability-final/REPORT.md`
+
+The first fresh critic reached the Span and court, read one orange enemy tell,
+and found K's displacement distinct. The review still returned **FAIL** because
+the player, Watcher, ward, weapon, and result poses overlapped one another and
+the Crown geometry, so hit, damage, and interrupt outcomes were not attributable.
+
+One bounded presentation-only repair strengthened value bands, weapon/ward
+separation, player attack and Hitstun poses, enemy damage flash, the combat-only
+cable, the interrupt latch, and pooled event chips. It did not alter targeting,
+hit truth, damage, timing, persistence, world data, traversal, camera ownership,
+or audio authority.
+
+The second fresh uncoached critic passed the Gate-to-Span route, found the
+on-world grapple prompt, reached the court, saw the Watcher as the destination,
+and again found K's displacement and trail readable. It nevertheless returned
+**FAIL**: at contact distance the player, enemy tell/ward/strike/result, ochre
+road, monument, pale foreground block, and canopy still merged. The critic could
+not reliably distinguish hit from miss, attribute the damaging beat/source, or
+read latch/cancel/stagger/opening as distinct beats. Browser diagnostics checked
+after the judgment contained zero console, page, or failed-request errors.
+
+Exactly one dominant gap remains: **combat silhouette separation in the actual
+court camera composite at engagement distance**. This one gap accounts for the
+failed prediction, attribution, and voluntary-repeat truths. The repair loop is
+stopped here so the owner can test the bounded slice before any wider visual or
+camera redesign.
 
 ## Honest residual gates
 
-The keyboard implementation and repeated-action authority are complete, but the
-slice is not marked 100 percent or universally closed:
+Static, production-key smoke, repeated combat, performance, persistence,
+traversal regression, and capture gates pass. Qualitative closure does not:
 
-1. Fresh closure criticism fails on uncoached route/action legibility; Tunic won
-   the blind comparison. This remains a known quality gap, not a pending verdict.
-2. Native blur forced release needs a focus environment that actually transfers
-   document focus away from Chrome.
-3. Physical-controller play needs real controller hardware.
+1. Both fresh critics failed on the same remaining combat-silhouette gap stated
+   above. No further redesign is included in this bounded handoff.
+2. Physical-controller play is blocked because no hardware was present. Do not
+   replace it with synthetic gamepad evidence.
+3. Source and evidence are locally checkpointed through `f4670aa`. This
+   documentation closure is recorded in the current handoff commit. Nothing is
+   pushed.
 
-Preserve the failed critic verdict and its single dominant gap. The branch is
-cleanly checkpointed and remains local-only. Do not broaden the slice or push
-without owner approval.
+The inherited Slice 2A critic failure on uncoached route/action legibility and
+native-blur focus-transfer block remain historical facts. The branch is local-
+only and unpushed. Do not broaden the slice or push without owner approval.

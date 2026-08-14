@@ -1,22 +1,23 @@
-# Slice 0/1 foundation + Slice 2A action architecture and measurement contract
+# Slice 0/1 foundation + Slice 2A traversal + Slice 2B combat architecture
 
-Status: implemented contract for branch codex/player-grapple-proof
+Status: implemented contract for branch `codex/player-combat-proof`
 
 Platform: Three.js 0.179.x, TypeScript, Vite, desktop-class WebGL2 browser
 
-Scope: accepted strict-voxel style kernel plus deterministic world-scale
-streaming foundation for the active Slice 2A player/grapple contract
+Scope: accepted strict-voxel streamed world, deterministic fixed-anchor
+traversal, and one bounded grounded-combat encounter with a grapple interrupt
 
 ## Runtime architecture
 
-The browser renderer is a disposable view of a stable world model:
+The browser renderer remains a disposable view of stable world facts:
 
 ~~~text
 stable seed + integer ChunkCoord
               |
               v
       pure chunk descriptor  <---->  persistent WorldStateStore
-              |
+              |                            |
+              |                            +--> encounter defeat by ID + digest
               v
        chunk render builder  ----->  shared palette materials
               |                       instanced/merged voxel geometry
@@ -24,294 +25,303 @@ stable seed + integer ChunkCoord
        live chunk registry   <---->  streaming radius from player chunk
               |
               +----> cheap walkability / height collision
-              +----> instrumentation and transition receipts
+              +----> resident anchor + encounter evidence
+              +----> transition instrumentation
 
-production input -> single player action authority -> world position -> follow camera
-                         |                    |              |
-                         |                    |              +-> desired chunk set
-                         |                    +-> grapple receipts / action timings
-                         +-> fixed anchor selection / trajectory / recovery
+Input.sample()
+      |
+      v
+GroundedEncounterController.planThreat()  -- read-only pre-player snapshot
+      |
+      v
+PlayerActionController.update()          -- sole player position writer
+      |                                      |
+      |                                      +--> closed combat intents
+      v                                      v
+ProductionPlayerMotor position       GroundedEncounterController.commit()
+                                             |
+                                             v
+                         immutable player/enemy/combat snapshots and events
+                                             |
+              +------------------------------+-------------------------+
+              |              |               |                         |
+          WorldView       camera/audio   batched presentation   text/receipts/perf
 ~~~
 
-Logical boundaries matter more than file count:
+Logical ownership boundaries matter more than file count.
 
 ### Style kernel
 
-Owns cuboid geometry, face-value rules, palette roles, material reuse, lighting intent, fog, shadow budgets, and voxel feedback primitives. Geometry is strict cuboid construction. Variation comes from scale, placement, stepped silhouettes, palette roles, and authored composition rather than smooth primitives.
+The style kernel owns cuboid geometry, face-value rules, palette roles, shared
+materials, lighting intent, fog, shadows, and pooled voxel feedback. Variation
+comes from scale, placement, stepped silhouettes, palette roles, and authored
+composition rather than smooth primitives.
 
-### Deterministic world model
+### Deterministic world model and lifecycle
 
-A ChunkCoord is an integer pair. The stable world seed plus ChunkCoord produces a plain ChunkDescriptor containing terrain heights, palette roles, authored landmark membership, decoration placements, and collision proxies. Generation must not read camera state, elapsed time, object identity, or load order.
+A stable seed plus integer `ChunkCoord` produces a plain `ChunkDescriptor` with
+terrain heights, palette roles, authored landmark membership, decoration,
+collision proxies, traversal anchors, and owned encounter definitions.
+Generation never reads camera state, elapsed time, object identity, or load
+order. Equivalent inputs hash to equivalent descriptors.
 
-Equivalent inputs must hash to equivalent descriptors. Authored landmarks use stable world coordinates and IDs so they cannot duplicate when adjacent chunks load.
+`WorldStateStore` keeps serializable facts by world coordinate or stable entity
+ID. It owns no Three.js object, material, geometry, DOM node, or callback.
+Unloading a chunk disposes its live view without discarding persistent facts.
 
-### World state store
+`WorldView` diffs desired and resident coordinate sets, builds new chunks, and
+releases departed chunk-owned resources without touching shared resources.
+Ensure/release/ensure is idempotent; a stable landmark or encounter owner exists
+at most once; the desired set must be complete before a traversal frame can
+expose absent ground.
 
-Stores stable facts keyed by world coordinate or stable entity ID. It owns no THREE.Object3D, Material, BufferGeometry, DOM node, or callback. Unloading a chunk removes its live view but not its facts.
+### Single player-action authority
 
-For this slice, a cross-boundary receipt should preserve at least:
+One discriminated `PlayerActionController` owns player motion for every 60 Hz
+fixed update. The implemented states are:
 
-- Player world position and resolved chunk coordinate.
-- Deterministic descriptor hash for every revisited chunk.
-- Stable landmark IDs and transforms.
-- Any deliberately mutated proof flag used by the lifecycle smoke.
+- Slice 2A: `Grounded`, `Seeking`, `Firing`, `Pulling`, `Landing`, `Falling`,
+  and `Recovering`;
+- Slice 2B: `AttackWindup`, `AttackActive`, `AttackRecovery`, `Dodging`, and
+  `Hitstun`.
 
-### Renderer and chunk lifecycle
+The two-step primary has exact 5/4/8 and 4/4/10 windup/active/recovery timing.
+Facing locks on entry; there is no magnetic rotation or lunge. The second J/X
+press queues only inside the declared first-step window. Each active step emits
+at most one closed strike intent per target.
 
-The chunk manager computes a desired coordinate set from the player's current chunk. It diffs desired versus resident sets, builds new chunks, and disposes departed chunk-owned resources without touching shared resources.
+`Dodging` lasts 20 updates. Direction locks on entry, body motion is swept by
+production collision, and invulnerability exists only on updates 2 through 9.
+At zero of three health, the existing recovery cadence restores the player at
+the court reset after 27 updates and emits a closed reset intent. Hitstun,
+knockback, recovery, and combat hitstop remain writes of the same player
+authority; no enemy or presentation object writes player motion.
 
-Repeated terrain and decoration use THREE.InstancedMesh or merged BufferGeometry grouped by shared palette role. A chunk may own a small number of scene nodes; it may not own one node or material per voxel.
+### Cinder Court facts and encounter truth
 
-Chunk lifecycle invariants:
+`src/world/cinderRoadEncounter.ts` owns the plain-data encounter definition for
+`cinder-court`, owned only by chunk `-3:-3`, with digest
+`cinder-court-v1:a015d63f`. Its existing 4 by 4 road court changes zero terrain
+cells, terrain voxels, or materials.
 
-1. ensure(coord) is idempotent.
-2. release(coord) is safe once and leaves shared materials intact.
-3. ensure after release reproduces the same descriptor hash.
-4. One stable landmark ID exists at most once in the live registry.
-5. The desired set is complete before a traversal frame can reveal absent ground.
+`EncounterResidentEvidence` and its revision-keyed cache expose the unique live
+owner definition without making the live enemy view authoritative. The
+`GroundedEncounterController` owns one three-health enemy with deterministic
+phases: `Dormant`, `Alert`, `Approach`, `Telegraph`, `Active`, `Recovery`,
+`Staggered`, and `Defeated`. The close strike checks contact exactly once, on
+Active update 2. Each attack sequence can damage at most once.
 
-### Production player and follow camera
+Every fixed update has two gameplay phases:
 
-Movement resolves on the XZ plane against cheap authored height/occupancy data.
-The player silhouette remains strict voxel. Production input buffers keyboard or
-controller edges until one fixed update consumes them exactly once.
+1. plan a read-only threat from the current enemy state and pre-player position;
+2. let the player authority consume input and emit intents;
+3. commit those intents and advance the encounter exactly once;
+4. publish immutable snapshots/events for presentation and evidence.
 
-The camera is orthographic, follows with bounded damping, looks along a fixed authored isometric axis, and frames enough foreground and horizon depth to reveal paths and landmarks. Fog and landform composition hide the finite perimeter; they may not conceal missing chunks near the player.
+An already-invulnerable dodge defeats contact. Otherwise enemy contact resolves
+before a new outgoing strike, and Hitstun suppresses a same-update trade. Combat
+hitstop freezes only encounter progression and player combat timers/forced
+motion; streaming, input-buffer aging, rendering, and noncombat truth continue.
 
-### Slice 2A action authority
+### Grapple target truth
 
-One discriminated `PlayerActionController` owns movement for every 60 Hz fixed
-update. The implemented states are `Grounded`, `Seeking`, `Firing`, `Pulling`,
-`Landing`, `Falling`, and `Recovering`; there is no second controller or view-side
-position writer.
+Traversal anchors and combat sockets use one discriminated action target:
+`fixed-anchor | fixed-combat-socket`. Dynamic selection remains camera
+independent. Resident facts, range, aim cone, voxel line of sight, landing truth,
+and stable ID/digest ordering determine the result.
 
-~~~text
-Input.sample()
-    |
-    v
-PlayerActionController
-    +--> Grounded / Seeking: ProductionPlayerMotor.updateGrounded
-    +--> Firing / Pulling: pure fixed-step cable and pull samples + voxel sweeps
-    +--> Falling: gravity, supported-contact check, recovery-volume truth
-    +--> Landing / Recovering: bounded terminal transitions
-    |
-    v
-ProductionPlayerMotor position
-~~~
+The enemy ward socket exists only during Telegraph updates 6 through 35. When
+eligible, it wins over a traversal anchor; after lock, ID/digest/residency/LOS
+are revalidated without retargeting. Cable `Seeking` and `Firing` are shared.
+Latch emits one `grapple-interrupt`, cancels the tell, enters `Staggered`, and
+returns the player to Grounded. It deals no health damage and moves neither the
+player nor enemy. Existing anchor cable, pull, landing, release, fall, recovery,
+return, and receipt truth remain intact.
 
-The controller's target decisions are camera-independent. Aim is the shipped
-screen/world basis, candidates are resident stable facts, ordering is closed and
-deterministic, and a candidate must win for three fixed updates before firing.
-Firing and Pulling retain the locked anchor ID, socket, landing point, and digests;
-live view state cannot retarget an active action.
+### Caches and collision truth
 
-### Retrieval Span facts
+`GrappleResidentEvidenceCache`, `EncounterResidentEvidenceCache`,
+`ImmutableVoxelOccupancyCache`, and the terrain heightfield cache memoize stable
+queries by complete immutable inputs and world revisions. Cache hit and miss
+must return identical selection, sweep, landing, support, and residency truth.
+No cache owns mutable action state or Three.js object identity.
 
-`src/world/retrievalSpan.ts` owns two traversal pads, two fixed anchors, the
-strict-voxel cut, two recovery volumes, and one authored occlusion witness as
-serializable data. The canonical route digest is
-`retrieval-span-v1:6b157a89`. Chunk descriptors copy those facts into disposable
-views, while target/landing/recovery queries read the stable data.
+### Persistence
 
-The authored obstruction witness at the Crown is acceptance evidence that a
-resident/in-range anchor is still rejected as `occluded`. Closed rejection
-reasons distinguish no aim, unavailable target, range, cone, occlusion, invalid
-landing, and path blockage rather than collapsing failure into presentation.
+Encounter persistence is keyed by encounter ID and definition digest. Defeated
+state retains one terminal transform and survives JSON round-trip, owner-chunk
+unload/reload, and page reload. A mismatched digest is quarantined rather than
+applied. Reloading cannot duplicate the enemy, replay defeat, restore health, or
+drift the transform. Debug reset is exposed for diagnosis but is excluded from
+authority evidence; the benchmark used ten production zero-health resets and
+zero debug resets.
 
-### Caches and truth boundary
+### Presentation, camera, and audio
 
-`GrappleResidentEvidenceCache` memoizes the immutable resident anchor index and
-integrity evidence by `WorldView`'s actual anchor-evidence revision. It invalidates
-when resident anchor ownership changes, not on a timer or camera frame.
+`GroundedEnemyView` is one fixed-capacity 20-instance strict-cuboid
+`InstancedMesh`, updated in place with one constructor-time unit-cuboid geometry
+and the existing shared palette material. The source architecture probe records
+one instanced-mesh construction and no generic Object3D, material, or raw
+geometry constructors. The bounded post-critic presentation repair strengthened
+enemy value bands, weapon/ward separation, damage flash, player attack/Hitstun
+poses, combat-only cable scale, and event-specific pooled chips. Chips remain
+prewarmed and never determine damage.
 
-`ImmutableVoxelOccupancyCache` and the terrain-probe heightfield cache memoize
-exact stable world-coordinate samples. Their keys include every input needed to
-reproduce the answer. They are performance layers only: cache misses and hits
-must yield identical target, sweep, landing, and support truth.
+The existing 24-instance tether batch serves traversal and combat cables. Combat
+presentation derives from committed truth so a mutation and its pose cannot
+disagree for one frame. `GrapplePresentationTruth` retains an 18-update visual
+interrupt latch, and its reusable frame cache plus the combat presentation
+resolver preserve stable identities instead of allocating per frame. The
+bounded combat camera keeps both bodies, court, and approach in frame without
+entering target or hit truth. Reduced motion removes impulses/look-ahead but not
+framing. Combat cues share the already-unlocked local Web Audio bus; mute is
+authoritative and audio writes no gameplay state.
 
-Grounded and Seeking share one post-move target query per update. Locked phases
-do not recompute dynamic target selection. No cache owns mutable action state or
-Three.js object identity.
+### Receipts and text state
 
-### Grapple presentation and audio
+`GrappleReceiptLedger` remains authoritative for traversal and cross-references
+combat-interrupt attempts. `CombatReceiptLedger` is separate and opens only on
+production aggro. Its bounded receipt records:
 
-The tether is one fixed-capacity `InstancedMesh`, at most 24 strict cuboids, built
-once and updated in place. Grapple brackets and landing punctuation share one
-cuboid geometry, one palette material, and one existing fixed-capacity batch; the
-final settled sample uses 16 instances without adding a mesh or material. The
-presentation repairs do not change anchor coordinates or target scores.
+- encounter/owner facts, production input source and edges;
+- player and enemy phase stamps, attacks, hit volumes, dodges, damage, resets,
+  ward blocks, interrupts, defeat, and grapple cross-references;
+- active/desired/resident snapshots and resident integrity;
+- state digests and owner/page reload comparisons;
+- literal render evidence from at least 250 ms before aggro through exactly 30
+  contiguous settled resident-stable frames;
+- frame, target, grapple, action, encounter, render-submit, collision, resource,
+  continuity, and error evidence.
 
-Firing, latch, tension, release, landing, invalid, and recovery cues use local Web
-Audio unlocked by the real entry gesture. Mute and reduced-camera-motion settings
-are local accessibility choices. There is no network audio, asset CDN, service,
-telemetry, or account.
+`render_game_to_text` exposes only current actionable combat truth. Historical
+receipts remain in `window.__ARDENT__.getInstrumentation()`.
 
-### Action receipts
+## Technical risks
 
-`GrappleReceiptLedger` opens one receipt only on a real production
-Grounded-to-Seeking edge. Each receipt records:
+### Voxel density becomes CPU and draw pressure
 
-- Attempt ID, fixed-update/time bounds, input source, and consumed press/release.
-- Considered anchors with closed rejection reasons, locked selection, and target
-  plus landing descriptor digests.
-- Seeking/fire/latch/pull/release/landing/falling/recovering phase stamps.
-- Cable and player sweep counts, live anchor-integrity evidence, and latch/landing
-  active/desired/resident chunk snapshots.
-- Final position, failure/interruption reason, literal 250 ms rendered prehistory,
-  and exactly 30 stable rendered frames after the action settles.
+One scene object/material per voxel would inflate traversal, matrix updates,
+garbage collection, and chunk transition cost. Terrain remains merged by shared
+palette role; repeated detail and the enemy remain fixed batched/instanced views.
 
-Prehistory is retained literally per receipt but excluded from the aggregated
-press-to-settlement timing gate. Post-press rendered frames are de-duplicated
-before percentiles and threshold counts are calculated.
+### View state leaks into gameplay or persistence
 
-## Top two technical risks
-
-### 1. Voxel density becomes CPU and draw-call pressure
-
-The attractive failure mode is to model every visible block as an object. That inflates scene traversal, matrix updates, material changes, garbage collection, and chunk transition cost before the GPU becomes the only concern.
-
-Mitigation: shared immutable geometry and materials, instances or merged chunk surfaces, deterministic sparse decoration, disposal accounting, and renderer.info evidence captured during real movement.
-
-### 2. Streaming view state leaks into world truth
-
-If generation or mutation lives in scene objects, unload/reload can duplicate landmarks, reset state, or shift coordinates. Camera-relative placement can also accumulate floating-point drift.
-
-Mitigation: integer chunk coordinates, stable local-to-world transforms, pure descriptor generation, a scene-independent state store, revisit hashes, and an automated route that leaves and re-enters chunks.
-
-## Visual primitives proposed for adaptation
-
-The full decision record is in docs/PROVENANCE.md.
-
-- Adapt face-value separation from AgentVille's owner-authored Voxel.gd into vertex colors or palette-role materials suitable for instancing.
-- Adapt its matte, low-specular material intent into a small shared Three.js material registry.
-- Adapt the warm key, cool fill, soft shadow, pale atmosphere relationship rather than copying an entire scene setup.
-- Adapt jointed cuboid character proportions and readable face planes into a distinct Ardent Isle silhouette.
-- Adapt seeded voxel-chip feedback as a pooled browser primitive.
-- Reference terrain palette families and authored clustered dressing, but design new island landforms and landmarks.
+Camera-relative selection, live-object ownership, or view-side mutation would
+make unload/reload and combat nondeterministic. All route, encounter, target,
+collision, health, and persistence facts remain scene-independent data.
 
 ## Exact performance instrumentation
 
-The production render loop must expose a snapshot suitable for the progress page, test assertions, and handoff. Use performance.now for CPU durations and requestAnimationFrame timestamps for end-to-end frame intervals.
+The production render loop measures CPU durations with `performance.now()` and
+end-to-end frame intervals with `requestAnimationFrame` timestamps.
 
-### Frame timing
+### Frame and action timing
 
-- Keep a rolling 240-frame interval buffer after a 120-frame warm-up.
-- Report current FPS, median frame time, p95, p99, and maximum frame time in milliseconds.
-- Record a separate transition window from 250 ms before a player chunk change until the desired resident set is complete and stable for 30 frames.
-- Count frames above 16.7 ms, 25 ms, and 50 ms.
-- Do not infer browser frame time from a synchronous test loop.
-- For grapple actions, separately aggregate each production press through its
-  30-frame settled tail. Report p50/p95/p99/max and counts above 25/33/50 ms.
-- The Slice 2A action gate is 20 ms p95 and zero action-window intervals above
-  25 ms. Full-run spikes remain disclosed separately even when outside actions.
+- Keep a rolling 240-frame interval buffer after warm-up.
+- Report FPS, p50, p95, p99, maximum, and counts above 16.7/25/33/50 ms.
+- Transition receipts retain 250 ms of pre-crossing frames and settle after 30
+  contiguous frames with the target desired ring resident.
+- Grapple and combat receipts retain their own production-action frame windows.
+- Slice 2B gates: global p95 at most 20 ms; combat receipt p95 at most 20 ms;
+  zero combat-receipt frames above 25 ms after warm-up.
 
-### Renderer
+### CPU timings
 
-Sample after renderer.render:
+Record last, mean, p50, p95, and maximum where applicable for collision, target
+query, grapple update, player action update, encounter update, render submit,
+worker build, and main-thread geometry commit. P95 ceilings are 0.25 ms target,
+0.50 ms grapple, and 0.75 ms encounter.
 
-- renderer.info.render.calls
-- renderer.info.render.triangles
-- renderer.info.render.points
-- renderer.info.render.lines
-- renderer.info.memory.geometries
-- renderer.info.memory.textures
-- renderer.info.programs length when available
+### Renderer, scene, and streaming
 
-Reset behavior must be explicit. If renderer.info.autoReset is true, sample before Three.js clears the counters.
+Sample calls, triangles, points, lines, geometries, textures, program count,
+Object3D count, mesh/InstancedMesh count, instance capacity/usage, materials,
+active/desired/resident/queued/building chunks, missing terrain, descriptor
+digests, duplicate IDs, transform mismatches, and transition receipts.
 
-### Scene and instances
+At the representative combat court:
 
-Once per second, traverse the live scene and report:
-
-- Object3D count.
-- Mesh and InstancedMesh node counts separately.
-- Visible instance capacity and used instance count.
-- Shared material count by palette role.
-- Active, desired, pooled, building, and retiring chunk counts.
-
-### Collision
-
-Around the player collision/height query, record:
-
-- Proxy or walk-cell count in the active neighborhood.
-- Queries per frame.
-- Collision CPU milliseconds per frame, plus rolling median and p95.
-- Corrections or blocked moves.
-- Grapple target-query and whole grapple-update CPU timing: retained last, mean,
-  p50, p95, and max. Slice 2A ceilings are 0.25 ms and 0.50 ms p95 respectively.
-- Cable and player sweep sample counts per attempt. Do not infer swept collision
-  from start/end points alone.
-
-### Chunk transitions and stability
-
-Every player chunk change emits a receipt with:
-
-- From and to ChunkCoord.
-- Desired/resident coordinate lists.
-- Chunks added, removed, and retained.
-- Milliseconds spent generating descriptors and building render data.
-- Frames with a missing desired chunk.
-- Descriptor hashes before unload and after revisit.
-- Live landmark IDs, duplicate count, and transform mismatch count.
-- Player world position before and after the transition.
-
-Cross at least two boundaries and revisit one prior chunk in the representative run.
-
-### Action resource budgets
-
-At representative 1600 by 900 settlement, disclose:
-
-- Draw calls at or below 47.
-- Triangles at or below 16,500.
-- Live scene objects at or below 100.
-- Unique materials at or below 5.
-- Tether used-instance maximum at or below 24, exactly one pool construction,
-  and zero runtime tether allocation.
-
-Anchor brackets and tether voxels may be separate fixed batches because they have
-different lifetimes, but neither may become one object/material per voxel or per
-anchor. Terrain remains merged per chunk.
+- at most 47 draw calls;
+- preferred at most 12,676 triangles and absolute maximum 15,000;
+- preferred at most 94 scene objects and absolute maximum 96;
+- preferred at most four live materials and absolute maximum five;
+- one enemy instanced draw/object, zero enemy textures, and zero enemy materials;
+- one 24-instance tether pool with zero runtime tether allocation.
 
 ### Capture protocol
 
-- Browser viewport: exactly 1600 by 900 CSS pixels.
-- Device scale factor: record it.
-- Start from a cold page load, then allow shaders and chunks to warm.
-- Capture one starting composition and one traversal composition.
-- The accepted capture must show the player silhouette, two recognizable landmarks, layered depth, lighting, shadows, and no visible outer edge.
-- A human or vision-capable reviewer must inspect the images. File existence is not visual proof.
+The three selected Slice 2B captures are exact 1600 by 900 RGB PNGs at DPR 1:
+
+1. far-pad approach with the enemy/court destination readable;
+2. ward-interrupt latch with player, taut cable, socket, enemy, and Staggered;
+3. defeat with the court and return route intact.
+
+File existence is not visual proof. All three selected images were inspected at
+full size. The refreshed interrupt image is additionally tied to a passive CDP
+frame/state manifest: production Space input, selected combat socket, taut
+combat latch, `Staggered` update zero, and 4.632 ms image/state correlation.
 
 ## Current measured authority
 
-The authoritative Slice 2A report is ignored runtime output at
-`output/grapple-benchmark/final-slice2a-landing.json`. Headed system Chrome
-151.0.7922.109 on Apple M4 Metal at exact 1600 by 900 ran 120.287 measured
-seconds, one deliberate early-release recovery, and ten outbound/return pairs.
+### Slice 2B combat authority
 
-- 21/21 expected receipts completed; zero unexpected receipt.
-- Literal prehistory minimum: 250.2 ms; settled tail: exactly 30 frames each.
-- Action window: 16.7 ms p50, 18.5 ms p95, 18.8 ms max, zero frames above 25 ms.
-- Target query: 0.20 ms p95. Whole grapple update: 0.30 ms p95.
-- Final rolling window: 59.49 FPS, 18.4 ms p95.
-- Representative resources: 45 calls, 12,076 triangles, 90 objects, four
-  materials, one 24-instance tether pool, and 16 used anchor/landing instances
-  in the existing batch, with zero runtime tether allocation.
-- Streaming: 25 active / 49 desired / 49 resident; zero visible missing terrain.
-- No console, page, crash, request, HTTP, external-origin, WebSocket, continuity,
-  focus, or visibility failure; no recorded long task.
+The authoritative report is ignored runtime output at
+`output/playwright/slice2b-benchmark/report.json`. Headed system Chrome
+151.0.7922.109 on Apple M4 Metal at exact 1600 by 900 measured 153,081.339 ms
+after prewarm, including 147,633.198 ms before page reload.
 
-The full rolling window contained one disclosed 51.0 ms interval outside every
-action window. It is not erased or reclassified; the action gate passes because
-all production press-to-settlement intervals remained at or below 18.8 ms.
+- Ten production zero-health resets; zero debug resets.
+- 53 enemy attack sequences, 11 directional dodges and invulnerable contacts,
+  11 J/J chains, ten ward interrupts/cross-referenced grapple attempts, and 30
+  sourced damaging contacts.
+- A final normal no-interrupt path dodged, landed a two-hit chain, observed an
+  outside-volume miss, and defeated the enemy with J without a grapple reset.
+- The completed combat receipt retained 252.8 ms literal prehistory and exactly
+  30 settled frames. Its full window measured 16.7 ms p50, 18.2 ms p95, 18.7 ms
+  maximum, and zero frames above 25/33/50 ms.
+- Final rolling window: 60.021 FPS, 16.7 ms p50, 18.3 ms p95, 18.7 ms maximum.
+  Across 8,764 measured pre-reload frames, the cumulative counters disclosed
+  eight intervals above 25 ms, seven above 33/50 ms, and one long task. The
+  completed combat-receipt window separately retained zero frames above 25 ms.
+- P95 CPU: 0.20 ms target, 0.20 ms grapple, 0.30 ms player action, 0.20 ms
+  encounter, 0.10 ms collision, and 1.10 ms render submit.
+- Representative combat-court sample: 45 calls, 11,898 triangles, 91 objects,
+  four `InstancedMesh` nodes, 33 used instances, four live materials, 66
+  geometries, one texture, and nine programs.
+- Streaming settled at 25 active / 49 desired / 49 resident, queue zero and
+  missing-visible zero. The run crossed 21 boundaries, visited nine unique
+  chunks, completed return and outbound traversal, unloaded/reloaded owner
+  chunk `-3:-3`, completed return/outbound grapple attempts 12/13, and retained
+  equal defeat digest `combat-state-v1:3369b8c2`.
+- Owner-reload and page-reload semantic equality passed. Console, page, crash,
+  request, HTTP, external-origin, WebSocket, continuity, focus, and visible-
+  terrain error lists were empty.
+- The 21 transition receipts ended as 13 completed plus eight linked
+  superseded, with zero cancelled, no active receipt, and zero receipt issues.
+
+The post-page-reload spawn sample used 43 calls and 13,928 triangles: above the
+court's preferred triangle target but below the explicit 15,000 absolute limit.
+It is disclosed separately rather than substituted for the combat-court sample.
+
+### Inherited Slice 2A authority
+
+The accepted Slice 2A report remains canonical-worktree historical evidence at
+`/Volumes/beefybackup/ardent-isle/output/grapple-benchmark/final-slice2a-landing.json`;
+it is not duplicated into this isolated worktree's ignored output. That report
+records 120.287 seconds, 21 exact grapple receipts, 59.49 final rolling FPS,
+18.4 ms frame p95, 18.5 ms action p95, 0.20 ms target p95, 0.30 ms grapple p95,
+and zero action frames above 25 ms. Its final fresh critic failed uncoached
+route/action legibility. Slice 2B does not rewrite that historical result.
 
 ## Pass discipline
 
-The target is 60 FPS at 1600 by 900 on the development Mac. A green performance gate requires real-browser measurements, the hardware/browser identification, and disclosed transition spikes. Placeholder values and headless synthetic loops remain pending.
-
-Keyboard implementation is complete, but total Slice 2A closure remains blocked
-until native blur is observed in an environment that actually transfers document
-focus and physical-controller feel is played on real hardware. Three exact 1600
-by 900 source captures are selected and inspected. Fresh closure criticism is no
-longer pending: it fails the slice on uncoached route/action legibility, with
-Tunic winning blind. Synthetic controller or focus mutation is not acceptable
-substitute evidence.
+Static and browser authority are green. Both fresh Slice 2B critics returned
+**FAIL**. The bounded presentation repair preserved gameplay truth and improved
+route/destination and K-dodge readability, but the post-repair critic still
+could not attribute close-range hit, damage-source, and ward-interrupt outcomes.
+Exactly one dominant gap remains: combat silhouettes and outcome cues merge with
+the Crown monument and foreground at engagement distance. Physical-controller
+feel is blocked because no hardware was present; synthetic mapping tests are not
+substitute evidence. The branch remains local-only and unpushed.
+Source and evidence are checkpointed through `f4670aa`; only this documentation
+closure is recorded in the current handoff commit.

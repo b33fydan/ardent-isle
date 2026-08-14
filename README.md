@@ -1,15 +1,15 @@
 # Ardent Isle
 
 Ardent Isle is a strict-voxel isometric action-survival mystery. This repository
-contains the accepted browser-native Slice 0/1 world foundation, the
-keyboard-complete Slice 2A player/fixed-anchor grapple proof, and the active
-Slice 2B grounded-combat proof branch.
+contains the accepted browser-native Slice 0/1 world foundation, the completed
+Slice 2A player/fixed-anchor grapple proof, and the implemented Slice 2B
+grounded-combat proof.
 
 The current question is deliberately narrow:
 
-> Can a first-time player cross the Retrieval Span, read and defeat one
-> grounded strict-voxel foe with a trustworthy primary chain and dodge, then
-> deliberately grapple-strip its ward to cancel a telegraphed strike?
+> Can a first-time player cross the Retrieval Span, read and dodge one grounded
+> strict-voxel foe, deliberately grapple-strip its raised ward to cancel a later
+> telegraphed strike, and defeat it with a trustworthy primary chain?
 
 [`docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md`](docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md)
 is the active contract. It adds only one two-step primary chain, one directional
@@ -26,10 +26,16 @@ COPYFILE_DISABLE=1 npm ci
 npm run dev
 ~~~
 
-Open:
+The default local surfaces are:
 
 - Game: http://127.0.0.1:5173/
 - Live build record: http://127.0.0.1:5173/progress.html
+
+The current isolated handoff instance runs from `/tmp/ardent-isle-slice2b` on
+branch `codex/player-combat-proof`:
+
+- Game: http://127.0.0.1:5176/
+- Live build record: http://127.0.0.1:5176/progress.html
 
 The in-game control card is the authority for controls in the current build.
 Keyboard uses WASD or arrow keys to move, Space to grapple, J for primary, and K
@@ -39,76 +45,102 @@ motion, and mute. Physical-controller feel remains an observed hardware gate.
 
 ## Validate
 
+Start the real Vite entry first, then use its printed port for `ARDENT_URL`.
+
 ~~~sh
 npm run check
 npm run build
 npm run smoke:input
-ARDENT_URL='http://127.0.0.1:5173/?debug=1' npm run acceptance:grapple
-ARDENT_URL='http://127.0.0.1:5173/?debug=1' \
-  ARDENT_RUN_LABEL=local-slice2a npm run benchmark:grapple
+ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run acceptance:combat
+ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run benchmark:combat
 git diff --check
 find . -name '._*' -not -path './node_modules/*' -not -path './.git/*'
 ~~~
 
-The final command must print nothing before a checkpoint is staged. Generated output, dependencies, AppleDouble sidecars, and local licensed assets are not source.
+The final command must print nothing before a checkpoint is staged. Generated
+output, dependencies, AppleDouble sidecars, and local licensed assets are not
+source.
 
 ## Current architecture
 
 - Three.js 0.179.x, TypeScript, and Vite; no runtime service or account.
-- Stable world seed and integer chunk coordinates are authoritative.
-- Chunk content is pure data before it becomes a live Three.js object.
-- Terrain and repeated detail use batched or instanced geometry with shared palette-role materials.
-- Collision uses cheaper authored height/occupancy data than the render mesh.
-- An orthographic follow camera frames depth and landmarks while fog conceals, rather than exposes, the finite boundary.
-- Production input feeds one 60 Hz player-action authority: Grounded, Seeking,
-  Firing, Pulling, Landing, Falling, and Recovering. Slice 2B extends this same
-  authority with attack, dodge, and Hitstun; no enemy may write player motion.
-- Fixed-anchor selection and trajectory are pure world-space decisions. Live
-  Three.js objects never own target, landing, recovery, or route truth.
-- Resident-anchor evidence and immutable voxel/heightfield queries are cached by
-  stable world revision/input; caches do not change targeting or collision truth.
-- Every production attempt emits one immutable receipt with input edges, phase
-  stamps, selection, sweeps, chunk snapshots, anchor integrity, literal 250 ms
-  prehistory, and exactly 30 settled render frames.
-- The tether is one fixed-capacity 24-instance batch. Grapple brackets and the
-  landing punctuation share one existing fixed-capacity anchor batch and material;
-  the final settled sample uses 16 anchor instances without another mesh.
+- Stable world seed and integer chunk coordinates are authoritative. Chunk and
+  encounter definitions are plain data before they become live Three.js views.
+- Terrain and repeated detail use batched or instanced geometry with shared
+  palette-role materials. Collision uses cheaper authored height/occupancy data.
+- Production input feeds one 60 Hz player-action authority. The Slice 2A states
+  remain intact, and Slice 2B adds `AttackWindup`, `AttackActive`,
+  `AttackRecovery`, `Dodging`, and `Hitstun`; no enemy writes player motion.
+- Each fixed update plans a read-only combat threat, lets the player authority
+  emit closed intents, then commits the encounter once. Presentation, audio,
+  camera, debug text, and receipts consume snapshots only.
+- The Cinder Court is one zero-terrain-edit encounter owned by chunk `-3:-3`,
+  digest `cinder-court-v1:a015d63f`. Defeat survives owner-chunk unload/reload
+  and page reload by stable encounter ID and digest.
+- Fixed traversal anchors and transient combat sockets share a discriminated
+  targeting path. A legal ward socket temporarily wins priority, interrupts the
+  telegraph without damage or pull, and never changes traversal-anchor truth.
+- Grapple and combat use separate immutable receipt ledgers. The combat receipt
+  retains production input, phase/hit truth, persistence comparisons, literal
+  250 ms render prehistory, and exactly 30 settled frames.
+- The enemy is one fixed-capacity strict-cuboid `InstancedMesh` using one
+  constructor-time cuboid geometry and an existing shared palette material.
+  Combat camera and local audio remain
+  bounded, muted/reduced-motion aware, and gameplay-read-only.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for contracts and exact instrumentation.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the ownership and
+instrumentation contracts.
 
 ## Authority and provenance
 
-The owner-authored vision is frozen in [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md), with an explicit Three.js browser override for the current slices. [docs/PROVENANCE.md](docs/PROVENANCE.md) records what may be adapted from AgentVille and what is prohibited.
+The owner-authored vision is frozen in [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md),
+with an explicit Three.js browser override for the current slices.
+[docs/PROVENANCE.md](docs/PROVENANCE.md) records what may be adapted from
+AgentVille and what is prohibited.
 
-AgentVille is reference-only and must not be modified. Its farm, Skill Forge, curriculum, teaching interface, work-order systems, fixed-grid architecture, and local MEGAVOX models do not belong in Ardent Isle.
+AgentVille is reference-only and must not be modified. Its farm, Skill Forge,
+curriculum, teaching interface, work-order systems, fixed-grid architecture,
+and local MEGAVOX models do not belong in Ardent Isle.
 
 ## Status
 
-[docs/HANDOFF.md](docs/HANDOFF.md) is the technical handoff. [progress.md](progress.md) is the human-readable work log, and the live page reads [public/progress.json](public/progress.json).
+[docs/HANDOFF.md](docs/HANDOFF.md) is the technical handoff. [progress.md](progress.md)
+is the human-readable work log, and the live page reads
+[public/progress.json](public/progress.json).
 
-The Slice 2A keyboard path is implementation-complete: 176 focused tests and the build
-pass; five runnable semantic scenarios pass; the 120-second headed Chrome 151 /
-Apple M4 Metal authority run passes 21 exact action receipts, 59.49 final rolling
-FPS, 18.4 ms frame p95, 18.5 ms action-window p95, 0.20 ms target-query p95, and
-0.30 ms grapple-update p95. Three exact 1600 by 900 Retrieval Span captures are
-selected and inspected under `public/captures/`.
+Slice 2B is implementation- and browser-authority-complete, but not visually
+closed. The current source passes 305 focused tests and the production build.
+The refreshed 127.499-second, 1600 by 900 headed Chrome smoke crossed four
+chunk boundaries from spawn, completed visible damage and zero-health recovery,
+a production-key ward interrupt, a J/J chain, a separate normal no-interrupt
+dodge/defeat, owner unload/reload, page reload persistence, and Slice 2A
+outbound/return traversal with no recorded browser or runtime error.
 
-The final fresh critic still returns **FAIL**. One post-repair critic completed
-the uncoached crossing, action, and recovery but found the landed route blended
-into surrounding terrain; the landing-closure critic then failed to reach the
-Span at all. Tunic won the blind comparison, and the dominant remaining gap is
-uncoached route/action legibility. Native blur evidence is blocked because
-automated Chrome retained document focus, and physical-controller acceptance is
-blocked because no controller was present. These are reported as blocked, never
-inferred from synthetic input.
+The final-source Chrome 151 / Apple M4 Metal benchmark measured 153.081 seconds
+(147.633 seconds before page reload). It completed ten production zero-health
+resets, 53 enemy attack starts, 11 directional dodges with invulnerable contacts,
+11 two-step primary chains, ten ward interrupts, 30 sourced hits, a final
+no-interrupt defeat, persistent owner
+and page reload equality, and outbound/return traversal. Its combat receipt held
+18.2 ms frame p95 and zero frames above 25 ms. The final rolling sample measured
+60.021 FPS / 18.3 ms p95 with 45 calls, 11,898 triangles, 91 objects, and four
+materials at the combat court.
 
-The Slice 2A implementation is checkpointed locally as `68c4653`; its browser
-acceptance harnesses and three inspected captures are checkpointed as `56f101c`.
-Final hygiene removed 334 working-tree AppleDouble metadata files plus 20 more
-from Git metadata, after which `git fsck --full --no-reflogs` passed with only
-ordinary unreachable work objects. Slice 2B begins from the clean `2119887`
-checkpoint on isolated branch `codex/player-combat-proof`; its contract is
-locally checkpointed and implementation evidence is pending. Both branches are
-intentionally unpushed.
+Three refreshed exact 1600 by 900 Slice 2B captures are selected and visually
+inspected under `public/captures/`. The interrupt frame is tied to a passive
+running-build manifest that records production Space input, the selected combat
+socket, a taut latch, `Staggered` update zero, and 4.632-millisecond image/state
+correlation.
 
-No push is authorized by the current mission.
+Both fresh Slice 2B critics returned **FAIL**. After one bounded readability
+repair, the second uncoached critic passed the route and read the K dodge, but
+could not reliably attribute close-range hit, damage, or ward-interrupt outcomes.
+The one remaining dominant gap is combat silhouette separation: at engagement
+distance, the player, Watcher, tell, ward, strike/result poses, monument, and
+foreground still merge in the composite. The inherited Slice 2A critic failure
+remains historical evidence. Physical-controller acceptance is blocked because
+no controller was present; synthetic gamepad tests prove mapping, not feel.
+
+Source and evidence are checkpointed locally at `ae8878d` and `f4670aa`.
+This documentation closure is recorded in the current handoff commit. The
+branch is local-only and unpushed; no push is authorized by the current mission.

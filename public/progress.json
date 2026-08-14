@@ -1,14 +1,14 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-13T14:30:00-04:00",
+  "updatedAt": "2026-08-13T23:38:00-04:00",
   "branch": "codex/player-combat-proof",
   "stage": {
     "kicker": "Slice 2B / Grounded combat",
-    "title": "Contract frozen; combat implementation active",
-    "summary": "The owner approved the next bounded proof after playing Slice 2A. Slice 2B adds one primary chain, one directional dodge, one grounded enemy, and one ward grapple interrupt in an existing Crown-road court. The exact court and timings are frozen; implementation and running-build evidence are pending. Slice 2A's route-legibility critic failure remains binding.",
-    "percent": 8
+    "title": "Combat authority passes; readability remains open",
+    "summary": "Slice 2B passes static, production-key route/action, repeated-combat, persistence, traversal-regression, performance, and refreshed capture gates. Both fresh critics failed on one remaining close-combat silhouette gap; physical-controller feel is blocked because no hardware is present. Nothing is pushed.",
+    "percent": 97
   },
-  "mission": "Cross the Retrieval Span, defeat one readable grounded foe with attack and dodge, then grapple-strip its ward to cancel one telegraphed strike.",
+  "mission": "Cross the Retrieval Span, read and dodge one grounded foe, grapple-strip its raised ward to cancel a later telegraph, then defeat it with a trustworthy primary chain.",
   "scope": {
     "in": [
       "Accepted Slice 0/1 world, style, streaming, and instrumentation foundation",
@@ -40,8 +40,8 @@
     },
     {
       "label": "Slice 2B implementation",
-      "status": "pending",
-      "detail": "Pure combat truth, input edges, player integration, enemy view, persistence, receipts, and running-build acceptance are in progress on the isolated combat branch."
+      "status": "pass",
+      "detail": "Buffered primary/dodge input, one player authority, deterministic enemy truth, fixed ward interrupt, strict-voxel batch, persistence, camera/audio, text state, and separate combat receipts are integrated. The post-readability source passes 305 focused tests and the production build."
     },
     {
       "label": "Provenance boundary",
@@ -49,74 +49,102 @@
       "detail": "Visual adaptations are inventoried; AgentVille architecture and local MEGAVOX assets are prohibited."
     },
     {
-      "label": "Real entry boots",
+      "label": "Production-key Slice 2B acceptance",
       "status": "pass",
-      "detail": "The Vite entry booted through the real canvas at 1600 by 900 with no console or page errors."
+      "detail": "The refreshed 127.499-second headed Chrome run at 1600 × 900 crossed four boundaries from spawn, traversed the Span, reached the court, completed damage/recovery and a ward interrupt, then separately completed a no-interrupt dodge/J/J/defeat, persistence, and return/outbound traversal with empty browser/runtime error arrays."
     },
     {
       "label": "Strict-voxel style",
       "status": "pass",
-      "detail": "Automated contracts pass and the inspected 1600 × 900 route views preserve strict cuboids, shared face values, readable shadows, and distinct landmark silhouettes."
+      "detail": "The watcher is one fixed-capacity 20-instance strict-cuboid batch using one constructor-time unit-cuboid geometry and an existing shared material. Refreshed captures preserve the strict-voxel world and truthful action state; they do not override the failed uncoached readability verdict."
     },
     {
-      "label": "Chunk lifecycle",
+      "label": "Repeated combat authority",
       "status": "pass",
-      "detail": "The accepted worker-built foundation remains deterministic and complete. The current Slice 0/1 + 2A source set passes 176 focused tests and the production build."
+      "detail": "The final-source 153.081-second benchmark completed 10 production resets, 53 enemy attacks, 11 dodges/invulnerable contacts, 11 J/J chains, 10 ward interrupts, 30 sourced hits, and a final normal no-interrupt defeat."
     },
     {
-      "label": "Cross-boundary stability",
+      "label": "Combat persistence",
       "status": "pass",
-      "detail": "The final production-key run crossed 17 boundaries through 11 distinct chunks. Eleven receipts completed after exactly 30 stable render frames, six were superseded by faster crossings, and none remained active."
+      "detail": "Owner unload/reload and page reload preserve Defeated, health zero, terminal transform, persistence status, and equal digest combat-state-v1:3369b8c2; page reload opens zero combat receipts."
     },
     {
-      "label": "No visible outer edge",
+      "label": "Slice 2A traversal regression",
       "status": "pass",
-      "detail": "The footprint is now 21 × 21 chunks. A 67-cell north run crossed six boundaries with 25/49 chunks, zero missing/continuity errors, and no terrain/void edge."
+      "detail": "The authority run reached 21 total crossings, visited nine chunks, completed return/outbound attempts 12/13 across a 16-crossing regression route, unloaded/reloaded owner chunk -3:-3, and recorded zero missing terrain or continuity failure. All 21 transition receipts ended as 13 completed plus eight linked superseded, with zero cancelled, active, or issue-bearing receipts."
     },
     {
       "label": "1600 × 900 performance",
       "status": "pass",
-      "detail": "Headed Chrome 151 on Apple M4 Metal, 1600 × 900, 120.287 s: 59.49 final rolling FPS, 18.4 ms frame p95, 18.5 ms action-window p95, and zero action-window interval above 25 ms."
+      "detail": "Headed Chrome 151 on Apple M4 Metal: 60.021 final rolling FPS / 18.3 ms p95. The completed combat receipt held 18.2 ms p95, 18.7 ms max, and zero frames above 25 ms. Cumulative pre-reload counters disclose 8/7/7 intervals above 25/33/50 ms and one long task."
     },
     {
-      "label": "Fresh critic comparison",
+      "label": "Combat-court resource contract",
+      "status": "pass",
+      "detail": "Representative court sample: 45 calls, 11,898 triangles, 91 objects, four InstancedMesh nodes, 33 used instances, four materials, and 25/49/49 active/desired/resident chunks."
+    },
+    {
+      "label": "Final Slice 2B captures",
+      "status": "pass",
+      "detail": "Refreshed approach, ward-interrupt, and defeat images are visually inspected exact 1600 × 900 RGB PNGs. The interrupt manifest records production Space input, a taut latch, Staggered update zero, and 4.632 ms image/state correlation."
+    },
+    {
+      "label": "Fresh Slice 2B critics",
       "status": "fail",
-      "detail": "One post-repair critic completed crossing/action/recovery but rejected landed-path blending. The final landing-closure critic failed to reach the Span; Tunic won blind and uncoached route/action legibility remains the dominant gap."
-    },
-    {
-      "label": "Source hygiene and local commit",
-      "status": "pass",
-      "detail": "Removed 334 working-tree and 20 Git-metadata AppleDouble sidecars, passed the final Git integrity audit, reviewed narrow staged paths, and created local Slice 2A implementation 68c4653 plus browser-evidence 56f101c checkpoints. Nothing is pushed."
-    },
-    {
-      "label": "Slice 2A player / grapple contract",
-      "status": "pass",
-      "detail": "The next proof is split from combat and specified as deterministic fixed-anchor traversal with an authored span, fall/recovery, action receipts, controller parity, critic gates, and explicit performance budgets. Owner approval is recorded."
-    },
-    {
-      "label": "Slice 2A implementation",
-      "status": "pass",
-      "detail": "Keyboard implementation is complete: 176 tests/build pass; five runnable semantic scenarios pass; the 120-second authority completed recovery plus ten outbound/return pairs with 21 exact receipts and clean 0.20/0.30 ms target/action p95."
-    },
-    {
-      "label": "Native blur forced release",
-      "status": "blocked",
-      "detail": "The macOS Finder focus transfer was attempted, but automated Chrome retained document focus with the canvas active. No synthetic blur or false receipt was substituted."
+      "detail": "Both fresh reviews returned FAIL. After one bounded presentation repair, the route and K dodge read, but close-range hit, damage-source, and ward-interrupt outcomes remained unattributable. Exactly one dominant gap remains: combat silhouette separation from the Crown monument and foreground at engagement distance."
     },
     {
       "label": "Physical controller",
       "status": "blocked",
-      "detail": "No physical controller was present. Synthetic gamepad evidence is not accepted as a controller-feel gate."
+      "detail": "No physical controller was present. Synthetic gamepad tests prove mappings, not controller feel or parity."
     },
     {
-      "label": "Final Slice 2A captures",
+      "label": "Source hygiene and local checkpoints",
       "status": "pass",
-      "detail": "Ready, action, and landed source frames are each exactly 1600 × 900 and were visually inspected at full size."
+      "detail": "Source/integration is checkpointed locally at ae8878d and evidence/captures at f4670aa. This documentation closure is recorded in the current handoff commit. The branch remains local-only and unpushed."
+    },
+    {
+      "label": "Inherited Slice 2A critic",
+      "status": "fail",
+      "detail": "The final Slice 2A critic failed uncoached route/action legibility and Tunic won blind. Slice 2B does not rewrite that historical result."
+    },
+    {
+      "label": "Inherited native blur forced release",
+      "status": "blocked",
+      "detail": "Automated Chrome retained document focus during the Finder transfer probe. No synthetic blur or false receipt is substituted."
     }
   ],
   "metrics": [
     {
-      "label": "Grapple target query p95",
+      "label": "Final rolling FPS",
+      "value": 60.021,
+      "unit": "fps",
+      "target": "Target ≥ 58 FPS",
+      "status": "pass"
+    },
+    {
+      "label": "Global frame p95",
+      "value": 18.3,
+      "unit": "ms",
+      "target": "Target ≤ 20 ms",
+      "status": "pass"
+    },
+    {
+      "label": "Combat receipt frame p95",
+      "value": 18.2,
+      "unit": "ms",
+      "target": "Target ≤ 20 ms",
+      "status": "pass"
+    },
+    {
+      "label": "Combat frames above 25 ms",
+      "value": 0,
+      "unit": "frames",
+      "target": "Target 0",
+      "status": "pass"
+    },
+    {
+      "label": "Target query p95",
       "value": 0.2,
       "unit": "ms",
       "target": "Target ≤ 0.25 ms",
@@ -124,97 +152,132 @@
     },
     {
       "label": "Grapple update p95",
-      "value": 0.3,
+      "value": 0.2,
       "unit": "ms",
       "target": "Target ≤ 0.50 ms",
       "status": "pass"
     },
     {
-      "label": "Frame time p50",
-      "value": 16.7,
-      "unit": "ms",
-      "target": "Target ≤ 16.7 ms",
-      "status": "pass"
-    },
-    {
-      "label": "Frame time p95",
-      "value": 18.4,
+      "label": "Player action update p95",
+      "value": 0.3,
       "unit": "ms",
       "target": "Report actual",
       "status": "pass"
     },
     {
-      "label": "Action window p95",
-      "value": 18.5,
+      "label": "Encounter update p95",
+      "value": 0.2,
       "unit": "ms",
-      "target": "Target ≤ 20 ms; 0 frames > 25 ms",
+      "target": "Target ≤ 0.75 ms",
+      "status": "pass"
+    },
+    {
+      "label": "Render submit p95",
+      "value": 1.1,
+      "unit": "ms",
+      "target": "Report actual",
       "status": "pass"
     },
     {
       "label": "Draw calls",
       "value": 45,
       "unit": "",
-      "target": "Measured at 1600 × 900",
+      "target": "Target ≤ 47 at combat court",
       "status": "pass"
     },
     {
       "label": "Triangles",
-      "value": 12076,
+      "value": 11898,
       "unit": "",
-      "target": "Measured at 1600 × 900",
+      "target": "Preferred ≤ 12,676 at combat court",
       "status": "pass"
     },
     {
       "label": "Scene objects",
-      "value": 90,
+      "value": 91,
       "unit": "",
-      "target": "Instances counted separately",
+      "target": "Preferred ≤ 94",
+      "status": "pass"
+    },
+    {
+      "label": "Live materials",
+      "value": 4,
+      "unit": "",
+      "target": "Preferred ≤ 4",
       "status": "pass"
     },
     {
       "label": "Active chunks",
       "value": 25,
       "unit": "",
-      "target": "25 visible / 49 settled resident",
+      "target": "25 active / 49 desired / 49 resident",
       "status": "pass"
     },
     {
-      "label": "Collision p95",
-      "value": 0.1,
-      "unit": "ms",
-      "target": "Production movement path",
-      "status": "pass"
-    },
-    {
-      "label": "Sampled missing-ground episodes",
-      "value": 0,
+      "label": "Production zero-health resets",
+      "value": 10,
       "unit": "",
-      "target": "Target 0",
+      "target": "Required 10; debug resets 0",
       "status": "pass"
     },
     {
-      "label": "Exact action receipts",
-      "value": 21,
+      "label": "Enemy attack sequences",
+      "value": 53,
       "unit": "",
-      "target": "21 expected; 250 ms prehistory; 30 settled frames",
+      "target": "Required ≥ 10",
+      "status": "pass"
+    },
+    {
+      "label": "Invulnerable dodges",
+      "value": 11,
+      "unit": "",
+      "target": "Required ≥ 10",
+      "status": "pass"
+    },
+    {
+      "label": "Two-step primary chains",
+      "value": 11,
+      "unit": "",
+      "target": "Required ≥ 10",
+      "status": "pass"
+    },
+    {
+      "label": "Ward interrupts",
+      "value": 10,
+      "unit": "",
+      "target": "Required ≥ 5",
+      "status": "pass"
+    },
+    {
+      "label": "Sourced damaging contacts",
+      "value": 30,
+      "unit": "",
+      "target": "Three per production reset",
       "status": "pass"
     },
     {
       "label": "Focused tests",
-      "value": 176,
+      "value": 305,
       "unit": "",
-      "target": "Current Slice 0/1 + 2A suite",
-      "status": "pass"
-    },
-    {
-      "label": "Anchor / landing instances",
-      "value": 16,
-      "unit": "",
-      "target": "Existing one-mesh / one-material batch",
+      "target": "Post-readability Slice 0/1 + 2A + 2B suite",
       "status": "pass"
     }
   ],
   "critics": [
+    {
+      "scope": "Slice 2B post-readability fresh whole-slice review",
+      "round": 2,
+      "status": "revise",
+      "verdict": "FAIL. The uncoached route, court destination, and K dodge read, but hit versus miss, damage source, and ward-interrupt outcome did not remain attributable at engagement distance.",
+      "biggestGap": "Combat silhouette separation in the actual court composite. Enemy tell, ward, strike/result, player body/response, Crown monument, and foreground merge at close range."
+    },
+    {
+      "scope": "Slice 2B first fresh whole-slice grounded-combat review",
+      "round": 1,
+      "status": "revise",
+      "verdict": "FAIL. The critic reached the Span and court, read one tell, and found K distinct, but could not identify hit, damage, or interrupt outcomes from the overlapping silhouettes.",
+      "biggestGap": "Combat silhouette separation in the court. Player, Watcher, ward, weapon, and result poses overlap each other and the Crown's dark geometry."
+    },
     {
       "scope": "Slice 2A final landing-closure actual play and blind comparison",
       "round": 5,
@@ -371,6 +434,46 @@
     }
   ],
   "updates": [
+    {
+      "at": "2026-08-13T23:38:00-04:00",
+      "title": "Source and evidence checkpoints close locally",
+      "detail": "Source/integration is committed at ae8878d and evidence/captures at f4670aa on local branch codex/player-combat-proof. This documentation closure is recorded in the current handoff commit; nothing is pushed."
+    },
+    {
+      "at": "2026-08-13T23:29:49-04:00",
+      "title": "Final-source 153-second combat authority passes",
+      "detail": "The 153.081-second run completed 10 production resets, 53 enemy attacks, 11 invulnerable dodges, 11 J/J chains, 10 ward interrupts, 30 sourced hits, return/outbound attempts 12/13, owner/page equality, and 21 clean terminal transition receipts. Combat frame p95 was 18.2 ms with zero frames above 25 ms; final rolling performance was 60.021 FPS / 18.3 ms p95 at 45 calls, 11,898 triangles, 91 objects, and four materials."
+    },
+    {
+      "at": "2026-08-13T23:21:00-04:00",
+      "title": "Two fresh critics lock one combat-silhouette gap",
+      "detail": "The first fresh review failed on overlapping close-combat outcomes. One bounded presentation-only repair strengthened values, poses, cable/latch, and pooled chips without changing gameplay truth. The second uncoached review passed route and K-dodge readability but again failed hit, damage-source, and ward-interrupt attribution. Exactly one dominant gap remains: silhouette separation from the Crown monument and foreground at engagement distance."
+    },
+    {
+      "at": "2026-08-13T23:19:58-04:00",
+      "title": "Post-repair live smoke and captures pass",
+      "detail": "The 127.499-second final-source headed smoke passed the real route/Span/court, failure/reset, ward interrupt, separate no-interrupt dodge/J/J/defeat, owner/page persistence, and return/outbound traversal with zero recorded errors. Refreshed exact 1600 × 900 captures are selected."
+    },
+    {
+      "at": "2026-08-13T23:18:00-04:00",
+      "title": "Post-readability static baseline passes",
+      "detail": "All 305 focused tests and the production TypeScript/Vite build pass. Physical-controller play remains blocked by absent hardware, and the isolated branch remains local-only and unpushed."
+    },
+    {
+      "at": "2026-08-13T22:08:00-04:00",
+      "title": "Slice 2B handoff draft records green browser authority",
+      "detail": "README, architecture, handoff, and both progress records now separate the green static/browser gates from the still-pending fresh critic and blocked physical-controller gate. The isolated branch is local-only and unpushed."
+    },
+    {
+      "at": "2026-08-13T22:06:37-04:00",
+      "title": "Pre-readability combat smoke and captures pass",
+      "detail": "This earlier source snapshot crossed four boundaries and passed failure/recovery, ward interrupt, J/J damage, normal no-interrupt dodge/defeat, persistence, and traversal. The refreshed 127.499-second smoke and taut-latch capture update above supersede its promoted capture details."
+    },
+    {
+      "at": "2026-08-13T21:51:53-04:00",
+      "title": "Pre-readability 151-second combat authority passes",
+      "detail": "This earlier source snapshot completed ten production resets, 54 enemy attacks, 11 invulnerable dodges, 11 J/J chains, 10 ward interrupts, 30 sourced hits, final normal defeat, traversal regression, and owner/page equality. The later final-source 153.081-second update supersedes its timing and count figures."
+    },
     {
       "at": "2026-08-12T13:09:00-04:00",
       "title": "Final critic fails uncoached route/action legibility",
@@ -559,22 +662,22 @@
   ],
   "captures": [
     {
-      "label": "Retrieval Span staging · 1600 × 900",
+      "label": "Cinder Court approach · 1600 × 900",
       "status": "pass",
-      "note": "Exact full-size inspection confirms the staging pad, Wayfarer, outbound fork, layered world, and no exposed finite edge.",
-      "href": "/captures/ardent-isle-retrieval-span-ready-1600x900.png"
+      "note": "Refreshed exact full-size inspection confirms the far-pad continuation, court destination, dormant watcher silhouette, layered world, and intact route.",
+      "href": "/captures/ardent-isle-cinder-court-approach-1600x900.png"
     },
     {
-      "label": "Outbound action · 1600 × 900",
+      "label": "Ward interrupt latch · 1600 × 900",
       "status": "pass",
-      "note": "Inspected action frame shows the strict-voxel tether, player, anchor, cross-chunk cut, lighting, and complete surrounding terrain.",
-      "href": "/captures/ardent-isle-retrieval-span-action-1600x900.png"
+      "note": "The refreshed live manifest records production Space input, the selected combat socket, a taut latch, Staggered update zero, and 4.632 ms state correlation. This proves frame truth, not uncoached readability.",
+      "href": "/captures/ardent-isle-cinder-court-interrupt-1600x900.png"
     },
     {
-      "label": "Far-pad landing · 1600 × 900",
+      "label": "Cinder Court defeat · 1600 × 900",
       "status": "pass",
-      "note": "Inspected landed frame records the far pad and existing-batch landing punctuation; the failed critic verdict remains separate and unchanged.",
-      "href": "/captures/ardent-isle-retrieval-span-landed-1600x900.png"
+      "note": "Refreshed exact full-size inspection confirms the persistent defeated silhouette, player, court, and return route without overriding the failed critic verdict.",
+      "href": "/captures/ardent-isle-cinder-court-defeat-1600x900.png"
     }
   ]
 }

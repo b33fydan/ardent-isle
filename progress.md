@@ -2,87 +2,87 @@ Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric bro
 
 # Ardent Isle live build record
 
-Updated: 2026-08-13 14:30 EDT
+Updated: 2026-08-13 23:38 EDT
 
-## Slice 2B start — owner approved
+## Slice 2B authority passes; combat readability remains open
 
 After playing the Slice 2A checkpoint, the owner said, “I like it. Proceed with
-the next slice.” Work now continues on isolated branch
-`codex/player-combat-proof`, leaving the tested Slice 2A branch untouched.
+the next slice.” Work continues in isolated worktree
+`/tmp/ardent-isle-slice2b` on local branch `codex/player-combat-proof`, leaving
+the canonical external-volume working tree untouched. Nothing is pushed.
 
-The exact contract is
-`docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md`: one existing-road 4×4 Crown court,
-one grounded strict-voxel enemy, a two-step J/X primary, a K/B directional
-dodge, three fixed health points, and one R2/Space ward grapple that cancels a
-telegraphed strike without pulling either body. The court changes zero terrain
-cells and is pinned to owner chunk `-3:-3` with digest
+The approved contract is `docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md`: one existing-
+road 4×4 Crown court, one grounded strict-voxel enemy, a two-step J/X primary,
+a K/B directional dodge, three fixed health points, and one R2/Space ward
+grapple that cancels a telegraphed strike without pulling either body. The court
+changes zero terrain cells and is pinned to owner chunk `-3:-3` with digest
 `cinder-court-v1:a015d63f`.
 
-Combat implementation, running-build evidence, performance evidence, captures,
-and criticism are pending. The prior critic's uncoached route/action-legibility
-failure remains binding: final Slice 2B acceptance starts at fresh spawn and
-must reach the court through the Retrieval Span without teleport coaching.
+Implementation, production-key acceptance, repeated combat authority,
+persistence, traversal regression, performance, and three selected captures now
+pass. Both fresh Slice 2B critics returned FAIL. The post-repair review passed
+the uncoached route and K-dodge read but still could not attribute close-range
+hit, damage-source, or ward-interrupt outcomes. Physical-controller feel is
+blocked because no controller is present. These results are not replaced by
+synthetic or builder evidence.
 
 ## Owner request, condensed
 
 Build Ardent Isle as a mysterious, tactile, beautiful, quietly unsettling strict-voxel isometric action-survival game for the browser, with Tunic as a quality bar rather than a copying target. Decompose quality into independently judged pieces, use separate builders and harsh fresh-context critics who inspect the actual running game, return the single biggest gap, and repeat. Maintain a live progress page.
 
 The authoritative bounded implementation prompt narrows this checkpoint to the
-accepted Slice 0/1 foundation plus Slice 2A:
+accepted Slice 0/1 + 2A foundation plus Slice 2B:
 
 - Repository authority, provenance, and strict-voxel style kernel.
 - Deterministic world-scale rendering and chunk streaming.
-- Production ground movement and a single-authority player action graph.
-- Deterministic fixed-anchor selection, cable, pull, landing, fall, and recovery.
-- One authored cross-chunk Retrieval Span with strict-voxel presentation, local
-  audio, accessibility, exact action receipts, and honest performance evidence.
-- No attack, dodge, combat, enemies, grapple-combat, crafting, Hallucinations,
-  Drift, day/night, or Generation progression.
+- Production ground movement and one single-authority player action graph.
+- Existing fixed-anchor traversal, fall/recovery, accessibility, and receipts.
+- One two-step primary, one directional dodge, one three-health enemy, one
+  telegraphed close strike, one fixed ward interrupt, and bounded health/reset.
+- One zero-terrain-edit Crown-road court, persistent defeat, strict-voxel combat
+  presentation, local audio, camera framing, receipts, and honest measurement.
+- No second enemy, waves, boss, ranged combat, equipment, lock-on, stamina,
+  parry, block, jumping, enemy pulling, loot, crafting, Hallucinations, Drift,
+  day/night, Generation progression, or broad content systems.
 
 ## Current stage
 
-Slice 2A is keyboard-complete on `codex/player-grapple-proof`. The deterministic
-Retrieval Span, production input/action authority, fixed targeting and pull,
-fall/recovery truth, camera, strict-voxel tether and anchors, local audio,
-accessibility, live anchor integrity, and exact per-attempt receipts are
-implemented. One hundred seventy-six focused tests and the production build
-pass.
+Slice 2B extends the existing player authority with exact attack, dodge,
+Hitstun, and zero-health recovery states. One deterministic three-health watcher
+runs Dormant, Alert, Approach, Telegraph, Active, Recovery, Staggered, and
+Defeated. Its eligible ward socket wins temporary grapple priority, cancels into
+Staggered, deals no damage, and moves neither body. Persistent defeat survives
+owner unload/reload and page reload by stable encounter ID and digest.
 
-The bounded implementation is checkpointed locally as `68c4653`; browser
-acceptance and the three selected captures are checkpointed as `56f101c`. The
-external-volume audit removed 334 working-tree plus 20 Git-metadata AppleDouble
-sidecars, and the final Git integrity check passes. Nothing is pushed.
+The post-readability source passes 305 focused tests and the production
+TypeScript/Vite build. The refreshed 127.499-second, 1600 by 900 headed Chrome
+smoke passes the four-boundary route, three sourced hits and recovery, truthful
+ward interrupt, J/J chain, a separate normal no-interrupt dodge/defeat, owner
+and page persistence, and return/outbound traversal. All recorded browser/runtime
+error arrays are empty.
 
-The fresh semantic run passes all five runnable scenarios: no candidate,
-release before latch, Toggle outbound, authored occlusion, and Toggle return.
-Its native blur scenario is honestly blocked because automated Chrome retained
-document focus even during the macOS Finder transfer attempt. Physical-controller
-feel is also blocked because no controller was present; synthetic evidence is not
-accepted.
+The final-source 153.081-second headed Chrome 151 / Apple M4 Metal run passes
+ten production resets, 53 enemy attack starts, 11 dodges/invulnerable contacts,
+11 J/J chains, ten ward interrupts, 30 sourced hits, and a final normal defeat.
+The combat receipt measured 18.2 ms p95 / 18.7 ms max with zero frames above 25
+ms. The final rolling sample held 60.021 FPS / 18.3 ms p95, 45 calls, 11,898
+triangles, 91 objects, and four materials at the combat court.
 
-The final authoritative 120.287-second headed Chrome 151 / Apple M4 Metal run passes:
-one deliberate early-release recovery plus ten outbound/return pairs produced 21
-exact receipts. The final rolling window measured 59.49 FPS and 18.4 ms p95; the
-action-to-settlement windows measured 18.5 ms p95 and zero frames above 25 ms.
-Target selection measured 0.20 ms p95 and full grapple update 0.30 ms p95.
+Three refreshed exact 1600 by 900 approach, interrupt, and defeat captures are
+selected and inspected. The interrupt is tied to a passive running-build
+manifest with production Space input, the selected socket digest, a taut latch,
+`Staggered` update zero, and 4.632 ms image/state correlation.
 
-Fresh criticism remains a hard failure. After a bounded fork/prompt repair, one
-critic completed the uncoached crossing, action, and recovery, then rejected the
-landed route because it blended into surrounding terrain. Landing punctuation was
-added inside the existing anchor batch: 16 final instances, still one mesh and
-material. The final landing-closure critic then failed to reach the Span at all.
-Tunic won the blind comparison; the dominant remaining gap is uncoached route/
-action legibility. Three exact 1600 by 900 source captures are selected and
-inspected. Attack, dodge, enemies, Tokens, grapple-combat, and every later system
-remain out.
-
-The accepted Slice 0/1 runtime remains unchanged and handoff ready. Forty-six
-focused tests pass, the final source-hygiene audit is clean, and implementation
-checkpoint `90bf3dd` exists locally with nothing pushed. Its final runtime-owned
-120.008-second headed Metal proof held 60.00 FPS / 18.3 ms p95, crossed 17
-boundaries through 11 distinct chunks, finalized 11 exact 30-stable-frame
-receipts, and recorded zero visible-missing, continuity, digest, console, or
-runtime failures.
+The inherited Slice 2A fresh critic failure on uncoached route/action legibility
+remains historical evidence and is not rewritten by the new systems. The first
+Slice 2B critic failed because player, Watcher, ward, weapon, and result poses
+merged against the Crown. One bounded presentation-only repair strengthened
+their value/pose separation, cable/latch cue, and pooled chips. The second critic
+still failed on exactly one dominant gap: combat silhouette separation from the
+monument and foreground at engagement distance. Physical-controller feel
+remains blocked because no hardware is present; synthetic gamepad proof is not
+accepted. Source and evidence are checkpointed locally at `ae8878d` and
+`f4670aa`; this documentation closure is recorded in the current handoff commit.
 
 ## Pieces and gates
 
@@ -117,8 +117,24 @@ runtime failures.
 - [x] Record the final fresh actual-play critic failure and single dominant gap.
 - [x] Select and inspect the three exact 1600 by 900 Slice 2A source captures.
 - [x] Finish source hygiene and create local checkpoints without pushing.
-- [ ] Observe native blur forced release in a focus environment automation can
-  actually transfer, and play the physical-controller path on real hardware.
+- [x] Freeze and approve the bounded Slice 2B grounded-combat contract.
+- [x] Integrate buffered J/X primary, K/B dodge, Hitstun, health, and recovery in
+  the existing single player-action authority.
+- [x] Integrate the deterministic Cinder Court watcher, ward interrupt, strict-
+  voxel batch, camera/audio feedback, persistence, receipts, and exact text.
+- [x] Pass the fresh production-key Slice 2B route/action/persistence smoke.
+- [x] Pass the final-source 153.081-second / ten-reset repeated-combat authority
+  benchmark.
+- [x] Select and inspect exactly three 1600 by 900 Slice 2B source captures.
+- [x] Record both fresh Slice 2B critic failures and exactly one dominant gap.
+- [x] Apply one bounded presentation-only readability repair and rerun the fresh
+  uncoached review without changing combat truth.
+- [x] Complete final source hygiene and create the local Slice 2B integration/
+  evidence checkpoints `ae8878d` and `f4670aa` without pushing.
+- [ ] Play the Slice 2B physical-controller path on real hardware; currently
+  blocked because no controller is present.
+- [ ] Observe inherited native blur forced release in a focus environment that
+  actually transfers document focus; synthetic blur remains disallowed.
 
 ## Checkpoints
 
@@ -395,10 +411,143 @@ runtime failures.
   and unpushed. Implementation checkpoint `68c4653` and browser-evidence
   checkpoint `56f101c` preserve the bounded source and proof separately.
 
+### 2026-08-13 — Slice 2B compact receipt coordination repair
+
+- The failed authoritative combat report reached 8,054,530 bytes while active
+  harness polls repeatedly requested the full exact receipt. That diagnostic
+  boundary cloned frame, timing, state, and resource histories and contaminated
+  the action-frame gate; it was not combat simulation work.
+- Added a read-only per-receipt coordination API with exact counters and 64-entry
+  recent hit/event/phase windows carrying absolute offsets. Benchmark action
+  waits now use only that bounded surface; the full receipt remains the authority
+  and is fetched once after exact 30-frame completion.
+- All 301 non-browser tests, focused source/ledger/benchmark contracts, strict
+  TypeScript, JavaScript syntax, and `git diff --check` pass. No browser or Vite
+  run was launched for this static repair; the authoritative rerun remains due.
+- The subsequent authoritative rerun proved zero action frames above 25 ms and
+  exact owner unload/reload equality, but its final 240-frame snapshot still
+  included the deliberate post-outcome full-ledger clone. The benchmark now
+  records that exact proof first, then requires 240 newly measured frames, at
+  least 4.5 seconds, a full non-warmup window, and lightweight quiescent
+  Grounded/Defeated/resident/empty-stream truth before taking the unchanged
+  final FPS and p95 gate snapshot. The harness contract, JavaScript syntax,
+  strict TypeScript, and diff checks pass; no browser or Vite run was launched.
+- That run's only remaining transition failure was a harness interpretation
+  error: all 21 receipts were clean terminal evidence (13 completed and 8
+  explicitly superseded), with no active or cancelled receipt. The transition
+  gate now accepts only clean `completed` or clean linked `superseded` terminal
+  receipts, while still requiring final frame/snapshot/window evidence when
+  present, zero receipt issues, zero cancellations, and no active receipt.
+  JavaScript syntax, all 7 benchmark contract tests, and diff checks pass; no
+  browser or Vite run was launched for this validation-only repair.
+- Reduced-reset diagnostic runs now scale only the combat schedule counts needed
+  to reach later persistence checks: action/sequence minima are capped by the
+  configured reset count, while reset evidence and sourced damage remain exact
+  at the configured count and three hits per reset. The default authority still
+  resolves to 10 attack sequences, 10 dodges, 10 chains, 5 interrupts, 10
+  production resets, and 30 sourced hits; its frame and performance gates are
+  unchanged. `validateRun` still records reduced duration/reset/cycle failures,
+  so a diagnostic run cannot be mistaken for authority. Syntax, all 7 benchmark
+  contract tests, and diff checks pass without launching browser or Vite.
+- The post-combat surviving interrupt-receipt validator now uses that same
+  scaled diagnostic expectation, allowing a one-reset diagnostic with one clean
+  combat-interrupt receipt to reach page reload. The default still requires five
+  surviving receipts, and receipt legality plus all performance gates remain
+  unchanged. Static syntax, 7 contract tests, and diff checks pass.
+
+### 2026-08-13 — Slice 2B browser authority and captures pass
+
+- The refreshed 127.499-second production-key smoke passed at exact 1600 by 900
+  in headed Chrome 151 / Apple M4 Metal. It crossed four chunk boundaries from spawn,
+  completed the Retrieval Span, reached the court without teleporting, recorded
+  three sourced hits and recovery, selected and fired at the ward socket,
+  interrupted into Staggered without pull/damage, landed a J/J chain, persisted
+  defeat through owner unload/reload and page reload, and completed return and
+  outbound traversal. A separate fresh normal session passed an invulnerable K
+  dodge, an outside-volume miss, J/J damage, and a no-interrupt final J defeat.
+- The refreshed truthful interrupt capture is correlated to a passive live-state
+  sample: production Space input, selected combat socket
+  `cinder-court:watcher:ward`, digest `combat-socket-v1:3e5c4094`, taut tether,
+  `Staggered` update zero, and 4.632 ms between the exact 1600 by 900 frame and
+  state. The approach, interrupt, and defeat captures are selected under
+  `public/captures/` and visually inspected at full size.
+- The final-source screenshot-free benchmark passed after 153,081.339 measured
+  milliseconds (147,633.198 before page reload): ten production zero-health
+  resets, 53 enemy attack starts, 11 directional
+  dodges/invulnerable contacts, 11 J/J chains, ten ward interrupts, 30 sourced
+  hits, and one final normal no-interrupt defeat. Owner and page reload semantic
+  equality passed; the stable defeat digest is `combat-state-v1:3369b8c2`, and
+  page reload opened zero combat receipts.
+- The completed combat receipt retained 252.8 ms literal prehistory and exactly
+  30 settled frames. Its window measured 18.2 ms p95, 18.7 ms maximum, and zero
+  frames above 25 ms. Final rolling performance was 60.021 FPS / 18.3 ms p95.
+  Target, grapple, player-action, and encounter p95 were 0.20, 0.20, 0.30, and
+  0.20 ms. The court held 45 calls, 11,898 triangles, 91 objects, and four
+  materials with 25/49/49 chunks and zero visible missing terrain.
+- Across 8,764 pre-reload measured frames, cumulative counters recorded eight
+  intervals above 25 ms, seven above 33/50 ms, and one long task. They are
+  disclosed and do not replace the combat receipt's exact zero-over-25 result.
+  The 21 transition receipts closed as 13 completed plus eight linked
+  superseded, with zero cancelled, no active receipt, and zero issues. Return
+  and outbound used attempts 12/13 across a 16-crossing regression route and
+  nine unique chunks overall. Both reports' browser/runtime error arrays are
+  empty. Physical-controller play remains blocked by absent hardware.
+
+### 2026-08-13 — Fresh combat critics lock one remaining gap
+
+- The first fresh headed 1600 by 900 critic used only the disclosed production
+  keys, reached the Span and court, read one enemy tell, and found the K dodge
+  distinct. It returned **FAIL** because player, Watcher, ward, weapon, and
+  hit/recovery poses overlapped one another and the Crown, leaving hit, damage,
+  and interrupt outcomes unattributable.
+- One bounded presentation-only repair strengthened enemy value bands,
+  weapon/ward separation, player attack and Hitstun poses, enemy damage flash,
+  the combat-only cable, an 18-update interrupt latch, and prewarmed event-chip
+  cues. It preserved targeting, hit/damage truth, timing, persistence, world
+  facts, traversal, camera ownership, and audio authority.
+- The second fresh uncoached critic passed the road/Span route, saw the Watcher
+  as the court destination, and again found K's displacement and trail readable.
+  It still returned **FAIL**: hit versus miss, the damaging beat/source, and the
+  latch/cancel/stagger/opening sequence could not be distinguished from the
+  close-range composite. Diagnostics checked after judgment had zero console,
+  page, or failed-request errors.
+- Exactly one dominant gap remains: **combat silhouette separation at engagement
+  distance**. Enemy tell, ward, strike/result, player body/response, monument,
+  and foreground merge in the actual court camera composite. The repair loop
+  stops here for owner playtest before any wider presentation or camera redesign.
+
+### 2026-08-13 — Post-repair smoke and captures refresh
+
+- The final-source live smoke passed in 127.499 seconds at exact 1600 by 900.
+  It exercised the real route and Retrieval Span, court failure/reset, ward
+  interrupt, separate no-interrupt dodge/J/J/defeat, owner/page persistence, and
+  return/outbound traversal with empty browser/runtime error arrays.
+- Refreshed approach, interrupt, and defeat captures are selected under
+  `public/captures/`. The interrupt manifest records production Space input,
+  combat socket `cinder-court:watcher:ward`, a taut latch, `Staggered` update
+  zero, and 4.632 ms passive frame/state correlation. That state truth does not
+  override the failed uncoached readability verdict.
+- The post-readability static baseline is 305 focused tests. Source/integration
+  and evidence/captures are now checkpointed locally at `ae8878d` and `f4670aa`.
+- The final-source benchmark passed in 153,081.339 measured milliseconds. An
+  earlier rerun had completed all combat cycles and both traversal grapples but
+  stopped 0.002738 world units outside a stricter follow-on court-reset check.
+  The harness now appends the exact reset point as a production-input waypoint;
+  the successful rerun strengthened convergence without changing gameplay or
+  relaxing any action, traversal, persistence, or performance gate.
+
+### 2026-08-13 — Source and evidence checkpoints close locally
+
+- Created local source/integration checkpoint `ae8878d`
+  (`feat: close grounded combat integration`).
+- Created local evidence/capture checkpoint `f4670aa`
+  (`test: prove grounded combat authority`).
+- The branch remains `codex/player-combat-proof`, local-only and unpushed. The
+  documentation closure is recorded in the current handoff commit.
+
 ### Next update
 
-Preserve the failed critic verdict and its one largest remaining gap. Native blur
-and physical-controller closure remain blocked on honest external evidence. If
-the owner continues, the next bounded specification should target uncoached
-route/action legibility rather than expanding systems. Do not push without owner
+Create the final local documentation closure commit. Physical-controller play
+remains an honest blocked external gate. The known combat-silhouette gap remains
+open for the owner's playtest; do not broaden the slice or push without owner
 approval.
