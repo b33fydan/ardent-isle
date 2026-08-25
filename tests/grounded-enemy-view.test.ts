@@ -236,6 +236,72 @@ test('every combat phase has a distinct, readable axis-aligned silhouette', () =
   materials.dispose();
 });
 
+test('Ash Prowler reuses the one batch as a low broad unwarded silhouette', () => {
+  const materials = createVoxelMaterials();
+  const view = new GroundedEnemyView(materials.voxel);
+  try {
+    view.update(encounterSnapshot('Alert'));
+    const watcherTorsoMatrix = transformAt(view, GROUNDED_ENEMY_PART_INDEX.torso).matrix.toArray();
+    const watcherTorsoColor = colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex();
+    const prowler = encounterSnapshot('Alert', 0, null, {
+      position: { x: 1.5, y: 5, z: 9.5 },
+      facing: { x: 0, z: -1 },
+    });
+    prowler.encounterId = 'archive-threshold:first-night';
+    prowler.definitionDigest = 'first-night-v1:1df916ed';
+    prowler.enemy.id = 'archive-threshold:ash-prowler';
+    view.update(prowler, null, prowler.enemy, 0, 'ash-prowler');
+    const torso = transformAt(view, GROUNDED_ENEMY_PART_INDEX.torso);
+    assert.ok(torso.scale.x > torso.scale.y * 2.5, 'Prowler torso must read broad before color');
+    assert.ok(torso.position.y < 6.1, 'Prowler silhouette must stay visibly below Watcher height');
+    assert.equal(
+      colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+      ARDENT_PALETTE.seaGlass,
+      'the broad body plane must separate coolly from Night ground and warm Beacon light',
+    );
+    assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.chestSeam).getHex(), ARDENT_PALETTE.quartz);
+    assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.eye).getHex(), ARDENT_PALETTE.ember);
+    assert.equal(view.mesh.count, 17);
+    assert.equal(view.wardSocketVisible, false);
+    assert.equal(view.mesh.userData.profile, 'ash-prowler');
+
+    view.update({ ...prowler, enemy: { ...prowler.enemy, phase: 'Staggered' } }, null, {
+      ...prowler.enemy,
+      phase: 'Staggered',
+    }, 0, 'ash-prowler');
+    const staggeredTorso = transformAt(view, GROUNDED_ENEMY_PART_INDEX.torso);
+    const staggeredHead = transformAt(view, GROUNDED_ENEMY_PART_INDEX.head);
+    assert.ok(staggeredTorso.position.y > 5.7, 'pulse response must brace above the ground plane');
+    assert.ok(staggeredHead.position.y > 5.9, 'pulse response head must remain attributable');
+    assert.ok(staggeredTorso.scale.x > torso.scale.x, 'pulse response must widen the broad silhouette');
+    assert.equal(
+      colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+      new Color(ARDENT_PALETTE.seaGlass).lerp(new Color(ARDENT_PALETTE.saltFoam), 0.30).getHex(),
+    );
+    assert.equal(colorAt(view, GROUNDED_ENEMY_PART_INDEX.chestSeam).getHex(), ARDENT_PALETTE.saltFoam);
+    assert.notEqual(
+      colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+      ARDENT_PALETTE.beacon,
+      'cool target response must remain distinct from the warm pulse source',
+    );
+
+    view.update(encounterSnapshot('Alert'));
+    assert.deepEqual(
+      transformAt(view, GROUNDED_ENEMY_PART_INDEX.torso).matrix.toArray(),
+      watcherTorsoMatrix,
+      'switching profiles must not retain a Prowler pose in the Watcher',
+    );
+    assert.equal(
+      colorAt(view, GROUNDED_ENEMY_PART_INDEX.torso).getHex(),
+      watcherTorsoColor,
+      'switching profiles must preserve the established Watcher palette',
+    );
+  } finally {
+    view.dispose();
+    materials.dispose();
+  }
+});
+
 test('approach motion is deterministic and quantized from fixed phase updates', () => {
   const materials = createVoxelMaterials();
   const view = new GroundedEnemyView(materials.voxel);

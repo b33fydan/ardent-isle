@@ -1,8 +1,9 @@
 # Slice 3A — First Return / Beacon Night Proof
 
-- **Status:** Approved implementation authority
+- **Status:** Owner override active; bounded implementation unlocked with Gate 0 combat debt explicit
 - **Drafted:** 2026-08-24
 - **Approved:** 2026-08-24
+- **Owner override:** 2026-08-25
 - **Branch:** `codex/archive-first-night-proof`
 - **Foundation:** completed Slice 0/1 world, Slice 2A traversal, and Slice 2B grounded combat at `9a6659e`
 - **Target:** Three.js, TypeScript, Vite, desktop-class browsers
@@ -13,6 +14,14 @@ acceptance item from direct play: ordinary walking may not make the view feel as
 if it slides independently of the Wayfarer. Implementation begins with that
 camera-stability defect and the inherited combat-readability failure. Return,
 Beacon, dusk, and night source remain locked until both Gate 0 items pass.
+
+Gate 0's walking-camera half subsequently passed exact production acceptance;
+its fresh combat-readability critic returned **FAIL** on close-range outcome
+attribution. After Codex stopped and reported that single gap, the owner
+explicitly instructed Codex on 2026-08-25 to commit, push, and proceed to the
+next slice. Under the authority order in `AGENTS.md`, that latest request
+overrides Gate 0's source lock for this branch. It does not convert the failed
+critic into a pass, erase the combat-composite debt, or broaden any other scope.
 
 ## 1. Proof question
 
@@ -787,6 +796,12 @@ critic would not repeat the return-payoff loop, fix that one largest gap and add
 nothing else.
 
 ## 20. Approval and stop rule
+
+The original stop rule was executed after the fresh Gate 0 failure. The owner
+then explicitly overrode that source lock on 2026-08-25 by instructing Codex to
+commit, push, and proceed. Implementation therefore resumes at item 2 below,
+while the Gate 0 combat verdict remains failed and must be disclosed in every
+later critic and handoff.
 
 Owner approval of this document authorizes implementation in this order only:
 

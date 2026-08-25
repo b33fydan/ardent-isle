@@ -1,6 +1,6 @@
-# Ardent Isle Slice 0/1 + Slice 2A + Slice 2B + Slice 3A Gate 0 handoff
+# Ardent Isle Slice 0/1 + Slice 2A + Slice 2B + Slice 3A integration checkpoint
 
-Updated: 2026-08-24 21:40 EDT
+Updated: 2026-08-25 09:28 EDT
 
 Repository: https://github.com/b33fydan/ardent-isle
 
@@ -16,14 +16,17 @@ Slice 2B contract checkpoints: `7f69a95`, `50f2b7e`
 
 Slice 2B source checkpoint: `ae8878d` (`feat: close grounded combat integration`)
 
-Slice 2B evidence checkpoint / current HEAD: `f4670aa`
+Slice 2B evidence checkpoint: `f4670aa`
 (`test: prove grounded combat authority`)
 
-Documentation closure commit: current handoff commit
+Slice 3A camera checkpoint / current remote base: `b79ea68`
+(`fix: stabilize exploration camera for slice 3a`)
 
-Slice 3A Gate 0 source: working-tree implementation pending owner direction
+Slice 3A return/night integration: current checkpoint described below
 
-Push status: local-only and unpushed; pushing is not authorized
+Push status: `b79ea68` is pushed and remotely verified; the owner explicitly
+authorized committing and pushing the bounded return/night checkpoint on this
+branch
 
 ## Slice 3A Gate 0 outcome
 
@@ -50,18 +53,62 @@ close range the player, Watcher, and ward feedback still merge enough that hit
 versus miss and the damage source cannot be attributed reliably. The critic's
 exact frame was inspected after the judgment and confirms that composite gap.
 
-Per the approved stop rule, no Ward Ember, Archive Threshold, Grounding Beacon,
-dusk, First Night, or Ash Prowler source was added. Static checks pass 320/320,
-the production build passes, and the final-source combat smoke again crosses
-four boundaries, completes the Span, ward interrupt, J/J chain, separate
-no-interrupt defeat, owner/page persistence, and return/outbound traversal with
-empty browser/runtime error arrays. Physical-controller play remains blocked by
-absent hardware. Nothing is pushed.
+Codex executed the original stop rule and reported that failure. The owner then
+explicitly instructed Codex to commit, push, and proceed. That latest authority
+unlocks only the already approved return/night source; it does not rewrite the
+failed critic, authorize another broad combat redesign, or establish Slice 3A
+acceptance. Physical-controller play remains blocked by absent hardware.
+
+## Slice 3A integration checkpoint
+
+The bounded source now carries three frozen, digest-pinned world definitions
+through generation, worker payload, committed resident evidence, and defensive
+quarantine: one Ward Ember, one Archive Threshold/3-by-3 Beacon zone, and one
+First Night encounter. Input adds one `E`/standard-gamepad-A edge through the
+existing authority. One `ArchiveFirstNightController` owns immutable target
+locking, collect-once conservation, deterministic cell selection, atomic spend
+and placement, one-shot cycle truth, and the Beacon pulse plan. One exact-two
+coordinator selects Cinder, interlude, First Night, or complete while preserving
+the single player-action writer.
+
+Scalar migration/persistence, the nullable-socket Ash Prowler, one zero-damage
+54-update Beacon stagger, strict-cuboid pickup/carry/preview/Beacon/pulse view,
+fixed-update cycle presentation, local audio, compact text truth, and an
+independent bounded archive receipt are integrated. All 420 focused tests and
+the production TypeScript/Vite build pass.
+
+A frozen-source, exact-1600-by-900 headed Chrome 151 / Apple M4 Metal run used
+one disclosed, matching legacy defeated-Cinder preload and then only the live UI
+and production keyboard input. It crossed 11 chunk boundaries, completed both
+existing grapple receipts, collected and carried the Ember, returned and placed
+the Beacon at cell `(0,3)`, entered Night after the authored eight-second arming
+beat, attributed exactly one zero-damage/zero-displacement grounding pulse,
+landed three production `J` strikes, defeated the Prowler, and froze First Dawn
+at update 240 plus 30 stable rendered frames. The archive receipt completed with
+the exact ordered boundaries `reveal → collect → return → place → night →
+first-dawn`; final storage preserved spent Ember, Beacon `(0,3)`, defeated First
+Night, and First Dawn truth. Browser/runtime error arrays and the failure list
+were empty.
+
+The representative run passed every hard resource/timing gate: 74.664 FPS,
+14.1 ms whole-frame p95, archive peak 45 calls / 14,972 triangles, and exact
+First Night peak 43 calls / 14,996 triangles with zero frames above 25 ms in the
+bounded First Night action window. Five exact 1600 by 900 artifacts were
+generated under ignored `output/`; the carry, Beacon, pulse, and First Dawn
+frames were visually inspected and remain non-source integration evidence.
+
+This is still a **passed-with-open-gates integration checkpoint**, not Slice 3A
+acceptance. The harness intentionally skips the already-proven Watcher fight by
+preloading its exact legacy terminal record. A clean no-fixture full loop, the
+headed reload matrix, receipt-global browser/long-task observers, a fresh
+full-loop critic, selected source captures, and physical-controller play remain
+open. The inherited close-range combat-attribution critic remains **FAIL**.
 
 ## Outcome
 
-The accepted Slice 0/1 world and Slice 2A fixed-anchor traversal now carry one
-bounded grounded-combat proof. From fresh spawn, the player can follow the Gate
+The accepted Slice 0/1 world, Slice 2A fixed-anchor traversal, and Slice 2B
+grounded-combat proof now carry a bounded but not yet accepted return/night
+integration. From fresh spawn, the completed foundation can follow the Gate
 road, cross the Retrieval Span, enter The Unanswered Court, read one grounded
 strict-voxel foe, dodge a close strike, land a two-step primary chain, grapple a
 raised ward to cancel a later telegraph without pulling either body, take sourced
@@ -73,11 +120,13 @@ The Cinder Court is plain owned world data in chunk `-3:-3`, digest
 single-authority. The enemy uses deterministic phases and one contact sample per
 attack sequence. Persistent defeat is keyed by stable encounter ID and digest.
 
-This is not a complete combat or survival game. A second enemy, waves, boss,
+This is not an accepted full return loop or a complete combat/survival game. The
+only added resource, structure, cycle, and attacker are the one-shot Ward Ember,
+Grounding Beacon, First Night, and Ash Prowler proof described above. Waves, boss,
 ranged combat, equipment, lock-on, stamina, parry, block, jump, aerial combat,
-enemy pulling, loot, XP, Tokens, gathering, crafting, construction,
-Hallucinations, Drift, day/night, Generation progression, interiors, and other
-regions remain absent.
+enemy pulling, loot, XP, Tokens, gathering, crafting, general construction,
+recurring day/night, Hallucinations, Drift, Generation progression, interiors,
+and other regions remain absent.
 
 No art, geometry, audio, name, text, or asset was copied from Tunic. Tunic remains
 a quality reference only. AgentVille remains audited visual reference only; its
@@ -100,9 +149,10 @@ Current handoff surfaces:
 The default Vite port remains 5173 when `--port` is omitted.
 
 Keyboard controls are WASD/arrows to move, Space to grapple, J for primary, K
-for dodge, and F for fullscreen. Gamepad mapping is left stick/D-pad, R2
-grapple, X primary, and B dodge. The in-game accessibility card exposes
-Hold/Toggle grapple, reduced camera motion, and mute.
+for dodge, E for the bounded Ward/Beacon interaction, and F for fullscreen.
+Gamepad mapping is left stick/D-pad, R2 grapple, X primary, B dodge, and A for
+the bounded interaction. The in-game accessibility card exposes Hold/Toggle
+grapple, reduced camera motion, and mute.
 
 ## Validation
 
@@ -115,6 +165,7 @@ npm run smoke:input
 ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run acceptance:camera
 ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run acceptance:combat
 ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run benchmark:combat
+ARDENT_URL='http://127.0.0.1:5176/' npm run smoke:archive
 npm ls --omit=dev --all
 git diff --check
 find . -name '._*' -not -path './node_modules/*' -not -path './.git/*'
@@ -128,8 +179,15 @@ Only the three explicitly selected, visually inspected, exact 1600 by 900 Slice
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
+| Slice 3A static integration | Pass | 420/420 focused tests and the production TypeScript/Vite build pass across frozen facts, evidence, input arbitration, controller truth, persistence/quarantine, coordinator lifecycle, pulse ordering, bounded receipts, presentation, and inherited regression. |
+| Slice 3A staged browser probe | Observed / non-acceptance | Exact 1600 by 900 debug-assisted session reached available, carry, placement, Night, one pulse, and Prowler Staggered through production `KeyE` edges with `errors: []`. Legacy preload, debug teleports, and deterministic stepping disqualify it from route/performance/critic acceptance. |
+| Slice 3A fixture-assisted production loop | Pass / integration only | Headed Chrome 151 / Apple M4 Metal used production keyboard/UI after a disclosed legacy Watcher-defeat preload: 11 crossings, both grapple receipts, collect/return/place, Night, one attributed pulse, three strikes, Prowler defeat, First Dawn 240 plus 30 stable frames, completed ordered archive receipt, final storage equality, and empty error/failure arrays. |
+| Slice 3A clean production full loop | Open | A clean-save uninterrupted 8–12 minute run that includes the Watcher fight as production input has not been demonstrated; the fixture-assisted pass cannot substitute for it. |
+| Slice 3A persistence matrix | Open | Same-page carried-owner unload/reload plus dusk-arming, unfinished-Night, terminal, and legacy page scenarios still need headed state/storage digest equality. |
+| Slice 3A Archive/Night resources | Pass | Frozen-source headed Metal run: archive peak 45 calls / 14,972 triangles; First Night peak 43 / 14,996; 90 scene objects, four materials, 25/49/49 active/desired/resident chunks, queue zero. First Night action window p95 was 14.3 ms with zero frames above 25 ms. |
+| Slice 3A fresh critic | Open | No clean full-loop critic has judged return payoff, Beacon causality, damage attribution, or First Dawn. The inherited close-range readability verdict remains FAIL. |
 | Slice 0/1 + 2A foundation | Pass | Stable seed/chunk truth, worker streaming, shared voxel style, heightfield collision, fixed anchors, outbound/return grapple, release/fall/recovery, accessibility, and prior receipts remain integrated. |
-| Focused source checks | Pass | 305 focused tests and the production TypeScript/Vite build pass on the post-readability source; the final handoff gate will rerun them after documentation. |
+| Focused source checks | Pass | 420 focused tests and the production TypeScript/Vite build pass on the current integration source. |
 | Player/action ownership | Pass | One 60 Hz `PlayerActionController` owns movement, attack, dodge, Hitstun, grapple, fall, and recovery. Enemy/view/audio/camera code cannot write player motion. |
 | Combat input and timing | Pass | Three-update J/X and K/B buffers, 5/4/8 + 4/4/10 chain timing, 20-update swept dodge, and inclusive invulnerability updates 2–9 are pinned in tests and production receipts. |
 | Cinder Court truth | Pass | One zero-terrain-edit definition, one owner chunk `-3:-3`, digest `cinder-court-v1:a015d63f`, stable resident evidence, and idempotent lifecycle. |
@@ -148,9 +206,39 @@ Only the three explicitly selected, visually inspected, exact 1600 by 900 Slice
 | Final Slice 2B captures | Pass | Refreshed approach, interrupt, and defeat frames are selected, visually inspected, RGB, and exactly 1600 by 900. The interrupt has an honest running-build taut-latch manifest. |
 | Fresh Slice 2B critics | Fail | Both fresh reviews returned FAIL. After one bounded readability repair, the route and K dodge read, but close-range hit, damage-source, and ward-interrupt outcomes still did not. Exactly one dominant gap remains: combat silhouette separation from the Crown monument and foreground at engagement distance. |
 | Physical controller | Blocked | No controller was present. Synthetic gamepad tests prove mappings, not physical feel/parity. |
-| Git/source closure | Pass | Source/integration is checkpointed at `ae8878d` and evidence/captures at `f4670aa`. This documentation closure is recorded in the current handoff commit. Nothing has been pushed. |
+| Git/source closure | Active | Historical Slice 2B source/evidence are checkpointed at `ae8878d` / `f4670aa`; Slice 3A camera checkpoint `b79ea68` is pushed and remotely verified. The bounded integration checkpoint is under the owner's explicit push authority. |
 
-## Running-build acceptance
+## Slice 3A fixture-assisted production integration smoke
+
+Report: `output/playwright/slice3a-live-smoke/report.json`
+
+Status: `passed-with-open-gates`
+
+Mode: headed system Google Chrome 151.0.7922.174 / Apple M4 Metal / WebGL2
+
+Viewport: exact 1600 by 900 CSS and canvas pixels, device scale factor 1
+
+The run discloses one matching legacy Cinder-defeat localStorage preload before
+the first document. After load it uses the production UI and keyboard only; it
+performs no debug gameplay/time calls or post-load state mutation. This makes it
+valid integration, route, resource, and First Night action evidence, but not a
+clean uninterrupted whole-slice acceptance run.
+
+| Scenario | Result |
+| --- | --- |
+| Production route | Pass; 11 chunk crossings and completed outbound/return grapple receipts |
+| Ward Ember / Beacon | Pass; production `E` collect and place, conservation `0/0/1`, persisted cell `(0,3)` |
+| Night / pulse | Pass; eight-second arming, one source/digest/target-true pulse, zero damage/displacement, one stagger |
+| Prowler / First Dawn | Pass; three production `J` damage hits, Defeated, frozen First Dawn update 240 plus 30 stable frames |
+| Archive receipt | Pass; completed exact order `reveal → collect → return → place → night → first-dawn` |
+| Performance | Pass; 74.664 FPS, 14.1 ms p95, archive 45 / 14,972, First Night 43 / 14,996 |
+| Errors | Pass; console, page, crash, request, HTTP, external-origin, and failure arrays empty |
+
+The report also names its five residual gates: clean no-fixture full loop,
+headed reload matrix, physical controller, a separately reset exact archive
+action-window counter, and receipt-global browser/long-task observers.
+
+## Historical Slice 2B running-build acceptance
 
 Report: `output/playwright/slice2b-live-smoke/report.json`
 
@@ -280,6 +368,13 @@ defeated court while retaining the return route. Capture truth does not override
 the failed qualitative readability verdict. The six earlier accepted Slice 0/1
 and Slice 2A captures remain source-controlled historical evidence.
 
+The fixture-assisted headed run generated five exact-size frames under ignored
+`output/playwright/slice3a-live-smoke/`. Carry, Beacon, pulse/combat, and First
+Dawn were visually inspected at full size. They are stronger production-route
+integration evidence than the earlier debug-staged frames, but they remain
+fixture-assisted, are not selected source captures, and must not be committed or
+cited as clean-loop or critic acceptance.
+
 ## Fresh whole-slice criticism
 
 First review: `output/review/critic-slice2b-final/review.md`
@@ -314,17 +409,27 @@ camera redesign.
 
 ## Honest residual gates
 
-Static, production-key smoke, repeated combat, performance, persistence,
-traversal regression, and capture gates pass. Qualitative closure does not:
+The inherited static/production-key Slice 2B gates and the new Slice 3A static
+integration checks pass. Slice 3A closure does not:
 
 1. Both fresh critics failed on the same remaining combat-silhouette gap stated
-   above. No further redesign is included in this bounded handoff.
-2. Physical-controller play is blocked because no hardware was present. Do not
+   above. The owner override permits bounded source work but does not make that
+   outcome-attribution verdict pass.
+2. The fixture-assisted production route and archive receipt pass. A clean
+   uninterrupted run that includes the Watcher fight rather than preloading its
+   exact terminal record is still absent.
+3. Same-page carried-owner reload and the dusk-arming, unfinished-Night,
+   terminal, and migration page matrix lack headed equality evidence.
+4. The hard headed Metal budgets now pass, but the archive receipt still lacks
+   a separately reset action-window over-25 counter and global browser/long-task
+   observers; the harness discloses those as external arrays/snapshots instead.
+5. Selected source captures and a fresh clean full-loop critic are absent.
+6. Physical-controller play is blocked because no hardware was present. Do not
    replace it with synthetic gamepad evidence.
-3. Source and evidence are locally checkpointed through `f4670aa`. This
-   documentation closure is recorded in the current handoff commit. Nothing is
-   pushed.
+7. Camera checkpoint `b79ea68` is pushed; the return/night checkpoint must be
+   committed and its remote SHA verified without staging `node_modules`, ignored
+   output, debug probes, or rejected captures.
 
 The inherited Slice 2A critic failure on uncoached route/action legibility and
-native-blur focus-transfer block remain historical facts. The branch is local-
-only and unpushed. Do not broaden the slice or push without owner approval.
+native-blur focus-transfer block remain historical facts. Do not broaden this
+slice beyond the owner's approved return/night sequence.

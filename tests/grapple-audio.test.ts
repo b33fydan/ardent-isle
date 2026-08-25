@@ -6,6 +6,7 @@ import {
   GrappleAudio,
   resolveGrappleAudioTransition,
   type CombatAudioEvent,
+  type ArchiveAudioEvent,
 } from '../src/audio/GrappleAudio.ts';
 
 test('grapple audio remains an optional presentation surface without browser audio', () => {
@@ -132,6 +133,35 @@ test('all combat beats are distinct, keyed idempotently, and mute-authoritative'
   audio.playCombat('hit', 'hit:next');
   assert.equal(context.oscillators.length, events.length + 1);
 
+  audio.dispose();
+});
+
+test('Archive-loop cues share the unlocked bus and consume tokens while muted', () => {
+  const context = new FakeAudioContext();
+  const audio = new GrappleAudio(() => context as unknown as AudioContext);
+  const events: readonly ArchiveAudioEvent[] = [
+    'collect',
+    'dusk',
+    'placement',
+    'pulse',
+    'night-threat',
+    'first-dawn',
+  ];
+  audio.unlock();
+  for (const [index, event] of events.entries()) {
+    audio.playArchive(event, `${event}:${index}`);
+    audio.playArchive(event, `${event}:${index}`);
+  }
+  assert.equal(context.oscillators.length, events.length);
+  assert.equal(new Set(context.oscillators.map((voice) => voice.frequency.values[0])).size, events.length);
+
+  audio.setMuted(true);
+  audio.playArchive('pulse', 'pulse:muted');
+  audio.setMuted(false);
+  audio.playArchive('pulse', 'pulse:muted');
+  assert.equal(context.oscillators.length, events.length);
+  audio.playArchive('pulse', 'pulse:next');
+  assert.equal(context.oscillators.length, events.length + 1);
   audio.dispose();
 });
 

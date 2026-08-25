@@ -15,6 +15,7 @@ import {
   isChunkInWorld,
   landmarkBaseY,
   worldToChunk,
+  type ArchiveFirstNightDefinition,
   type ChunkCoord,
   type GrappleAnchorDefinition,
   type WorldSeed,
@@ -84,6 +85,18 @@ export interface ResidentEncounterEvidence {
   readonly meshOrigin: Readonly<{ x: number; y: number; z: number }>;
   readonly metadataDigest: string | null;
   readonly definition: GroundedEncounterDefinition;
+}
+
+/** Plain, defensive evidence copied from live committed Slice 3A metadata. */
+export interface ResidentArchiveFirstNightEvidence {
+  readonly sourceChunkKey: string;
+  readonly meshChunkKey: string | null;
+  readonly geometryChunkKey: string | null;
+  readonly geometryDigest: string | null;
+  readonly registeredGeometryDigest: string | null;
+  readonly meshOrigin: Readonly<{ x: number; y: number; z: number }>;
+  readonly metadataDigest: string | null;
+  readonly definition: ArchiveFirstNightDefinition;
 }
 
 export interface TransitionPlayerState {
@@ -292,6 +305,8 @@ export class WorldView extends Group {
   private lastCommitMs = 0;
   private maxCommitMs = 0;
   private prewarmingKey: string | null = null;
+  private prewarmSuspended = false;
+  private prewarmDrawRange: Readonly<{ start: number; count: number }> | null = null;
   private renderedFrameCount = 0;
   private transitionSequence = 0;
   private activeTransition: ChunkTransitionReceipt | null = null;
@@ -306,6 +321,7 @@ export class WorldView extends Group {
   }>();
   private grappleEvidenceRevision = 0;
   private encounterEvidenceRevision = 0;
+  private archiveFirstNightEvidenceRevision = 0;
   private runtimeTimingSequence = 0;
   private readonly runtimeTimingSamples: WorldViewRuntimeTimingSample[] = [];
 
@@ -357,6 +373,20 @@ export class WorldView extends Group {
 
   get readyForPlay(): boolean {
     return this.getMissingVisibleCount() === 0 && this.desiredVisible.size > 0;
+  }
+
+  /**
+   * Presentation transients get first claim on the frame budget. Suspending an
+   * in-flight upload restores and requeues its resident geometry so prewarming
+   * resumes, in the same order, once the transient has retired.
+   */
+  setPrewarmSuspended(suspended: boolean): void {
+    if (this.prewarmSuspended === suspended) return;
+    this.prewarmSuspended = suspended;
+    if (!suspended || this.prewarmingKey === null) return;
+    const interruptedKey = this.prewarmingKey;
+    this.cancelPrewarm();
+    this.enqueuePrewarm(interruptedKey);
   }
 
   getActiveKeys(): string[] {
@@ -457,6 +487,52 @@ export class WorldView extends Group {
       const encounters = mesh.userData.ownedEncounterDefinitions;
       if (!Array.isArray(encounters)) continue;
       for (const source of encounters as ChunkBuildPayload['ownedEncounterDefinitions']) {
+        const definition = freezePlainCopy(source.definition);
+        records.push(Object.freeze({
+          sourceChunkKey,
+          meshChunkKey: typeof mesh.userData.chunkKey === 'string'
+            ? mesh.userData.chunkKey
+            : null,
+          geometryChunkKey: typeof mesh.geometry.userData.chunkKey === 'string'
+            ? mesh.geometry.userData.chunkKey
+            : null,
+          geometryDigest: typeof mesh.geometry.userData.digest === 'string'
+            ? mesh.geometry.userData.digest
+            : null,
+          registeredGeometryDigest: this.knownDigests.get(sourceChunkKey) ?? null,
+          meshOrigin: Object.freeze({
+            x: mesh.position.x,
+            y: mesh.position.y,
+            z: mesh.position.z,
+          }),
+          metadataDigest: typeof source.metadataDigest === 'string'
+            ? source.metadataDigest
+            : null,
+          definition,
+        }));
+      }
+    }
+    return records.sort((left, right) => (
+      left.definition.id.localeCompare(right.definition.id)
+      || left.sourceChunkKey.localeCompare(right.sourceChunkKey)
+    ));
+  }
+
+  /** Monotonic invalidation token for Ward Ember / Threshold / First Night facts. */
+  getArchiveFirstNightEvidenceRevision(): number {
+    return this.archiveFirstNightEvidenceRevision;
+  }
+
+  /**
+   * Preserves each redundant Slice 3A ownership layer without repairing,
+   * deduplicating, or selecting a definition by load order.
+   */
+  getResidentArchiveFirstNightEvidence(): ResidentArchiveFirstNightEvidence[] {
+    const records: ResidentArchiveFirstNightEvidence[] = [];
+    for (const [sourceChunkKey, mesh] of this.residents) {
+      const definitions = mesh.userData.ownedArchiveFirstNightDefinitions;
+      if (!Array.isArray(definitions)) continue;
+      for (const source of definitions as ChunkBuildPayload['ownedArchiveFirstNightDefinitions']) {
         const definition = freezePlainCopy(source.definition);
         records.push(Object.freeze({
           sourceChunkKey,
@@ -681,6 +757,7 @@ export class WorldView extends Group {
         this.unloadCount += 1;
         this.grappleEvidenceRevision += 1;
         this.encounterEvidenceRevision += 1;
+        this.archiveFirstNightEvidenceRevision += 1;
       } else {
         mesh.visible = this.desiredVisible.has(key);
         if (mesh.visible) {
@@ -793,10 +870,16 @@ export class WorldView extends Group {
         definition: structuredClone(record.definition),
         metadataDigest: record.metadataDigest,
       }));
+    mesh.userData.ownedArchiveFirstNightDefinitions = (payload.ownedArchiveFirstNightDefinitions ?? [])
+      .map((record) => ({
+        definition: structuredClone(record.definition),
+        metadataDigest: record.metadataDigest,
+      }));
     this.add(mesh);
     this.residents.set(payload.key, mesh);
     this.grappleEvidenceRevision += 1;
     this.encounterEvidenceRevision += 1;
+    this.archiveFirstNightEvidenceRevision += 1;
     if (!mesh.visible) this.enqueuePrewarm(payload.key);
     this.loadCount += 1;
     this.lastCommitMs = performance.now() - startedAt;
@@ -837,23 +920,49 @@ export class WorldView extends Group {
   }
 
   private schedulePrewarm(): void {
-    if (this.prewarmingKey !== null) return;
+    if (this.prewarmSuspended || this.prewarmingKey !== null) return;
     while (this.prewarmQueue.length > 0) {
       const key = this.prewarmQueue.shift();
       if (key === undefined) return;
       this.queuedPrewarmKeys.delete(key);
       const mesh = this.residents.get(key);
       if (!mesh || this.desiredVisible.has(key)) continue;
+      const available = mesh.geometry.index?.count
+        ?? mesh.geometry.getAttribute('position')?.count
+        ?? 0;
+      const drawStart = mesh.geometry.drawRange.start;
+      const drawCount = Math.min(
+        mesh.geometry.drawRange.count,
+        Math.max(0, available - drawStart),
+      );
+      if (drawCount < 3) continue;
       this.prewarmingKey = key;
+      this.prewarmDrawRange = Object.freeze({
+        start: drawStart,
+        count: mesh.geometry.drawRange.count,
+      });
+      // WebGLAttributes uploads the complete shared buffers before drawRange
+      // is applied. One triangle therefore warms the real resident geometry
+      // without charging the whole hidden chunk to the visible-frame budget.
+      mesh.geometry.setDrawRange(drawStart, 3);
       this.prewarmMesh.geometry = mesh.geometry;
       this.prewarmMesh.visible = true;
+      this.prewarmMesh.userData.submittedTriangles = 1;
       return;
     }
   }
 
   private finishPrewarm(): void {
+    if (this.prewarmDrawRange !== null) {
+      this.prewarmMesh.geometry.setDrawRange(
+        this.prewarmDrawRange.start,
+        this.prewarmDrawRange.count,
+      );
+    }
     this.prewarmMesh.visible = false;
     this.prewarmMesh.geometry = this.prewarmGeometry;
+    this.prewarmMesh.userData.submittedTriangles = 0;
+    this.prewarmDrawRange = null;
     this.prewarmingKey = null;
   }
 

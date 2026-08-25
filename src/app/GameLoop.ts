@@ -46,14 +46,20 @@ export class GameLoop {
     const boundedMs = Math.max(0, Math.min(milliseconds, 10_000));
     const steps = Math.max(1, Math.round(boundedMs / (this.fixedSeconds * 1000)));
     for (let step = 0; step < steps; step += 1) this.update(this.fixedSeconds);
-    this.render(1, performance.now());
+    const nowMs = Math.max(this.lastNow, performance.now());
+    this.lastNow = nowMs;
+    this.render(1, nowMs);
   }
 
   private readonly tick = (nowMs: number): void => {
     if (!this.running) return;
+    // A deterministic debug step can render between scheduling and delivery of
+    // this RAF. Clamp the callback timestamp to the last submitted time so
+    // receipt ledgers never observe a synthetic backwards frame.
+    const monotonicNowMs = Math.max(nowMs, this.lastNow);
 
     if (!this.deterministic) {
-      const elapsed = Math.min((nowMs - this.lastNow) / 1000, this.maxFrameSeconds);
+      const elapsed = Math.min((monotonicNowMs - this.lastNow) / 1000, this.maxFrameSeconds);
       this.accumulator += Math.max(0, elapsed);
       let steps = 0;
       while (this.accumulator >= this.fixedSeconds && steps < this.maxCatchUpSteps) {
@@ -64,8 +70,8 @@ export class GameLoop {
       if (steps === this.maxCatchUpSteps) this.accumulator = 0;
     }
 
-    this.lastNow = nowMs;
-    this.render(this.deterministic ? 1 : this.accumulator / this.fixedSeconds, nowMs);
+    this.lastNow = monotonicNowMs;
+    this.render(this.deterministic ? 1 : this.accumulator / this.fixedSeconds, monotonicNowMs);
     this.animationFrame = requestAnimationFrame(this.tick);
   };
 }

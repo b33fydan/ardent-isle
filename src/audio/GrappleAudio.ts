@@ -18,6 +18,16 @@ export type CombatAudioEvent =
 
 export type CombatAudioCueToken = string | number;
 
+export type ArchiveAudioEvent =
+  | 'collect'
+  | 'dusk'
+  | 'placement'
+  | 'pulse'
+  | 'night-threat'
+  | 'first-dawn';
+
+export type ArchiveAudioCueToken = string | number;
+
 interface ToneShape {
   readonly frequency: number;
   readonly endFrequency: number;
@@ -53,6 +63,15 @@ const COMBAT_TONES: Readonly<Record<CombatAudioEvent, ToneShape>> = Object.freez
   defeat: { frequency: 154, endFrequency: 52, duration: 0.29, gain: 0.044, type: 'triangle' },
 });
 
+const ARCHIVE_TONES: Readonly<Record<ArchiveAudioEvent, ToneShape>> = Object.freeze({
+  collect: { frequency: 420, endFrequency: 780, duration: 0.16, gain: 0.030, type: 'triangle' },
+  dusk: { frequency: 232, endFrequency: 164, duration: 0.28, gain: 0.020, type: 'sine' },
+  placement: { frequency: 118, endFrequency: 362, duration: 0.24, gain: 0.038, type: 'square' },
+  pulse: { frequency: 704, endFrequency: 196, duration: 0.21, gain: 0.040, type: 'triangle' },
+  'night-threat': { frequency: 142, endFrequency: 92, duration: 0.31, gain: 0.030, type: 'sawtooth' },
+  'first-dawn': { frequency: 294, endFrequency: 628, duration: 0.36, gain: 0.030, type: 'sine' },
+});
+
 /** Firing and Pulling own the audible cable; Seeking is only a visual preview. */
 export function resolveGrappleAudioTransition(
   previousState: string,
@@ -77,6 +96,7 @@ export class GrappleAudio {
   private muted = false;
   private combatUnlocked = false;
   private readonly combatCueTokens = new Map<CombatAudioEvent, CombatAudioCueToken>();
+  private readonly archiveCueTokens = new Map<ArchiveAudioEvent, ArchiveAudioCueToken>();
   private tensionRequested = false;
   private tensionOscillator: OscillatorNode | null = null;
   private tensionGain: GainNode | null = null;
@@ -117,6 +137,14 @@ export class GrappleAudio {
     this.playTone(COMBAT_TONES[event]);
   }
 
+  /** One local, idempotent cue for each committed Archive-loop event. */
+  playArchive(event: ArchiveAudioEvent, cueToken: ArchiveAudioCueToken): void {
+    if (Object.is(this.archiveCueTokens.get(event), cueToken)) return;
+    this.archiveCueTokens.set(event, cueToken);
+    if (!this.combatUnlocked || this.muted) return;
+    this.playTone(ARCHIVE_TONES[event]);
+  }
+
   private playTone(shape: ToneShape): void {
     const context = this.getContext();
     const actionBus = this.actionBus;
@@ -150,6 +178,7 @@ export class GrappleAudio {
     this.actionBus = null;
     this.combatUnlocked = false;
     this.combatCueTokens.clear();
+    this.archiveCueTokens.clear();
   }
 
   private getContext(): AudioContext | null {

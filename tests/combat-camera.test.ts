@@ -5,6 +5,8 @@ import test from 'node:test';
 import {
   CINDER_COURT_CAMERA,
   ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
+  FIRST_NIGHT_CAMERA,
+  hasCombatCameraOwnership,
   resolveCombatCameraAnchor,
   resolveEnemyDamagedCameraImpulse,
 } from '../src/camera/CombatCameraComposition.ts';
@@ -16,6 +18,44 @@ test('inactive combat never takes camera ownership', () => {
     player: { x: -26, y: 7, z: -19 },
     active: false,
   }), null);
+});
+
+test('defeat result keeps combat framing only through the committed finishing strike', () => {
+  assert.equal(hasCombatCameraOwnership({
+    resident: true,
+    enemyPhase: 'Defeated',
+    playerActionState: 'AttackActive',
+  }), true);
+  assert.equal(hasCombatCameraOwnership({
+    resident: true,
+    enemyPhase: 'Defeated',
+    playerActionState: 'AttackRecovery',
+  }), true);
+  assert.equal(hasCombatCameraOwnership({
+    resident: true,
+    enemyPhase: 'Defeated',
+    playerActionState: 'Grounded',
+  }), false);
+  assert.equal(hasCombatCameraOwnership({
+    resident: false,
+    enemyPhase: 'Active',
+    playerActionState: 'AttackActive',
+  }), false);
+});
+
+test('First Night uses a local Threshold profile and never pulls toward Cinder Court', () => {
+  assert.deepEqual(FIRST_NIGHT_CAMERA.target, { x: 0.75, y: 6.4, z: 5.5 });
+  const player = { x: 0.5, y: 5, z: 4.5 };
+  const anchor = resolveCombatCameraAnchor({
+    player,
+    active: true,
+    profile: FIRST_NIGHT_CAMERA,
+  });
+  assert.ok(anchor.x > -0.01 && anchor.x < 2.01);
+  assert.ok(anchor.z > 4.49 && anchor.z < 7.01);
+  assert.ok(Math.hypot(anchor.x - player.x, anchor.y - player.y, anchor.z - player.z)
+    <= FIRST_NIGHT_CAMERA.maximumPull + 1e-12);
+  assert.equal(FIRST_NIGHT_CAMERA.yawOffsetDegrees, 0);
 });
 
 test('court framing uses the exact authored target and remains bounded', () => {

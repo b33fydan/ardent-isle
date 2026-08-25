@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { GreaterDepth, Mesh } from 'three';
+import { GreaterDepth, InstancedMesh, Mesh } from 'three';
 
 import {
   PlayerView,
@@ -25,6 +25,7 @@ test('Wayfarer silhouette uses only strict cuboids and shared resources', () => 
   });
   let meshCount = 0;
   let cueCount = 0;
+  let representedCuePartCount = 0;
 
   player.traverse((child) => {
     if (!(child instanceof Mesh)) return;
@@ -33,6 +34,7 @@ test('Wayfarer silhouette uses only strict cuboids and shared resources', () => 
     assert.equal(child.userData.strictVoxel, true);
     if (child.userData.occlusionCue === 'greater-depth-only') {
       cueCount += 1;
+      representedCuePartCount += child instanceof InstancedMesh ? child.count : 1;
       assert.equal(child.material, materials.occludedWayfarer);
       assert.equal(child.castShadow, false);
       assert.equal(child.receiveShadow, false);
@@ -43,7 +45,11 @@ test('Wayfarer silhouette uses only strict cuboids and shared resources', () => 
   });
 
   assert.ok(meshCount >= 12, 'silhouette should read as a constructed figure');
-  assert.equal(cueCount, 4, 'only mask, torso, and both boots receive depth cues');
+  assert.equal(cueCount, 3, 'mask, torso, and the boot batch receive depth cues');
+  assert.equal(representedCuePartCount, 4, 'the batched cue still represents both boots');
+  const boots = player.getObjectByName('Ardent/Wayfarer/Boots');
+  assert.ok(boots instanceof InstancedMesh);
+  assert.equal(boots.count, 2);
   assert.ok(cache.size < meshCount, 'geometry roles should be shared between parts');
   assert.equal(player.getObjectByName('Ardent/Wayfarer/LeftArmPivot')?.children.length, 1);
 
@@ -74,7 +80,11 @@ test('Wayfarer occlusion cues are depth-only clones with caller-owned resources'
   player.traverse((child) => {
     if (child instanceof Mesh && child.userData.occlusionCue === 'greater-depth-only') cues.push(child);
   });
-  assert.equal(cues.length, 4);
+  assert.equal(cues.length, 3);
+  assert.equal(cues.reduce(
+    (count, cue) => count + (cue instanceof InstancedMesh ? cue.count : 1),
+    0,
+  ), 4);
   for (const cue of cues) {
     const sourceName = cue.name.replace('/OcclusionCue', '');
     const source = player.getObjectByName(sourceName);

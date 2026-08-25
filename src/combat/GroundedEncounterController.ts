@@ -23,6 +23,9 @@ import {
   type GroundedEncounterDefinition,
   type GroundedEncounterSnapshot,
   type GroundedEncounterStep,
+  type GroundingPulseAttemptSnapshot,
+  type GroundingPulseAuthority,
+  type GroundingPulseIntent,
   type PlanarDirection,
   type PlanCombatThreatInput,
   type PlayerCombatIntent,
@@ -65,6 +68,10 @@ function direction(value: PlanarDirection): PlanarDirection {
 
 function distancePlanar(left: CombatVec3, right: CombatVec3): number {
   return Math.hypot(right.x - left.x, right.z - left.z);
+}
+
+function samePoint(left: CombatVec3, right: CombatVec3): boolean {
+  return left.x === right.x && left.y === right.y && left.z === right.z;
 }
 
 function containsHalfOpen(
@@ -115,10 +122,20 @@ function validateDefinition(definition: GroundedEncounterDefinition): void {
   if (definition.enemy.attack.acquire > definition.enemy.attack.cancelBeyond) {
     throw new RangeError("Enemy acquire range cannot exceed cancel range");
   }
+  if (
+    definition.enemy.grappleSocketHeight !== null
+    && (!Number.isFinite(definition.enemy.grappleSocketHeight)
+      || definition.enemy.grappleSocketHeight < 0)
+  ) {
+    throw new RangeError("Enemy grapple socket height must be null or finite and nonnegative");
+  }
   direction(definition.enemy.facing);
 }
 
 function socketDigest(definition: GroundedEncounterDefinition): string {
+  if (definition.enemy.grappleSocketHeight === null) {
+    throw new TypeError("An enemy without a grapple socket has no socket digest");
+  }
   const canonical = {
     id: `${definition.enemy.id}:ward`,
     encounterId: definition.id,
@@ -134,6 +151,24 @@ function socketDigest(definition: GroundedEncounterDefinition): string {
     windowLastUpdate: ENCOUNTER_TIMING.wardWindowLastUpdate,
   };
   return `combat-socket-v1:${hashString(JSON.stringify(canonical)).toString(16).padStart(8, "0")}`;
+}
+
+function validateGroundingPulseAuthority(
+  authority: GroundingPulseAuthority,
+): GroundingPulseAuthority {
+  if (!authority.sourceId.trim()) throw new TypeError("Grounding pulse source ID cannot be empty");
+  if (!authority.sourceDigest.trim()) {
+    throw new TypeError("Grounding pulse source digest cannot be empty");
+  }
+  if (!Number.isFinite(authority.radius) || authority.radius <= 0) {
+    throw new RangeError("Grounding pulse radius must be finite and positive");
+  }
+  return Object.freeze({
+    sourceId: authority.sourceId,
+    sourceDigest: authority.sourceDigest,
+    sourcePosition: point(authority.sourcePosition),
+    radius: authority.radius,
+  });
 }
 
 function strikeKey(intent: PlayerStrikeIntent): string {
@@ -182,17 +217,30 @@ export class GroundedEncounterController {
   private readonly resolvedStrikeKeys: string[] = [];
   private readonly resolvedStrikeKeySet = new Set<string>();
   private readonly definition: GroundedEncounterDefinition;
-  private readonly immutableSocketDigest: string;
+  private readonly immutableSocketDigest: string | null;
+  private readonly groundingPulseAuthority: GroundingPulseAuthority | null;
+  private groundingPulseAttemptId: number | null;
+  private groundingPulseSpent = false;
 
   constructor(
     definition: GroundedEncounterDefinition,
     persistedState: EncounterPersistentState | null = null,
+    groundingPulseAuthority: GroundingPulseAuthority | null = null,
   ) {
     validateDefinition(definition);
     this.definition = definition;
     this.position = point(definition.enemy.spawn);
     this.facing = direction(definition.enemy.facing);
-    this.immutableSocketDigest = socketDigest(definition);
+    this.immutableSocketDigest = definition.enemy.grappleSocketHeight === null
+      ? null
+      : socketDigest(definition);
+    this.groundingPulseAuthority = groundingPulseAuthority === null
+      ? null
+      : validateGroundingPulseAuthority(groundingPulseAuthority);
+    if (this.groundingPulseAuthority !== null && definition.enemy.grappleSocketHeight !== null) {
+      throw new TypeError("A warded encounter cannot also accept a Grounding Beacon pulse");
+    }
+    this.groundingPulseAttemptId = this.groundingPulseAuthority === null ? null : 1;
     if (persistedState !== null) this.loadPersistentState(persistedState);
   }
 
@@ -206,6 +254,7 @@ export class GroundedEncounterController {
       ? this.enemyContactThreat()
       : null;
     const combatSocket = this.combatSocket(resident);
+    const groundingPulseAttempt = this.groundingPulseAttemptSnapshot();
     return Object.freeze({
       encounterId: this.definition.id,
       definitionDigest: this.definition.digest,
@@ -222,6 +271,9 @@ export class GroundedEncounterController {
       enemy,
       enemyContact: contact,
       combatSocket,
+      ...(groundingPulseAttempt === null
+        ? {}
+        : { groundingPulseAttempt }),
       stateDigest: this.stateDigest(),
     });
   }
@@ -239,6 +291,10 @@ export class GroundedEncounterController {
         throw new RangeError("Every combat intent must belong to the planned fixed update");
       }
     }
+    const groundingPulse = input.groundingPulse ?? null;
+    if (groundingPulse !== null && fixedUpdate(groundingPulse.fixedUpdate) !== update) {
+      throw new RangeError("Grounding pulse intent must belong to the planned fixed update");
+    }
 
     const events: CombatEvent[] = [];
     this.lastCommittedFixedUpdate = update;
@@ -246,8 +302,12 @@ export class GroundedEncounterController {
 
     const resetIntent = intents.find((intent) => intent.kind === "player-zero-health-reset");
     if (resetIntent) {
+      if (groundingPulse !== null) {
+        throw new RangeError("A Grounding pulse cannot commit on an encounter reset update");
+      }
       const from = this.phase;
       this.resetState("Alert");
+      this.rearmGroundingPulseAttempt();
       if (from !== "Alert") {
         events.push(Object.freeze({
           ...eventBase(this.definition, update),
@@ -266,15 +326,15 @@ export class GroundedEncounterController {
     }
 
     if (!input.threat.resident) {
-      if (intents.length > 0) {
-        throw new RangeError("A nonresident encounter cannot accept combat intents");
+      if (intents.length > 0 || groundingPulse !== null) {
+        throw new RangeError("A nonresident encounter cannot accept combat or pulse intents");
       }
       return this.step(events, false);
     }
 
     if (input.threat.hitstopActive) {
-      if (intents.length > 0) {
-        throw new RangeError("Combat intents cannot start while encounter hitstop is active");
+      if (intents.length > 0 || groundingPulse !== null) {
+        throw new RangeError("Combat or pulse intents cannot start while encounter hitstop is active");
       }
       this.hitstopRemainingUpdates = Math.max(0, this.hitstopRemainingUpdates - 1);
       return this.step(events, true);
@@ -288,6 +348,13 @@ export class GroundedEncounterController {
         enemyId: this.definition.enemy.id,
       }));
       this.enterPhase("Alert", update, events);
+      transitioned = true;
+    }
+
+    // A validated world pulse owns the pre-phase slot: it resolves before
+    // contact, grapple interrupt, outgoing strikes, and enemy advancement.
+    if (groundingPulse !== null) {
+      this.commitGroundingPulse(input.threat, groundingPulse, update, events);
       transitioned = true;
     }
 
@@ -355,12 +422,16 @@ export class GroundedEncounterController {
       defeated: this.phase === "Defeated",
       quarantinedDigest: this.quarantinedDigest,
     });
+    const groundingPulseAttempt = this.groundingPulseAttemptSnapshot();
     return Object.freeze({
       encounterId: this.definition.id,
       definitionDigest: this.definition.digest,
       active: this.phase !== "Dormant" && this.phase !== "Defeated",
       enemy: this.enemySnapshot(),
       combatSocket: this.combatSocket(resident),
+      ...(groundingPulseAttempt === null
+        ? {}
+        : { groundingPulseAttempt }),
       hitstopRemainingUpdates: this.hitstopRemainingUpdates,
       persistence,
       stateDigest: this.stateDigest(),
@@ -379,6 +450,7 @@ export class GroundedEncounterController {
     const events: CombatEvent[] = [];
     const from = this.phase;
     this.resetState("Alert");
+    this.rearmGroundingPulseAttempt();
     if (from !== "Alert") {
       events.push(Object.freeze({
         ...eventBase(this.definition, validatedUpdate),
@@ -476,8 +548,11 @@ export class GroundedEncounterController {
   }
 
   private combatSocket(resident: boolean): CombatSocketDefinition | null {
+    const socketHeight = this.definition.enemy.grappleSocketHeight;
     if (
       !resident
+      || socketHeight === null
+      || this.immutableSocketDigest === null
       || this.phase !== "Telegraph"
       || this.phaseUpdate < ENCOUNTER_TIMING.wardWindowFirstUpdate
       || this.phaseUpdate > ENCOUNTER_TIMING.wardWindowLastUpdate
@@ -494,7 +569,7 @@ export class GroundedEncounterController {
       digest: this.immutableSocketDigest,
       socket: Object.freeze({
         x: this.position.x,
-        y: this.position.y + this.definition.enemy.grappleSocketHeight,
+        y: this.position.y + socketHeight,
         z: this.position.z,
       }),
       ownerChunk: Object.freeze({ ...this.definition.ownerChunk }),
@@ -516,6 +591,77 @@ export class GroundedEncounterController {
       activeUpdate: 2 as const,
       volume: createEnemyStrikeHitVolume(this.position, this.facing),
     });
+  }
+
+  private commitGroundingPulse(
+    threat: CombatThreatSnapshot,
+    intent: GroundingPulseIntent,
+    update: number,
+    events: CombatEvent[],
+  ): void {
+    const authority = this.groundingPulseAuthority;
+    const attemptId = this.groundingPulseAttemptId;
+    const plannedAttempt = threat.groundingPulseAttempt;
+    if (authority === null || attemptId === null || plannedAttempt === undefined) {
+      throw new RangeError("This encounter does not accept a Grounding Beacon pulse");
+    }
+    if (!Number.isSafeInteger(intent.attemptId) || intent.attemptId < 1) {
+      throw new RangeError("Grounding pulse attempt ID must be a positive safe integer");
+    }
+    if (
+      intent.attemptId !== attemptId
+      || plannedAttempt.attemptId !== attemptId
+      || plannedAttempt.spent !== this.groundingPulseSpent
+    ) {
+      throw new RangeError("Grounding pulse attempt does not match current encounter attempt truth");
+    }
+    if (this.groundingPulseSpent) {
+      throw new RangeError("Grounding pulse was already spent for this encounter attempt");
+    }
+    if (
+      intent.sourceId !== authority.sourceId
+      || intent.sourceDigest !== authority.sourceDigest
+      || intent.radius !== authority.radius
+      || !samePoint(intent.sourcePosition, authority.sourcePosition)
+    ) {
+      throw new RangeError("Grounding pulse source does not match immutable Beacon authority");
+    }
+    if (
+      intent.targetId !== this.definition.enemy.id
+      || intent.targetDigest !== this.definition.digest
+      || threat.enemy.id !== this.definition.enemy.id
+    ) {
+      throw new RangeError("Grounding pulse target does not match immutable encounter truth");
+    }
+    if (
+      (threat.enemy.phase !== "Approach" && threat.enemy.phase !== "Telegraph")
+      || threat.enemy.phase !== this.phase
+      || threat.enemyContact !== null
+      || threat.combatSocket !== null
+    ) {
+      throw new RangeError("Grounding pulse is legal only during an unwarded Approach or Telegraph");
+    }
+    if (distancePlanar(authority.sourcePosition, this.position) > authority.radius) {
+      throw new RangeError("Grounding pulse target is outside the authored Beacon radius");
+    }
+
+    const health = this.health;
+    const targetPosition = point(this.position);
+    this.groundingPulseSpent = true;
+    events.push(Object.freeze({
+      ...eventBase(this.definition, update),
+      kind: "grounding-pulse" as const,
+      attemptId,
+      sourceId: authority.sourceId,
+      sourceDigest: authority.sourceDigest,
+      sourcePosition: point(authority.sourcePosition),
+      radius: authority.radius,
+      targetId: this.definition.enemy.id,
+      targetPosition,
+      healthBefore: health,
+      healthAfter: health,
+    }));
+    this.enterPhase("Staggered", update, events);
   }
 
   private isContactUpdate(): boolean {
@@ -603,7 +749,7 @@ export class GroundedEncounterController {
       }));
       return "missed";
     }
-    if (this.phase === "Telegraph") {
+    if (this.phase === "Telegraph" && this.definition.enemy.grappleSocketHeight !== null) {
       events.push(Object.freeze({
         ...eventBase(this.definition, update),
         kind: "ward-block" as const,
@@ -613,7 +759,10 @@ export class GroundedEncounterController {
       }));
       return "blocked";
     }
-    if (!VULNERABLE_PHASES.has(this.phase)) {
+    if (
+      !VULNERABLE_PHASES.has(this.phase)
+      && !(this.phase === "Telegraph" && this.definition.enemy.grappleSocketHeight === null)
+    ) {
       events.push(Object.freeze({
         ...eventBase(this.definition, update),
         kind: "player-strike-miss" as const,
@@ -804,6 +953,29 @@ export class GroundedEncounterController {
     this.persistenceStatus = "fresh";
   }
 
+  private groundingPulseAttemptSnapshot(): GroundingPulseAttemptSnapshot | null {
+    const authority = this.groundingPulseAuthority;
+    const attemptId = this.groundingPulseAttemptId;
+    if (authority === null || attemptId === null) return null;
+    return Object.freeze({
+      sourceId: authority.sourceId,
+      sourceDigest: authority.sourceDigest,
+      sourcePosition: point(authority.sourcePosition),
+      radius: authority.radius,
+      attemptId,
+      spent: this.groundingPulseSpent,
+    });
+  }
+
+  private rearmGroundingPulseAttempt(): void {
+    if (this.groundingPulseAuthority === null || this.groundingPulseAttemptId === null) return;
+    if (this.groundingPulseAttemptId >= Number.MAX_SAFE_INTEGER) {
+      throw new RangeError("Grounding pulse attempt ID exhausted the safe integer range");
+    }
+    this.groundingPulseAttemptId += 1;
+    this.groundingPulseSpent = false;
+  }
+
   private canonicalizeDefeatedState(
     terminalPosition: CombatVec3,
     terminalFacing: PlanarDirection,
@@ -887,18 +1059,21 @@ export class GroundedEncounterController {
 
   private validateThreat(threat: CombatThreatSnapshot): void {
     fixedUpdate(threat.fixedUpdate);
+    const pulseAttempt = this.groundingPulseAttemptSnapshot();
     if (
       threat.encounterId !== this.definition.id
       || threat.definitionDigest !== this.definition.digest
       || threat.stateDigest !== this.stateDigest()
       || threat.hitstopRemainingUpdates !== this.hitstopRemainingUpdates
       || threat.hitstopActive !== (this.hitstopRemainingUpdates > 0)
+      || JSON.stringify(threat.groundingPulseAttempt ?? null) !== JSON.stringify(pulseAttempt)
     ) {
       throw new RangeError("Combat threat is stale or belongs to another encounter definition");
     }
   }
 
   private stateDigest(): string {
+    const groundingPulseAttempt = this.groundingPulseAttemptSnapshot();
     const durable = {
       encounterId: this.definition.id,
       definitionDigest: this.definition.digest,
@@ -909,6 +1084,7 @@ export class GroundedEncounterController {
       health: this.health,
       persistenceStatus: this.persistenceStatus,
       quarantinedDigest: this.quarantinedDigest,
+      ...(groundingPulseAttempt === null ? {} : { groundingPulseAttempt }),
     };
     const canonical = this.phase === "Defeated"
       ? durable

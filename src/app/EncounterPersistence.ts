@@ -8,6 +8,30 @@ function finiteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function hasValidDefeatedTransform(
+  record: Readonly<Record<string, unknown>>,
+  definition: GroundedEncounterDefinition,
+): boolean {
+  const x = record.defeatPositionX;
+  const y = record.defeatPositionY;
+  const z = record.defeatPositionZ;
+  const facingX = record.defeatFacingX;
+  const facingZ = record.defeatFacingZ;
+  if (
+    !finiteNumber(x)
+    || !finiteNumber(y)
+    || !finiteNumber(z)
+    || !finiteNumber(facingX)
+    || !finiteNumber(facingZ)
+  ) return false;
+  return y === definition.floorY
+    && x >= definition.bodyCenterBounds.min.x
+    && x < definition.bodyCenterBounds.max.x
+    && z >= definition.bodyCenterBounds.min.z
+    && z < definition.bodyCenterBounds.max.z
+    && Math.abs(Math.hypot(facingX, facingZ) - 1) <= 1e-9;
+}
+
 export function encounterStateKey(encounterId: string): string {
   if (!encounterId.trim()) throw new TypeError('Encounter ID cannot be empty');
   return `encounter:${encounterId}`;
@@ -35,11 +59,9 @@ export function readEncounterPersistentState(
     stored.defeatFacingX,
     stored.defeatFacingZ,
   ];
-  if (
-    stored.defeated
-      ? !transform.every(finiteNumber)
-      : !transform.every((value) => value === null)
-  ) {
+  if (stored.defeated
+    ? !hasValidDefeatedTransform(stored, definition)
+    : !transform.every((value) => value === null)) {
     return null;
   }
   return Object.freeze({

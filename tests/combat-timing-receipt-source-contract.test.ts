@@ -8,7 +8,7 @@ const ledgerSource = readFileSync(new URL('../src/perf/CombatReceiptLedger.ts', 
 
 test('encounterUpdate is the sum of plan and commit work, excluding player action work', () => {
   const planStart = appSource.indexOf('const encounterPlanStartedAt = performance.now()');
-  const plan = appSource.indexOf('this.currentCombatThreat = this.encounter.planThreat(', planStart);
+  const plan = appSource.indexOf('const encounterPlan = this.encounterCoordinator.plan({', planStart);
   const planEnd = appSource.indexOf(
     'const encounterPlanMilliseconds = performance.now() - encounterPlanStartedAt',
     plan,
@@ -16,7 +16,7 @@ test('encounterUpdate is the sum of plan and commit work, excluding player actio
   const actionStart = appSource.indexOf('const actionStartedAt = performance.now()', planEnd);
   const actionUpdate = appSource.indexOf('this.actionSnapshot = this.action.update(', actionStart);
   const commitStart = appSource.indexOf('const encounterCommitStartedAt = performance.now()', actionUpdate);
-  const commit = appSource.indexOf('const encounterStep = this.encounter.commit(', commitStart);
+  const commit = appSource.indexOf('const encounterStep = this.encounterCoordinator.commit({', commitStart);
   const commitEnd = appSource.indexOf(
     'const encounterCommitMilliseconds = performance.now() - encounterCommitStartedAt',
     commit,

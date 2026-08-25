@@ -582,6 +582,7 @@ const EVENT_KINDS = Object.freeze([
   "enemy-damaged",
   "ward-block",
   "grapple-interrupt",
+  "grounding-pulse",
   "enemy-defeated",
   "encounter-reset",
   "persistence-quarantined",
@@ -1554,6 +1555,19 @@ function cloneCombatEvent(
       }
       break;
     }
+    case "grounding-pulse":
+      if (event.attemptId < 1) throw new RangeError("Grounding pulse attempt ID must be positive");
+      nonNegativeInteger("Grounding pulse attempt ID", event.attemptId);
+      nonEmpty("Grounding pulse source ID", event.sourceId);
+      nonEmpty("Grounding pulse source digest", event.sourceDigest);
+      clonePoint("Grounding pulse source position", event.sourcePosition);
+      if (finite("Grounding pulse radius", event.radius) <= 0) {
+        throw new RangeError("Grounding pulse radius must be positive");
+      }
+      validateEnemyId(receipt, event.targetId, "Grounding pulse target event");
+      clonePoint("Grounding pulse target position", event.targetPosition);
+      validateHealthDelta("Grounding pulse event", event.healthBefore, event.healthAfter, false);
+      break;
     case "enemy-defeated":
       validateEnemyId(receipt, event.enemyId, "Enemy defeated event");
       break;

@@ -26,6 +26,7 @@ import {
   getRetrievalSpanTerrainCell,
 } from "./retrievalSpan.ts";
 import { getEncounterDefinitionsForChunk } from "./cinderRoadEncounter.ts";
+import { getArchiveFirstNightDefinitionsForChunk } from "./archiveFirstNight.ts";
 import type {
   ChunkCoord,
   ChunkData,
@@ -342,6 +343,13 @@ export function generateChunk(
     }
   }
 
+  const archiveFirstNight = getArchiveFirstNightDefinitionsForChunk(coord);
+  const archiveFirstNightDefinitions = Object.freeze([
+    ...archiveFirstNight.wardEmbers,
+    ...archiveFirstNight.archiveThresholds,
+    ...archiveFirstNight.firstNights,
+  ]);
+
   return Object.freeze({
     seed,
     coord: Object.freeze({ ...coord }),
@@ -355,7 +363,11 @@ export function generateChunk(
     landmarks: getLandmarksForChunk(seed, coord),
     grappleAnchors: getGrappleAnchorsForChunk(coord),
     recoveryVolumes: getRecoveryVolumesForChunk(coord),
-    encounters: getEncounterDefinitionsForChunk(coord),
+    encounters: Object.freeze([
+      ...getEncounterDefinitionsForChunk(coord),
+      ...archiveFirstNight.firstNights,
+    ]),
+    archiveFirstNightDefinitions,
   });
 }
 

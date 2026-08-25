@@ -106,7 +106,7 @@ export class GrappleAnchorView {
     this.mesh = new InstancedMesh(geometry, material, this.capacity);
     this.mesh.name = 'Ardent/GrappleAnchorBatch';
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
+    this.mesh.frustumCulled = true;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.userData.strictVoxel = true;
@@ -233,6 +233,7 @@ export class GrappleAnchorView {
     this.mesh.count = used;
     this.mesh.visible = used > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (used > 0) this.mesh.computeBoundingSphere();
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.userData.usedInstances = used;
     this.mesh.userData.anchorIds = ordered.map((anchor) => anchor.id);

@@ -1,4 +1,5 @@
 import type { GroundedEncounterDefinition } from "../combat/types.ts";
+import type { ArchiveFirstNightDefinition } from "./archiveFirstNight.ts";
 
 export const VOXEL_MATERIAL_ROLES = [
   "bedrock",
@@ -173,6 +174,8 @@ export interface ChunkData {
   readonly recoveryVolumes: readonly RecoveryVolumeDefinition[];
   /** Combat encounter facts are uniquely chunk-owned, frozen, and renderer-free. */
   readonly encounters: readonly GroundedEncounterDefinition[];
+  /** Slice 3A pickup, Threshold, and First Night facts, each owned exactly once. */
+  readonly archiveFirstNightDefinitions: readonly ArchiveFirstNightDefinition[];
 }
 
 export interface VoxelSample {

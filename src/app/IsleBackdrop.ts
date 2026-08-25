@@ -9,7 +9,7 @@ import {
 
 export interface IsleBackdrop {
   readonly group: Group;
-  update(timeSeconds: number): void;
+  update(timeSeconds: number, emissiveScale?: number): void;
   dispose(): void;
 }
 
@@ -52,8 +52,9 @@ export function createIsleBackdrop(scene: Scene): IsleBackdrop {
 
   return {
     group,
-    update(timeSeconds: number) {
-      waterMaterial.emissiveIntensity = 0.22 + Math.sin(timeSeconds * 0.28) * 0.025;
+    update(timeSeconds: number, emissiveScale = 1) {
+      const scale = Number.isFinite(emissiveScale) ? Math.max(0, emissiveScale) : 1;
+      waterMaterial.emissiveIntensity = (0.22 + Math.sin(timeSeconds * 0.28) * 0.025) * scale;
     },
     dispose() {
       scene.remove(group);

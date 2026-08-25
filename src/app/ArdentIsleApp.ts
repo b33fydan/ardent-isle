@@ -36,6 +36,7 @@ import {
 } from '../player/PlayerView.ts';
 import {
   ARDENT_PALETTE,
+  ArchiveLoopView,
   CuboidGeometryCache,
   GrappleAnchorView,
   GrappleTetherView,
@@ -54,14 +55,21 @@ import {
 import {
   DEFAULT_WORLD_SEED,
   CINDER_ROAD_ENCOUNTER,
+  ARCHIVE_THRESHOLD_DEFINITION,
+  FIRST_NIGHT_DEFINITION,
+  WARD_EMBER_DEFINITION,
   LANDMARKS,
   RETRIEVAL_SPAN,
   WorldStateStore,
   chunkKey,
+  containsPointInArchiveThreshold,
   createTraversalWorldAdapter,
+  getGroundingBeaconPositionForCell,
   sampleVoxel,
+  sampleWorldCell,
   worldToChunk,
 } from '../world/index.ts';
+import { hashString } from '../world/hash.ts';
 import {
   resolveGrappleCameraAnchor,
   resolveGroundedRouteCameraAnchor,
@@ -69,17 +77,22 @@ import {
 import {
   CINDER_COURT_CAMERA,
   ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
+  FIRST_NIGHT_CAMERA,
+  hasCombatCameraOwnership,
   resolveCombatCameraAnchor,
   resolveEnemyDamagedCameraImpulse,
 } from '../camera/CombatCameraComposition.ts';
 import { resolveMajorLandmarkCameraAnchor } from '../camera/LandmarkCameraComposition.ts';
 import {
   createPlayerStrikeHitVolume,
-  GroundedEncounterController,
+  Slice3EncounterCoordinator,
   type CombatEvent,
   type CombatThreatSnapshot,
   type EnemyPhase,
+  type GroundedEncounterDefinition,
   type GroundedEncounterSnapshot,
+  type Slice3EncounterKind,
+  type Slice3EncounterLifecycle,
 } from '../combat/index.ts';
 import { GameLoop } from './GameLoop.ts';
 import { createIsleBackdrop } from './IsleBackdrop.ts';
@@ -92,6 +105,38 @@ import {
   readEncounterPersistentState,
   writeEncounterPersistentState,
 } from './EncounterPersistence.ts';
+import {
+  loadArchiveFirstNightPersistentState,
+  writeArchiveFirstNightPersistentState,
+  type ArchiveFirstNightLoadResult,
+  type ArchiveFirstNightPersistentState,
+} from './ArchiveFirstNightPersistence.ts';
+import {
+  ArchiveFirstNightController,
+  CLEAN_ARCHIVE_FIRST_NIGHT_STATE,
+  type ArchiveFirstNightEvent,
+  type ArchiveFirstNightSnapshot,
+  type ArchiveFirstNightState,
+  type ArchiveFirstNightWorldQueries,
+  type ArchiveInteractionPlan,
+  type ArchiveResidentFactEvidence,
+  type HigherPriorityAction,
+  type InteractionBufferClearReason,
+} from '../archive/ArchiveFirstNightController.ts';
+import {
+  inspectResidentArchiveFirstNightDefinition,
+  type LiveArchiveFirstNightEvidence,
+} from './ArchiveFirstNightResidentEvidence.ts';
+import { resolveCyclePresentation } from './CyclePresentation.ts';
+import { ArchiveOwnerReloadTracker } from './ArchiveOwnerReloadTracker.ts';
+import {
+  FIRST_NIGHT_PULSE_CHIP_COUNTS,
+  resolveCombatChipActiveLimit,
+} from './CombatChipPresentationBudget.ts';
+import {
+  ArchiveLoopReceiptLedger,
+  resolveArchiveReceiptRenderedAtMs,
+} from '../perf/ArchiveLoopReceiptLedger.ts';
 import { ImmutableVoxelOccupancyCache } from './ImmutableWorldQueryCache.ts';
 import { resolveGrappleReceiptPhases } from './GrappleReceiptPhases.ts';
 import {
@@ -143,8 +188,11 @@ export class ArdentIsleApp {
   private readonly traversalWorld = createTraversalWorldAdapter(DEFAULT_WORLD_SEED);
   private readonly grappleReceipts = new GrappleReceiptLedger();
   private readonly combatReceipts = new CombatReceiptLedger();
+  private readonly archiveReceipts = new ArchiveLoopReceiptLedger(createArchivePageSessionId());
+  private readonly archiveOwnerReloadTracker = new ArchiveOwnerReloadTracker();
   private readonly grappleEvidenceCache = new GrappleResidentEvidenceCache();
   private readonly encounterEvidenceCache = new EncounterResidentEvidenceCache();
+  private readonly firstNightEncounterEvidenceCache = new EncounterResidentEvidenceCache();
   private readonly grapplePresentationFrames = new GrapplePresentationFrameCache();
   private readonly voxelOccupancy = new ImmutableVoxelOccupancyCache(
     (x, y, z) => sampleVoxel(DEFAULT_WORLD_SEED, x, y, z)?.solid ?? false,
@@ -154,8 +202,10 @@ export class ArdentIsleApp {
   private readonly anchorView: GrappleAnchorView;
   private readonly tetherView: GrappleTetherView;
   private readonly enemyView: GroundedEnemyView;
+  private readonly archiveView: ArchiveLoopView;
   private readonly grappleAudio = new GrappleAudio();
-  private readonly encounter: GroundedEncounterController;
+  private readonly encounterCoordinator: Slice3EncounterCoordinator;
+  private readonly archiveController: ArchiveFirstNightController;
   private readonly camera = new IsoFollowCamera();
   private readonly input = new Input();
   private readonly loop: GameLoop;
@@ -199,9 +249,30 @@ export class ArdentIsleApp {
   private currentCombatThreat!: CombatThreatSnapshot;
   private combatPresentation!: CombatPresentationFrame;
   private combatEvents: readonly CombatEvent[] = Object.freeze([]);
+  private currentEncounterKind: Slice3EncounterKind | null = null;
+  private currentEncounterDefinition: GroundedEncounterDefinition | null = null;
+  private currentEncounterResident = false;
+  private encounterLifecycle: Slice3EncounterLifecycle = 'cinder';
+  private archiveSnapshot!: ArchiveFirstNightSnapshot;
+  private archiveEvents: readonly ArchiveFirstNightEvent[] = Object.freeze([]);
+  private currentArchivePlan: ArchiveInteractionPlan | null = null;
+  private readonly archivePersistenceLoad: ArchiveFirstNightLoadResult;
+  private lastArchiveEvent: ArchiveFirstNightEvent | null = null;
+  private archiveFactEvidence: Readonly<{
+    wardEmber: LiveArchiveFirstNightEvidence;
+    archiveThreshold: LiveArchiveFirstNightEvidence;
+    firstNight: LiveArchiveFirstNightEvidence;
+    revision: number;
+  }> | null = null;
+  private archivePulsePresentationUpdates = 0;
+  private archiveBackdropEmissiveScale = 1;
+  private archiveReturnBoundaryRecorded = false;
+  private archiveContinuityCursor = 0;
   private previousEnemyPhase: EnemyPhase = 'Dormant';
   private activeCombatReceiptId: string | null = null;
+  private activeCombatDefinition: GroundedEncounterDefinition | null = null;
   private defeatedCombatReceiptId: string | null = null;
+  private defeatedCombatDefinition: GroundedEncounterDefinition | null = null;
   private lastCombatResidentIntegrity: CombatReceiptResidentIntegritySnapshot | null = null;
   private lastCombatStateDigest: string | null = null;
   private combatReloadAwaitingResident = false;
@@ -267,17 +338,30 @@ export class ArdentIsleApp {
     this.world = new WorldView(DEFAULT_WORLD_SEED, this.materials.voxel);
     this.scene.add(this.world);
     this.stateStore = restoreWorldState();
-    this.encounter = new GroundedEncounterController(
-      CINDER_ROAD_ENCOUNTER,
-      readEncounterPersistentState(this.stateStore, CINDER_ROAD_ENCOUNTER),
-    );
-    this.encounterSnapshot = this.encounter.snapshot(false);
-    this.currentCombatThreat = this.encounter.planThreat({
-      fixedUpdate: 0,
-      playerPosition: { x: 0.5, y: 0, z: 0.5 },
-      playerActionState: 'Grounded',
-      resident: false,
+    this.archivePersistenceLoad = loadArchiveFirstNightPersistentState(this.stateStore);
+    const archiveInitialState = this.archivePersistenceLoad.state === null
+      ? CLEAN_ARCHIVE_FIRST_NIGHT_STATE
+      : archiveControllerState(this.archivePersistenceLoad.state);
+    this.archiveController = new ArchiveFirstNightController(archiveInitialState);
+    this.archiveSnapshot = this.archiveController.snapshot();
+    if (this.archivePersistenceLoad.status === 'migrated') persistWorldState(this.stateStore);
+    const cinderPersistence = readEncounterPersistentState(this.stateStore, CINDER_ROAD_ENCOUNTER);
+    const firstNightPersistence = readEncounterPersistentState(this.stateStore, FIRST_NIGHT_DEFINITION);
+    this.encounterCoordinator = new Slice3EncounterCoordinator({
+      cinderPersistence,
+      firstNightPersistence,
+      archiveState: this.archivePersistenceLoad.status === 'quarantined'
+        ? null
+        : archivePersistentState(this.archiveSnapshot),
     });
+    this.encounterLifecycle = this.encounterCoordinator.snapshot().lifecycle;
+    const encounterSeed = this.encounterCoordinator.presentationSeed();
+    this.encounterSnapshot = encounterSeed.snapshot;
+    this.currentCombatThreat = threatFromEncounterSnapshot(
+      encounterSeed.snapshot,
+      0,
+      false,
+    );
     this.combatPresentation = resolveCombatPresentationFrame(
       this.currentCombatThreat,
       this.encounterSnapshot,
@@ -315,6 +399,8 @@ export class ArdentIsleApp {
     this.scene.add(this.tetherView.object);
     this.enemyView = new GroundedEnemyView(this.materials.voxel);
     this.scene.add(this.enemyView.object);
+    this.archiveView = new ArchiveLoopView(this.materials.voxel);
+    this.scene.add(this.archiveView.object);
     this.motor.onFootstep((position) => {
       this.chips.burst({ origin: position, role: 'moss', seed: Math.floor(this.elapsedSeconds * 1000), count: 3, force: 0.8 });
     });
@@ -327,6 +413,7 @@ export class ArdentIsleApp {
     this.enterButton.addEventListener('click', () => this.startPlaying());
     this.enterButton.addEventListener('click', () => this.grappleAudio.unlock());
     window.addEventListener('resize', this.resize);
+    window.addEventListener('pagehide', this.onPageHide);
 
     this.loop = new GameLoop(
       (fixedSeconds) => this.update(fixedSeconds),
@@ -350,6 +437,7 @@ export class ArdentIsleApp {
           transitions: this.world.getTransitionLedger(),
           grapple: this.grappleReceipts.getLedger(),
           combat,
+          archive: this.archiveReceipts.getLedger(),
           grapplePerformance: {
             status: targetQuery && grappleUpdate ? 'measured' : 'pending',
             targetQuery,
@@ -385,6 +473,12 @@ export class ArdentIsleApp {
   }
 
   startPlaying(): void {
+    if (this.archivePersistenceLoad.status === 'quarantined') {
+      this.mode = 'error';
+      this.enterButton.disabled = true;
+      this.enterButton.textContent = 'Archive state quarantined — clear this save to restart';
+      return;
+    }
     this.wantsToPlay = true;
     if (!this.world.readyForPlay) return;
     this.mode = 'exploring';
@@ -401,12 +495,14 @@ export class ArdentIsleApp {
     this.reduceCameraMotionControl.removeEventListener('change', this.onAccessibilityChange);
     this.muteControl.removeEventListener('change', this.onAccessibilityChange);
     window.removeEventListener('resize', this.resize);
+    window.removeEventListener('pagehide', this.onPageHide);
     this.world.dispose();
     this.player.dispose();
     this.chips.dispose();
     this.anchorView.dispose();
     this.tetherView.dispose();
     this.enemyView.dispose();
+    this.archiveView.dispose();
     this.grappleAudio.dispose();
     this.geometryCache.dispose();
     this.materials.dispose();
@@ -428,15 +524,23 @@ export class ArdentIsleApp {
     if (this.outgoingCombatCameraImpulseUpdates > 0) {
       this.outgoingCombatCameraImpulseUpdates -= 1;
     }
+    this.world.setPrewarmSuspended(this.chips.activeCount > 0);
     this.world.update(this.motor.position.x, this.motor.position.z);
     const worldTimingSamples = this.world.consumeRuntimeTimingSamples();
     if (this.world.readyForPlay) {
-      this.enterButton.disabled = false;
-      this.enterButton.textContent = 'Enter the isle';
-      if (this.wantsToPlay && this.mode !== 'exploring') this.startPlaying();
+      if (this.archivePersistenceLoad.status === 'quarantined') {
+        this.mode = 'error';
+        this.enterButton.disabled = true;
+        this.enterButton.textContent = 'Archive state quarantined — clear this save to restart';
+      } else {
+        this.enterButton.disabled = false;
+        this.enterButton.textContent = 'Enter the isle';
+        if (this.wantsToPlay && this.mode !== 'exploring') this.startPlaying();
+      }
     }
 
     if (this.mode === 'exploring') {
+      let shouldPersistWorldState = false;
       this.currentInput = this.input.sample();
       if (
         this.currentInput.source !== 'none'
@@ -445,23 +549,53 @@ export class ArdentIsleApp {
         this.lastActiveInputSource = this.currentInput.source;
         this.updateAccessibilityCopy();
       }
-      const encounterResident = this.getLiveEncounterEvidence().definition !== null;
+      const cinderEvidence = this.getLiveEncounterEvidence(CINDER_ROAD_ENCOUNTER);
+      const firstNightEvidence = this.getLiveEncounterEvidence(FIRST_NIGHT_DEFINITION);
       const encounterPlanStartedAt = performance.now();
-      this.currentCombatThreat = this.encounter.planThreat({
+      const encounterPlan = this.encounterCoordinator.plan({
         fixedUpdate: this.fixedUpdateIndex,
+        archiveState: archivePersistentState(this.archiveSnapshot),
         playerPosition: this.motor.position,
         playerActionState: this.actionSnapshot.state,
-        resident: encounterResident,
+        lockedGrappleTargetId: this.actionSnapshot.lockedTargetId,
+        cinderEvidence: cinderEvidence.definition,
+        firstNightEvidence: firstNightEvidence.definition,
       });
       const encounterPlanMilliseconds = performance.now() - encounterPlanStartedAt;
+      const archiveWorld = this.createArchiveWorldQueries();
+      const inputClearReason = this.input.consumeInteractionBufferClearReason();
+      const archiveClearReason: InteractionBufferClearReason | null = document.hidden
+        ? 'page-suspended'
+        : inputClearReason;
+      const archiveActivityBeforePlan = this.perf.getActivityTotals();
+      const archivePlanStartedAt = performance.now();
+      this.currentArchivePlan = this.archiveController.plan({
+        fixedUpdate: this.fixedUpdateIndex,
+        interact: this.currentInput.interact,
+        inputSource: this.currentInput.source,
+        playerPosition: this.motor.position,
+        world: archiveWorld,
+        clearBuffer: archiveClearReason,
+      });
+      const interactionQueryMilliseconds = performance.now() - archivePlanStartedAt;
+      const archivePulseStartedAt = performance.now();
+      const groundingPulse = this.archiveController.planGroundingPulse({
+        fixedUpdate: this.fixedUpdateIndex,
+        threat: encounterPlan.actionFrame.kind === 'inert'
+          ? null
+          : encounterPlan.actionFrame.threat,
+      });
+      const archivePulseMilliseconds = performance.now() - archivePulseStartedAt;
+      const archiveActivityAfterPlan = this.perf.getActivityTotals();
       const actionStateBeforeUpdate = this.actionSnapshot.state;
       const activityBefore = this.perf.getActivityTotals();
       this.currentTargetQueryMilliseconds.length = 0;
       const actionStartedAt = performance.now();
-      this.actionSnapshot = this.action.update(this.currentInput, fixedSeconds, {
-        threat: this.currentCombatThreat,
-        courtResetPoint: CINDER_ROAD_ENCOUNTER.reset,
-      });
+      this.actionSnapshot = this.action.update(
+        this.currentInput,
+        fixedSeconds,
+        encounterPlan.actionFrame,
+      );
       const actionMilliseconds = performance.now() - actionStartedAt;
       this.perf.record('actionUpdate', actionMilliseconds);
       const grappleWorkRan = (
@@ -473,40 +607,100 @@ export class ArdentIsleApp {
       );
       if (grappleWorkRan) this.perf.record('grappleUpdate', actionMilliseconds);
       const encounterCommitStartedAt = performance.now();
-      const encounterStep = this.encounter.commit({
-        threat: this.currentCombatThreat,
+      const encounterStep = this.encounterCoordinator.commit({
+        plan: encounterPlan,
         playerPosition: this.motor.position,
         intents: this.actionSnapshot.combatIntents,
+        groundingPulse,
       });
       const encounterCommitMilliseconds = performance.now() - encounterCommitStartedAt;
       const encounterMilliseconds = encounterPlanMilliseconds + encounterCommitMilliseconds;
       this.perf.record('encounterUpdate', encounterMilliseconds);
       const activityAfter = this.perf.getActivityTotals();
-      this.encounterSnapshot = encounterStep.snapshot;
       this.combatEvents = encounterStep.events;
-      this.combatPresentation = resolveCombatPresentationFrame(
-        this.currentCombatThreat,
-        this.encounterSnapshot,
-        this.combatEvents,
-      );
-      this.lastCombatEvent = encounterStep.events.at(-1) ?? this.lastCombatEvent;
-      if (encounterStep.events.some((event) => event.kind === 'enemy-defeated')) {
-        writeEncounterPersistentState(this.stateStore, this.encounter.exportPersistentState());
-        persistWorldState(this.stateStore);
+      this.encounterLifecycle = encounterStep.lifecycle;
+      this.currentEncounterKind = encounterStep.presentation?.kind ?? null;
+      this.currentEncounterDefinition = encounterStep.presentation?.definition ?? null;
+      this.currentEncounterResident = this.currentEncounterKind === 'cinder'
+        ? cinderEvidence.definition !== null
+        : this.currentEncounterKind === 'first-night'
+          ? firstNightEvidence.definition !== null
+          : false;
+      if (encounterStep.presentation !== null) {
+        this.encounterSnapshot = encounterStep.presentation.snapshot;
+        this.currentCombatThreat = encounterPlan.actionFrame.kind === 'encounter'
+          ? encounterPlan.actionFrame.threat
+          : threatFromEncounterSnapshot(
+              encounterStep.presentation.snapshot,
+              this.fixedUpdateIndex,
+              this.currentEncounterResident,
+            );
+        this.combatPresentation = resolveCombatPresentationFrame(
+          this.currentCombatThreat,
+          this.encounterSnapshot,
+          this.combatEvents,
+        );
       }
-      this.updateCombatEncounterReceipt(actionMilliseconds, encounterMilliseconds, {
-        targetQueryMilliseconds: [...this.currentTargetQueryMilliseconds],
-        grappleWorkRan,
-        worldTimingSamples,
-        collision: {
-          queries: activityAfter.collisionQueries - activityBefore.collisionQueries,
-          corrections: activityAfter.collisionCorrections - activityBefore.collisionCorrections,
-          milliseconds: activityAfter.collisionMilliseconds - activityBefore.collisionMilliseconds,
+      this.lastCombatEvent = encounterStep.events.at(-1) ?? this.lastCombatEvent;
+      if (encounterStep.terminalPersistentState !== null) {
+        writeEncounterPersistentState(this.stateStore, encounterStep.terminalPersistentState);
+        shouldPersistWorldState = true;
+      }
+      const encounterTruth = this.encounterCoordinator.snapshot();
+      const archiveActivityBeforeCommit = this.perf.getActivityTotals();
+      const archiveCommitStartedAt = performance.now();
+      const archiveStep = this.archiveController.commit({
+        plan: this.currentArchivePlan,
+        postPlayerPosition: this.motor.position,
+        action: {
+          beforeState: actionStateBeforeUpdate,
+          afterState: this.actionSnapshot.state,
+          startedAction: resolveHigherPriorityAction(
+            this.currentInput,
+            actionStateBeforeUpdate,
+            this.actionSnapshot.state,
+          ),
+          lockedGrappleTargetId: this.actionSnapshot.lockedTargetId,
         },
+        cycle: {
+          playableExploration: true,
+          inputEnabled: true,
+          visibleTerrainComplete: this.world.readyForPlay,
+          pageSuspended: document.hidden,
+        },
+        outcomes: {
+          cinder: {
+            id: CINDER_ROAD_ENCOUNTER.id,
+            digest: CINDER_ROAD_ENCOUNTER.digest,
+            state: encounterTruth.cinderTerminalPersistence === null ? 'pending' : 'defeated',
+            durable: encounterTruth.cinderTerminalPersistence !== null,
+          },
+          firstNight: {
+            id: FIRST_NIGHT_DEFINITION.id,
+            digest: FIRST_NIGHT_DEFINITION.digest,
+            state: encounterTruth.firstNightTerminalPersistence === null ? 'pending' : 'defeated',
+            durable: encounterTruth.firstNightTerminalPersistence !== null,
+          },
+        },
+        world: archiveWorld,
       });
-      this.updateGrappleAttemptReceipt();
-      this.updateCombatPresentationEvents();
-      this.updateGrapplePresentationEvents();
+      const archiveCommitMilliseconds = performance.now() - archiveCommitStartedAt;
+      const archiveLoopMilliseconds = interactionQueryMilliseconds
+        + archivePulseMilliseconds
+        + archiveCommitMilliseconds;
+      this.perf.record('interactionQuery', interactionQueryMilliseconds);
+      this.perf.record('archiveLoopUpdate', archiveLoopMilliseconds);
+      const archiveActivityAfterCommit = this.perf.getActivityTotals();
+      this.archiveSnapshot = archiveStep.snapshot;
+      this.archiveEvents = archiveStep.events;
+      this.lastArchiveEvent = archiveStep.events.at(-1) ?? this.lastArchiveEvent;
+      if (this.archivePersistenceLoad.status !== 'quarantined') {
+        writeArchiveFirstNightPersistentState(
+          this.stateStore,
+          archivePersistentState(this.archiveSnapshot),
+        );
+        if (archiveStep.events.some(isDurableArchiveEvent)) shouldPersistWorldState = true;
+      }
       const currentChunk = chunkKey(worldToChunk(
         Math.floor(this.motor.position.x),
         Math.floor(this.motor.position.z),
@@ -536,8 +730,57 @@ export class ArdentIsleApp {
           lastChunk: currentChunk,
           crossings: this.crossedBoundaries,
         });
-        persistWorldState(this.stateStore);
+        shouldPersistWorldState = true;
       }
+      const persistenceIssue = shouldPersistWorldState
+        ? persistWorldState(this.stateStore)
+        : null;
+      const archiveReceiptStatusBeforePresentation = this.archiveReceipts.getStatus();
+      this.updateArchivePresentationEvents();
+      const archiveReceiptOpenedThisUpdate = archiveReceiptStatusBeforePresentation === 'idle'
+        && this.archiveReceipts.getStatus() !== 'idle';
+      this.updateArchiveLoopReceiptMeasurements({
+        openedThisUpdate: archiveReceiptOpenedThisUpdate,
+        interactionQueryMilliseconds,
+        archiveLoopMilliseconds,
+        encounterMilliseconds,
+        worldTimingSamples,
+        collision: {
+          queries: (
+            archiveActivityAfterPlan.collisionQueries - archiveActivityBeforePlan.collisionQueries
+          ) + (
+            archiveActivityAfterCommit.collisionQueries - archiveActivityBeforeCommit.collisionQueries
+          ),
+          corrections: (
+            archiveActivityAfterPlan.collisionCorrections - archiveActivityBeforePlan.collisionCorrections
+          ) + (
+            archiveActivityAfterCommit.collisionCorrections - archiveActivityBeforeCommit.collisionCorrections
+          ),
+          milliseconds: (
+            archiveActivityAfterPlan.collisionMilliseconds - archiveActivityBeforePlan.collisionMilliseconds
+          ) + (
+            archiveActivityAfterCommit.collisionMilliseconds - archiveActivityBeforeCommit.collisionMilliseconds
+          ),
+        },
+        persistenceIssue,
+      });
+      this.updateCombatEncounterReceipt(
+        encounterStep.selectedDefinition,
+        actionMilliseconds,
+        encounterMilliseconds,
+        {
+        targetQueryMilliseconds: [...this.currentTargetQueryMilliseconds],
+        grappleWorkRan,
+        worldTimingSamples,
+        collision: {
+          queries: activityAfter.collisionQueries - activityBefore.collisionQueries,
+          corrections: activityAfter.collisionCorrections - activityBefore.collisionCorrections,
+          milliseconds: activityAfter.collisionMilliseconds - activityBefore.collisionMilliseconds,
+        },
+      });
+      this.updateGrappleAttemptReceipt();
+      this.updateCombatPresentationEvents();
+      this.updateGrapplePresentationEvents();
     }
 
     const facingRadians = Math.atan2(-this.motor.facing.x, -this.motor.facing.y);
@@ -549,9 +792,10 @@ export class ArdentIsleApp {
       actionProgress: this.resolvePlayerActionProgress(),
       attackStep: this.actionSnapshot.attackStepIndex ?? undefined,
       playerHealth: this.actionSnapshot.health,
-      combatActive: this.encounterSnapshot.active,
+      combatActive: this.currentEncounterResident && this.encounterSnapshot.active,
     });
     this.chips.update(fixedSeconds);
+    this.world.setPrewarmSuspended(this.chips.activeCount > 0);
     const grappleFrame = this.grapplePresentationFrames.resolve(
       this.actionSnapshot,
       this.combatInterruptLatchTarget,
@@ -568,7 +812,7 @@ export class ArdentIsleApp {
       elapsedSeconds: this.elapsedSeconds,
     });
     this.updateTetherView();
-    if (this.getLiveEncounterEvidence().definition !== null) {
+    if (this.currentEncounterResident && this.currentEncounterDefinition !== null) {
       // The same pre-commit ward fact drove target selection this update. Use
       // it for the enemy ward too, so Telegraph 6/35 never presents a target
       // one update earlier or later than action/tether truth.
@@ -577,11 +821,13 @@ export class ArdentIsleApp {
         this.combatPresentation.combatSocket,
         this.combatPresentation.enemy,
         this.enemyDamageReadabilityUpdates,
+        this.currentEncounterKind === 'first-night' ? 'ash-prowler' : 'watcher',
       );
     } else {
       this.enemyView.clear();
     }
-    this.backdrop.update(this.elapsedSeconds);
+    this.updateArchivePresentation();
+    this.backdrop.update(this.elapsedSeconds, this.archiveBackdropEmissiveScale);
     const cameraAnchor = this.resolveCameraAnchor();
     const combatCameraActive = this.hasActiveCombatCameraOwnership();
     this.camera.update(
@@ -590,7 +836,11 @@ export class ArdentIsleApp {
       this.motor.velocity,
       fixedSeconds,
       combatCameraActive || this.actionSnapshot.state !== 'Grounded' ? 'damped' : 'direct',
-      combatCameraActive ? CINDER_COURT_CAMERA.yawOffsetDegrees : 0,
+      combatCameraActive
+        ? this.currentEncounterKind === 'first-night'
+          ? FIRST_NIGHT_CAMERA.yawOffsetDegrees
+          : CINDER_COURT_CAMERA.yawOffsetDegrees
+        : 0,
     );
   }
 
@@ -607,22 +857,59 @@ export class ArdentIsleApp {
     this.lastRenderAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
     this.motor.getInterpolated(alpha, this.interpolatedPosition);
     this.player.position.copy(this.interpolatedPosition);
+    this.updateArchiveView(this.interpolatedPosition);
     this.camera.present(this.interpolatedPosition, this.lastRenderAlpha);
     this.lighting.follow(this.camera.focus);
     this.playerNdc.copy(this.interpolatedPosition).project(this.camera.camera);
     const renderSubmitStartedAt = performance.now();
     this.renderer.render(this.scene, this.camera.camera);
-    const renderSubmitMilliseconds = performance.now() - renderSubmitStartedAt;
+    const renderSubmittedAtMs = performance.now();
+    const renderSubmitMilliseconds = renderSubmittedAtMs - renderSubmitStartedAt;
+    const archiveReceiptRenderedAtMs = resolveArchiveReceiptRenderedAtMs(
+      nowMs,
+      renderSubmittedAtMs,
+    );
     this.perf.record('renderSubmit', renderSubmitMilliseconds);
+    const archiveReceiptStatus = this.archiveReceipts.getStatus();
+    if (archiveReceiptStatus === 'tracking' || archiveReceiptStatus === 'settling') {
+      this.archiveReceipts.recordTiming({
+        fixedUpdate: this.fixedUpdateIndex,
+        timestampMs: archiveReceiptRenderedAtMs,
+        name: 'renderSubmit',
+        milliseconds: renderSubmitMilliseconds,
+      });
+    }
     this.world.noteRenderedFrame(this.toTransitionPlayer(this.motor.position), nowMs);
     this.grappleReceipts.noteRenderedFrame(nowMs, this.actionSnapshot.state === 'Grounded');
     this.combatReceipts.noteRenderedFrame(
       nowMs,
       this.encounterSnapshot.enemy.defeated
         && this.actionSnapshot.state === 'Grounded'
-        && this.getLiveEncounterEvidence().definition !== null,
+        && this.currentEncounterResident,
       renderSubmitMilliseconds,
     );
+    if (
+      this.archiveReceipts.getStatus() === 'tracking'
+      && !this.archiveReceipts.hasFrozenFirstDawn()
+      && this.archiveSnapshot.cyclePhase === 'first-dawn'
+      && this.archiveSnapshot.phaseUpdate === 240
+    ) {
+      this.archiveReceipts.markFirstDawnFrozen({
+        fixedUpdate: this.fixedUpdateIndex,
+        timestampMs: archiveReceiptRenderedAtMs,
+        phaseUpdate: this.archiveSnapshot.phaseUpdate,
+        stateDigest: archiveStateDigest(this.archiveSnapshot),
+      });
+    }
+    this.archiveReceipts.noteRenderedFrame({
+      timestampMs: archiveReceiptRenderedAtMs,
+      stable: this.mode === 'exploring'
+        && this.world.readyForPlay
+        && this.actionSnapshot.state === 'Grounded'
+        && this.archiveSnapshot.cyclePhase === 'first-dawn'
+        && this.archiveSnapshot.phaseUpdate === 240,
+      stateDigest: archiveStateDigest(this.archiveSnapshot),
+    });
     this.frameCounter += 1;
 
     if (this.frameCounter % 20 === 0) {
@@ -704,14 +991,444 @@ export class ArdentIsleApp {
     return this.getLiveGrappleEvidence().index;
   }
 
-  private getLiveEncounterEvidence(): ReturnType<EncounterResidentEvidenceCache['get']> {
-    return this.encounterEvidenceCache.get(
+  private getLiveEncounterEvidence(
+    expected: GroundedEncounterDefinition = CINDER_ROAD_ENCOUNTER,
+  ): ReturnType<EncounterResidentEvidenceCache['get']> {
+    const cache = expected.id === FIRST_NIGHT_DEFINITION.id
+      ? this.firstNightEncounterEvidenceCache
+      : this.encounterEvidenceCache;
+    return cache.get(
       this.world.getEncounterEvidenceRevision(),
       () => inspectResidentEncounters(
         this.world.getResidentEncounterEvidence(),
         this.world.getStats().residentKeys,
+        expected,
       ),
+      expected,
     );
+  }
+
+  private getLiveArchiveFactEvidence(): NonNullable<ArdentIsleApp['archiveFactEvidence']> {
+    const revision = this.world.getArchiveFirstNightEvidenceRevision();
+    if (this.archiveFactEvidence?.revision === revision) return this.archiveFactEvidence;
+    const records = this.world.getResidentArchiveFirstNightEvidence();
+    const residentKeys = this.world.getStats().residentKeys;
+    this.archiveFactEvidence = Object.freeze({
+      wardEmber: inspectResidentArchiveFirstNightDefinition(
+        records,
+        residentKeys,
+        WARD_EMBER_DEFINITION,
+      ),
+      archiveThreshold: inspectResidentArchiveFirstNightDefinition(
+        records,
+        residentKeys,
+        ARCHIVE_THRESHOLD_DEFINITION,
+      ),
+      firstNight: inspectResidentArchiveFirstNightDefinition(
+        records,
+        residentKeys,
+        FIRST_NIGHT_DEFINITION,
+      ),
+      revision,
+    });
+    return this.archiveFactEvidence;
+  }
+
+  private createArchiveWorldQueries(): ArchiveFirstNightWorldQueries {
+    const evidence = this.getLiveArchiveFactEvidence();
+    const facts = Object.freeze({
+      'ward-ember': archiveResidentFacts(evidence.wardEmber.definition, 'ward-ember'),
+      'archive-threshold': archiveResidentFacts(evidence.archiveThreshold.definition, 'archive-threshold'),
+      'first-night': archiveResidentFacts(evidence.firstNight.definition, 'first-night'),
+    });
+    const queries: ArchiveFirstNightWorldQueries = {
+      residentFacts: (kind) => facts[kind],
+      supportHeightAt: (cell) => sampleWorldCell(DEFAULT_WORLD_SEED, cell.x, cell.z)?.height ?? null,
+      isClearAt: (position, radius) => this.terrainProbe.sampleSupport(position, radius).clear,
+      isRoadCell: (cell) => sampleWorldCell(DEFAULT_WORLD_SEED, cell.x, cell.z)?.path ?? false,
+      hasBlockerAt: (cell) => sampleWorldCell(DEFAULT_WORLD_SEED, cell.x, cell.z)?.blocker != null,
+      hasLandmarkAt: (cell) => sampleWorldCell(DEFAULT_WORLD_SEED, cell.x, cell.z)?.landmarkId != null,
+    };
+    return Object.freeze(queries);
+  }
+
+  private updateArchivePresentation(): void {
+    if (this.archivePulsePresentationUpdates > 0) this.archivePulsePresentationUpdates -= 1;
+
+    const cycle = resolveCyclePresentation({
+      phase: this.archiveSnapshot.cyclePhase,
+      phaseUpdate: this.archiveSnapshot.phaseUpdate,
+    });
+    if (this.scene.background instanceof Color) this.scene.background.set(cycle.background);
+    this.lighting.fog.color.set(cycle.fog);
+    this.lighting.key.color.set(cycle.keyColor);
+    this.lighting.key.intensity = cycle.keyIntensity;
+    this.lighting.fill.color.set(cycle.fillColor);
+    this.lighting.fill.intensity = cycle.fillIntensity;
+    this.lighting.ambient.intensity = cycle.ambientIntensity;
+    this.archiveBackdropEmissiveScale = cycle.backdropEmissiveScale;
+
+    const instruction = archiveInstruction(this.archiveSnapshot, this.motor.position);
+    if (instruction !== null) {
+      this.grapplePrompt.textContent = instruction;
+      this.grapplePrompt.dataset.state = 'visible';
+    }
+  }
+
+  private updateArchiveView(playerPosition: Readonly<Vector3>): void {
+    const facts = this.getLiveArchiveFactEvidence();
+    const beaconPosition = this.archiveSnapshot.beaconCell === null
+      ? null
+      : getGroundingBeaconPositionForCell(this.archiveSnapshot.beaconCell);
+    const preview = this.archiveSnapshot.previewTarget?.kind === 'beacon-cell'
+      ? Object.freeze({
+          position: this.archiveSnapshot.previewTarget.position,
+          valid: this.archiveSnapshot.previewTarget.eligible,
+        })
+      : null;
+    this.archiveView.update({
+      wardEmber: {
+        visible: this.archiveSnapshot.resourceState === 'available'
+          && facts.wardEmber.definition !== null,
+        position: WARD_EMBER_DEFINITION.position,
+      },
+      carried: {
+        visible: this.archiveSnapshot.resourceState === 'carried',
+        playerPosition,
+        playerFacing: {
+          x: this.actionSnapshot.facing.x,
+          z: this.actionSnapshot.facing.z,
+        },
+      },
+      preview,
+      beacon: beaconPosition === null ? null : { position: beaconPosition },
+      pulse: beaconPosition === null || this.archivePulsePresentationUpdates <= 0
+        ? null
+        : {
+            position: beaconPosition,
+            progress: 1 - this.archivePulsePresentationUpdates / 24,
+        },
+    });
+  }
+
+  private updateArchivePresentationEvents(): void {
+    const nowMs = performance.now();
+    const stateDigest = archiveStateDigest(this.archiveSnapshot);
+
+    this.openArchiveReceiptForAvailableWardEmber(nowMs, stateDigest);
+
+    for (const event of this.archiveEvents) {
+      const cueToken = `${event.type}:${event.fixedUpdate}`;
+      if (event.type === 'ward-ember-collected') {
+        this.grappleAudio.playArchive('collect', cueToken);
+        this.grappleAudio.playArchive('dusk', cueToken);
+        this.chips.burst({
+          origin: this.tetherEnd.set(
+            WARD_EMBER_DEFINITION.position.x,
+            WARD_EMBER_DEFINITION.position.y,
+            WARD_EMBER_DEFINITION.position.z,
+          ),
+          role: 'beacon',
+          seed: event.fixedUpdate,
+          count: 14,
+          force: 1.55,
+        });
+      } else if (event.type === 'beacon-placed') {
+        this.grappleAudio.playArchive('placement', cueToken);
+        this.chips.burst({
+          origin: this.tetherEnd.set(event.position.x, event.position.y, event.position.z),
+          role: 'beacon',
+          seed: event.fixedUpdate,
+          count: 18,
+          force: 1.75,
+        });
+      } else if (event.type === 'cycle-phase-changed' && event.to === 'night') {
+        this.grappleAudio.playArchive('night-threat', cueToken);
+      } else if (event.type === 'cycle-phase-changed' && event.to === 'first-dawn') {
+        this.grappleAudio.playArchive('first-dawn', cueToken);
+      }
+
+      const receiptStatus = this.archiveReceipts.getStatus();
+      if (receiptStatus !== 'tracking' && receiptStatus !== 'settling') continue;
+      if (event.type === 'resource-changed') {
+        this.archiveReceipts.recordTransition({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          kind: 'resource',
+          before: event.from,
+          after: event.to,
+          detail: event.cause,
+        });
+      } else if (event.type === 'ward-ember-collected') {
+        this.archiveReceipts.recordInput({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          source: event.source === 'gamepad' ? 'gamepad' : 'keyboard',
+          edges: this.currentInput.interact,
+          targetId: event.targetId,
+          result: 'accepted',
+          reason: null,
+        });
+        this.archiveReceipts.recordAction({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          kind: 'collect',
+          sourceId: event.source,
+          targetId: event.targetId,
+          result: 'carried',
+        });
+        this.archiveReceipts.recordBoundary({
+          stage: 'collect',
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          stateDigest,
+          chunks: archiveChunkSnapshot(this.world),
+        });
+      } else if (event.type === 'beacon-placed') {
+        this.archiveReceipts.recordInput({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          source: event.source === 'gamepad' ? 'gamepad' : 'keyboard',
+          edges: this.currentInput.interact,
+          targetId: event.beaconId,
+          result: 'accepted',
+          reason: null,
+        });
+        this.archiveReceipts.recordAction({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          kind: 'place',
+          sourceId: WARD_EMBER_DEFINITION.id,
+          targetId: event.beaconId,
+          result: `${event.cell.x}:${event.cell.z}`,
+        });
+        this.archiveReceipts.recordTransition({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          kind: 'placement',
+          before: 'unplaced',
+          after: `${event.cell.x}:${event.cell.z}`,
+          detail: event.beaconId,
+        });
+        this.archiveReceipts.recordBoundary({
+          stage: 'place',
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          stateDigest,
+          chunks: archiveChunkSnapshot(this.world),
+        });
+      } else if (event.type === 'interaction-rejected') {
+        if (event.source === 'keyboard' || event.source === 'gamepad') {
+          this.archiveReceipts.recordInput({
+            fixedUpdate: event.fixedUpdate,
+            timestampMs: nowMs,
+            source: event.source,
+            edges: this.currentInput.interact,
+            targetId: event.targetKey,
+            result: 'rejected',
+            reason: event.reason,
+          });
+        }
+      } else if (event.type === 'cycle-phase-changed') {
+        this.archiveReceipts.recordTransition({
+          fixedUpdate: event.fixedUpdate,
+          timestampMs: nowMs,
+          kind: event.to === 'first-dawn' ? 'night-outcome' : 'cycle',
+          before: event.from,
+          after: event.to,
+          detail: event.cause,
+        });
+        if (event.to === 'night' || event.to === 'first-dawn') {
+          this.archiveReceipts.recordBoundary({
+            stage: event.to === 'night' ? 'night' : 'first-dawn',
+            fixedUpdate: event.fixedUpdate,
+            timestampMs: nowMs,
+            stateDigest,
+            chunks: archiveChunkSnapshot(this.world),
+          });
+        }
+      }
+    }
+
+    const receiptStatus = this.archiveReceipts.getStatus();
+    if (receiptStatus === 'tracking' || receiptStatus === 'settling') {
+      this.archiveReceipts.recordConservation(
+        this.fixedUpdateIndex,
+        nowMs,
+        archiveConservation(this.archiveSnapshot),
+      );
+      if (
+        !this.archiveReturnBoundaryRecorded
+        && this.archiveSnapshot.resourceState === 'carried'
+        && containsPointInArchiveThreshold(this.motor.position)
+      ) {
+        this.archiveReceipts.recordBoundary({
+          stage: 'return',
+          fixedUpdate: this.fixedUpdateIndex,
+          timestampMs: nowMs,
+          stateDigest,
+          chunks: archiveChunkSnapshot(this.world),
+        });
+        this.archiveReturnBoundaryRecorded = true;
+      }
+    }
+  }
+
+  private openArchiveReceiptForAvailableWardEmber(nowMs: number, stateDigest: string): void {
+    if (
+      this.archiveReceipts.getStatus() !== 'idle'
+      || this.archiveSnapshot.resourceState !== 'available'
+    ) return;
+    const facts = this.getLiveArchiveFactEvidence();
+    const evidence = facts.wardEmber;
+    const integrity = evidence.integrity;
+    const issues = Object.entries(integrity)
+      .filter(([key, value]) => key !== 'inspectedRecordCount' && value !== 0)
+      .map(([key, value]) => `${key}:${value}`);
+    if (evidence.definition === null || issues.length > 0) return;
+    this.archiveReceipts.beginAtWardEmberReveal({
+      fixedUpdate: this.fixedUpdateIndex,
+      timestampMs: nowMs,
+      stateDigest,
+      wardEmberFact: {
+        id: WARD_EMBER_DEFINITION.id,
+        digest: WARD_EMBER_DEFINITION.digest,
+        owner: WARD_EMBER_DEFINITION.ownerChunk,
+        residentRevision: facts.revision,
+        valid: true,
+        validationIssues: issues,
+      },
+      conservation: archiveConservation(this.archiveSnapshot),
+    });
+    this.archiveReceipts.recordBoundary({
+      stage: 'reveal',
+      fixedUpdate: this.fixedUpdateIndex,
+      timestampMs: nowMs,
+      stateDigest,
+      chunks: archiveChunkSnapshot(this.world),
+    });
+    this.archiveReceipts.recordFact(archiveReceiptFact(
+      ARCHIVE_THRESHOLD_DEFINITION,
+      facts.archiveThreshold,
+      facts.revision,
+    ));
+    this.archiveReceipts.recordFact(archiveReceiptFact(
+      FIRST_NIGHT_DEFINITION,
+      facts.firstNight,
+      facts.revision,
+    ));
+  }
+
+  private updateArchiveLoopReceiptMeasurements(evidence: Readonly<{
+    openedThisUpdate: boolean;
+    interactionQueryMilliseconds: number;
+    archiveLoopMilliseconds: number;
+    encounterMilliseconds: number;
+    worldTimingSamples: readonly WorldViewRuntimeTimingSample[];
+    collision: Readonly<{
+      queries: number;
+      corrections: number;
+      milliseconds: number;
+    }>;
+    persistenceIssue: string | null;
+  }>): void {
+    const status = this.archiveReceipts.getStatus();
+    if (status !== 'tracking' && status !== 'settling') return;
+    const timestampMs = performance.now();
+
+    for (const sample of [
+      { name: 'interactionQuery' as const, milliseconds: evidence.interactionQueryMilliseconds },
+      { name: 'archiveLoopUpdate' as const, milliseconds: evidence.archiveLoopMilliseconds },
+      { name: 'encounterUpdate' as const, milliseconds: evidence.encounterMilliseconds },
+      ...evidence.worldTimingSamples.map((sample) => ({
+        name: sample.name,
+        milliseconds: sample.milliseconds,
+      })),
+      ...(evidence.collision.queries > 0 || evidence.collision.milliseconds > 0
+        ? [{ name: 'collision' as const, milliseconds: evidence.collision.milliseconds }]
+        : []),
+    ]) {
+      this.archiveReceipts.recordTiming({
+        fixedUpdate: this.fixedUpdateIndex,
+        timestampMs,
+        name: sample.name,
+        milliseconds: sample.milliseconds,
+      });
+    }
+
+    if (
+      evidence.openedThisUpdate
+      || this.archiveEvents.length > 0
+      || this.fixedUpdateIndex % 60 === 0
+    ) {
+      const performance = this.perf.snapshot();
+      const streaming = this.world.getStats();
+      this.archiveReceipts.recordResources({
+        fixedUpdate: this.fixedUpdateIndex,
+        timestampMs,
+        fps: performance.fps,
+        frameP95Ms: performance.frameMs.p95,
+        framesOver25Ms: performance.framesOver25Ms,
+        rendererCalls: performance.renderer.calls,
+        triangles: performance.renderer.triangles,
+        geometries: performance.renderer.geometries,
+        textures: performance.renderer.textures,
+        sceneObjects: performance.scene.objects,
+        visibleInstances: performance.scene.usedInstances,
+        liveMaterials: performance.scene.uniqueMaterials,
+        activeChunks: streaming.activeChunks,
+        desiredChunks: streaming.desiredChunks,
+        residentChunks: streaming.residentChunks,
+        collisionQueries: evidence.collision.queries,
+        collisionCorrections: evidence.collision.corrections,
+      });
+    }
+
+    if (evidence.openedThisUpdate) {
+      this.archiveContinuityCursor = this.world.continuityFailures.length;
+    } else {
+      for (const failure of this.world.continuityFailures.slice(this.archiveContinuityCursor)) {
+        this.archiveReceipts.recordIssue({
+          fixedUpdate: this.fixedUpdateIndex,
+          timestampMs,
+          kind: 'runtime',
+          message: `world-continuity:${failure}`,
+        });
+      }
+      this.archiveContinuityCursor = this.world.continuityFailures.length;
+    }
+
+    if (evidence.persistenceIssue !== null) {
+      this.archiveReceipts.recordIssue({
+        fixedUpdate: this.fixedUpdateIndex,
+        timestampMs,
+        kind: 'persistence',
+        message: evidence.persistenceIssue,
+      });
+    }
+
+    const streaming = this.world.getStats();
+    const ownerReload = this.archiveOwnerReloadTracker.observe({
+      fixedUpdate: this.fixedUpdateIndex,
+      timestampMs,
+      resourceState: this.archiveSnapshot.resourceState,
+      ownerResident: streaming.residentKeys.includes(chunkKey(WARD_EMBER_DEFINITION.ownerChunk)),
+      stateDigest: archiveStateDigest(this.archiveSnapshot),
+    });
+    if (ownerReload !== null) {
+      this.archiveReceipts.recordOwnerReload({
+        ...ownerReload,
+        ownerId: WARD_EMBER_DEFINITION.id,
+      });
+      if (!ownerReload.equal) {
+        this.archiveReceipts.recordIssue({
+          fixedUpdate: ownerReload.fixedUpdate,
+          timestampMs: ownerReload.timestampMs,
+          kind: 'runtime',
+          message: 'ward-ember-owner-reload-state-digest-mismatch',
+        });
+      }
+    }
   }
 
   private updateTetherView(): void {
@@ -863,6 +1580,7 @@ export class ArdentIsleApp {
       'WASD / arrows to move',
       'J to strike',
       'K to dodge',
+      'E / A to interact',
       getGrapplePromptText('keyboard', this.accessibility.grappleMode),
       'F for fullscreen',
     ].join(' · ');
@@ -897,6 +1615,11 @@ export class ArdentIsleApp {
   }
 
   private updateCombatPresentationEvents(): void {
+    this.chips.setActiveLimit(resolveCombatChipActiveLimit({
+      encounterKind: this.currentEncounterKind,
+      pulsePresentationUpdates: this.archivePulsePresentationUpdates,
+      events: this.combatEvents,
+    }) ?? this.chips.capacity);
     if (this.actionSnapshot.state === 'Dodging' && this.previousActionState !== 'Dodging') {
       this.grappleAudio.playCombat('dodge', `dodge:${this.fixedUpdateIndex}`);
     }
@@ -910,6 +1633,48 @@ export class ArdentIsleApp {
       this.outgoingCombatCameraImpulseUpdates = outgoingImpulse.updates;
     }
     for (const event of this.combatEvents) {
+      if (event.kind === 'grounding-pulse') {
+        this.archivePulsePresentationUpdates = 24;
+        this.grappleAudio.playArchive(
+          'pulse',
+          `grounding-pulse:${event.encounterId}:${event.attemptId}`,
+        );
+        this.chips.burst({
+          origin: this.tetherEnd.set(
+            event.sourcePosition.x,
+            event.sourcePosition.y + 0.35,
+            event.sourcePosition.z,
+          ),
+          role: 'beacon',
+          seed: event.fixedUpdate,
+          count: FIRST_NIGHT_PULSE_CHIP_COUNTS.source,
+          force: 1.8,
+          baseLifetime: 0.62,
+        });
+        this.chips.burst({
+          origin: this.tetherEnd.set(
+            event.targetPosition.x,
+            event.targetPosition.y + 0.75,
+            event.targetPosition.z,
+          ),
+          role: 'saltFoam',
+          seed: event.fixedUpdate + event.attemptId,
+          count: FIRST_NIGHT_PULSE_CHIP_COUNTS.target,
+          force: 1.45,
+          baseLifetime: 0.5,
+        });
+        const receiptStatus = this.archiveReceipts.getStatus();
+        if (receiptStatus === 'tracking' || receiptStatus === 'settling') {
+          this.archiveReceipts.recordTransition({
+            fixedUpdate: event.fixedUpdate,
+            timestampMs: performance.now(),
+            kind: 'pulse',
+            before: `armed:${event.attemptId}`,
+            after: `spent:${event.attemptId}`,
+            detail: `${event.sourceId}->${event.targetId}`,
+          });
+        }
+      }
       if (event.kind === 'grapple-interrupt') {
         const socket = this.currentCombatThreat.combatSocket;
         if (
@@ -959,7 +1724,7 @@ export class ArdentIsleApp {
         this.chips.burst({
           origin: this.tetherEnd.set(
             this.encounterSnapshot.enemy.position.x,
-            this.encounterSnapshot.enemy.position.y + CINDER_ROAD_ENCOUNTER.enemy.grappleSocketHeight,
+            this.encounterSnapshot.enemy.position.y + CINDER_ROAD_ENCOUNTER.enemy.grappleSocketHeight!,
             this.encounterSnapshot.enemy.position.z,
           ),
           role: 'beacon',
@@ -1105,6 +1870,7 @@ export class ArdentIsleApp {
   }
 
   private updateCombatEncounterReceipt(
+    selectedDefinition: GroundedEncounterDefinition | null,
     actionMilliseconds: number,
     encounterMilliseconds: number,
     evidence: Readonly<{
@@ -1120,13 +1886,19 @@ export class ArdentIsleApp {
   ): void {
     const nowMs = performance.now();
     const aggro = this.combatEvents.find((event) => event.kind === 'encounter-aggro');
+    const expected = this.activeCombatDefinition
+      ?? (aggro ? selectedDefinition : null)
+      ?? this.defeatedCombatDefinition
+      ?? selectedDefinition;
+    if (expected === null) return;
     const input = captureCombatInput(this.currentInput);
-    const liveEvidence = this.getLiveEncounterEvidence();
+    const liveEvidence = this.getLiveEncounterEvidence(expected);
     const worldStats = this.world.getStats();
     const residentIntegrity = captureCombatResidentIntegrity(
       liveEvidence,
       worldStats,
       this.world.getEncounterEvidenceRevision(),
+      expected,
     );
     const chunkSnapshot = this.captureGrappleChunkSnapshot();
     if (aggro && this.activeCombatReceiptId === null) {
@@ -1136,10 +1908,10 @@ export class ArdentIsleApp {
         inputSource: input?.inputSource ?? this.lastActiveInputSource,
         edges: input?.edges ?? emptyCombatEdges(),
         encounter: {
-          id: CINDER_ROAD_ENCOUNTER.id,
-          digest: CINDER_ROAD_ENCOUNTER.digest,
-          enemyId: CINDER_ROAD_ENCOUNTER.enemy.id,
-          ownerChunk: CINDER_ROAD_ENCOUNTER.ownerChunk,
+          id: expected.id,
+          digest: expected.digest,
+          enemyId: expected.enemy.id,
+          ownerChunk: expected.ownerChunk,
         },
         aggroEvent: aggro,
         playerPhase: this.actionSnapshot.state,
@@ -1149,6 +1921,7 @@ export class ArdentIsleApp {
         chunkSnapshot,
         residentIntegrity,
       });
+      this.activeCombatDefinition = expected;
       this.previousEnemyPhase = this.encounterSnapshot.enemy.phase;
       this.combatContinuityCursor = this.world.continuityFailures.length;
     }
@@ -1162,6 +1935,7 @@ export class ArdentIsleApp {
       this.actionSnapshot.combatIntents,
       this.combatEvents,
       this.currentCombatThreat,
+      expected,
     );
     const inputHasEdge = input !== null && [
       input.edges.primary,
@@ -1265,11 +2039,23 @@ export class ArdentIsleApp {
         finalStateDigest: this.encounterSnapshot.stateDigest,
       });
       this.activeCombatReceiptId = null;
+      this.activeCombatDefinition = null;
       this.defeatedCombatReceiptId = id;
+      this.defeatedCombatDefinition = expected;
       this.combatReloadAwaitingResident = false;
       this.combatReloadEvidenceComplete = false;
+      const archiveReceiptStatus = this.archiveReceipts.getStatus();
+      if (archiveReceiptStatus === 'tracking' || archiveReceiptStatus === 'settling') {
+        this.archiveReceipts.recordCombatCrossReference({
+          encounter: expected.id === FIRST_NIGHT_DEFINITION.id ? 'first-night' : 'cinder',
+          encounterId: expected.id,
+          definitionDigest: expected.digest,
+          receiptId: id,
+          outcome: 'defeated',
+        });
+      }
+      this.updateCombatReloadEvidence(residentIntegrity, nowMs);
     }
-    this.updateCombatReloadEvidence(residentIntegrity, nowMs);
   }
 
   private updateCombatReloadEvidence(
@@ -1377,7 +2163,7 @@ export class ArdentIsleApp {
       `chips     ${this.chips.activeCount}`,
       `anchors   ${this.anchorView.activeCount}`,
       `tether    ${this.tetherView.activeCount}`,
-      `enemy     ${this.enemyView.activeCount} ${this.encounterSnapshot.enemy.phase}`,
+      `enemy     ${this.enemyView.activeCount} ${this.currentEncounterKind ?? 'none'} ${this.currentEncounterResident ? this.encounterSnapshot.enemy.phase : 'unloaded'}`,
       `health    ${this.actionSnapshot.health}/${this.actionSnapshot.maxHealth}`,
       `render dt ${(renderDelta * 1000).toFixed(2)} ms`,
     ].join('\n');
@@ -1480,6 +2266,7 @@ export class ArdentIsleApp {
         input: { ...this.currentInput.grapple },
         primaryInput: { ...this.currentInput.primary },
         dodgeInput: { ...this.currentInput.dodge },
+        interactInput: { ...this.currentInput.interact },
         source: this.currentInput.source,
         selectedAnchorId: presentedAnchorId,
         selectedTargetKind: presentedTarget?.kind ?? null,
@@ -1516,7 +2303,7 @@ export class ArdentIsleApp {
           : [],
       },
       combat: {
-        resident: this.getLiveEncounterEvidence().definition !== null,
+        resident: this.currentEncounterResident,
         encounterId: this.encounterSnapshot.encounterId,
         enemyId: this.combatPresentation.enemy.id,
         phase: this.combatPresentation.enemy.phase,
@@ -1541,6 +2328,55 @@ export class ArdentIsleApp {
         persistenceStatus: this.encounterSnapshot.persistence.status,
         stateDigest: this.encounterSnapshot.stateDigest,
         lastEvent: this.lastCombatEvent,
+      },
+      archive: {
+        resourceState: this.archiveSnapshot.resourceState,
+        interactionTarget: this.archiveSnapshot.previewTarget === null
+          ? null
+          : {
+              kind: this.archiveSnapshot.previewTarget.kind,
+              id: this.archiveSnapshot.previewTarget.id,
+              eligible: this.archiveSnapshot.previewTarget.eligible,
+              invalidReason: this.archiveSnapshot.previewTarget.invalidReason,
+              cell: this.archiveSnapshot.previewTarget.kind === 'beacon-cell'
+                ? { ...this.archiveSnapshot.previewTarget.cell }
+                : null,
+            },
+        carriedCount: this.archiveSnapshot.carriedCount,
+        previewCell: this.archiveSnapshot.previewTarget?.kind === 'beacon-cell'
+          ? { ...this.archiveSnapshot.previewTarget.cell }
+          : null,
+        beaconCell: this.archiveSnapshot.beaconCell === null
+          ? null
+          : { ...this.archiveSnapshot.beaconCell },
+        beaconPlaced: this.archiveSnapshot.beaconPlaced,
+        cyclePhase: this.archiveSnapshot.cyclePhase,
+        phaseUpdate: this.archiveSnapshot.phaseUpdate,
+        duskRemainingUpdates: archiveDuskRemainingUpdates(this.archiveSnapshot),
+        pulse: {
+          active: this.archivePulsePresentationUpdates > 0,
+          remainingPresentationUpdates: this.archivePulsePresentationUpdates,
+        },
+        encounterLifecycle: this.encounterLifecycle,
+        nightEnemy: this.currentEncounterKind === 'first-night' && this.currentEncounterResident
+          ? {
+              id: this.combatPresentation.enemy.id,
+              phase: this.combatPresentation.enemy.phase,
+            }
+          : null,
+        nightOutcome: this.archiveSnapshot.nightOutcome,
+        lastEvent: this.lastArchiveEvent === null
+          ? null
+          : {
+              type: this.lastArchiveEvent.type,
+              fixedUpdate: this.lastArchiveEvent.fixedUpdate,
+            },
+        persistence: {
+          status: this.archivePersistenceLoad.status,
+          errorCode: this.archivePersistenceLoad.error?.code ?? null,
+          issues: this.archivePersistenceLoad.error?.issues ?? [],
+        },
+        stateDigest: archiveStateDigest(this.archiveSnapshot),
       },
       world: {
         seed: stableSeedNumber(DEFAULT_WORLD_SEED),
@@ -1580,6 +2416,7 @@ export class ArdentIsleApp {
     this.world.cancelActiveTransition('debug-teleport', teleportedPlayer);
     this.lastChunkKey = chunkKey({ x: teleportedPlayer.chunkX, z: teleportedPlayer.chunkZ });
     this.camera.snap(this.resolveCameraAnchor(), this.motor.position);
+    this.world.setPrewarmSuspended(this.chips.activeCount > 0);
     this.world.update(worldX, worldZ);
   }
 
@@ -1615,9 +2452,10 @@ export class ArdentIsleApp {
     });
     const combatCamera = resolveCombatCameraAnchor({
       player: this.motor.position,
-      active: this.getLiveEncounterEvidence().definition !== null
-        && this.combatPresentation.enemy.phase !== 'Dormant'
-        && this.combatPresentation.enemy.phase !== 'Defeated',
+      active: this.hasActiveCombatCameraOwnership(),
+      profile: this.currentEncounterKind === 'first-night'
+        ? FIRST_NIGHT_CAMERA
+        : CINDER_COURT_CAMERA,
       impactDirection: this.outgoingCombatCameraImpulseUpdates > 0
         ? this.outgoingCombatCameraDirection
         : this.actionSnapshot.hitstunSourceId
@@ -1667,9 +2505,11 @@ export class ArdentIsleApp {
   }
 
   private hasActiveCombatCameraOwnership(): boolean {
-    return this.getLiveEncounterEvidence().definition !== null
-      && this.combatPresentation.enemy.phase !== 'Dormant'
-      && this.combatPresentation.enemy.phase !== 'Defeated';
+    return hasCombatCameraOwnership({
+      resident: this.currentEncounterResident,
+      enemyPhase: this.combatPresentation.enemy.phase,
+      playerActionState: this.actionSnapshot.state,
+    });
   }
 
   private async runTraversal(): Promise<Record<string, unknown>> {
@@ -1695,6 +2535,15 @@ export class ArdentIsleApp {
     this.camera.resize(window.innerWidth, window.innerHeight);
   };
 
+  private readonly onPageHide = (): void => {
+    if (this.archivePersistenceLoad.status === 'quarantined') return;
+    writeArchiveFirstNightPersistentState(
+      this.stateStore,
+      archivePersistentState(this.archiveSnapshot),
+    );
+    persistWorldState(this.stateStore);
+  };
+
   private async toggleFullscreen(): Promise<void> {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await this.shell.requestFullscreen();
@@ -1705,11 +2554,11 @@ function createShellMarkup(showPerf: boolean, accessibility: AccessibilitySettin
   return `
     <div class="intro" data-state="visible">
       <div class="intro-card">
-        <p class="eyebrow">The Unanswered Court · Slice 2B</p>
+        <p class="eyebrow">Archive Return · Slice 3A</p>
         <h1>Ardent<br />Isle</h1>
         <p class="intro-copy">The coast remembers two monuments. Nobody agrees which one was built first.</p>
         <button class="enter-button" id="enter-btn" type="button" disabled>Sounding the coast…</button>
-        <p class="controls-copy">WASD / arrows to move · J to strike · K to dodge · Hold Space to retrieve · F for fullscreen</p>
+        <p class="controls-copy">WASD / arrows to move · J to strike · K to dodge · E / A to interact · Hold Space to retrieve · F for fullscreen</p>
         <details class="accessibility-panel">
           <summary>Access</summary>
           <div class="accessibility-options" role="group" aria-label="Accessibility options">
@@ -1725,11 +2574,201 @@ function createShellMarkup(showPerf: boolean, accessibility: AccessibilitySettin
         <span class="location-label">Ardent Isle</span>
         <span class="location-name">The Unlit Road</span>
       </div>
-      <span class="world-mark">Grounded combat proof · one watcher</span>
+      <span class="world-mark">Return proof · one Ember · one Beacon · one Night</span>
       <span class="grapple-prompt" data-state="hidden">Hold Space / R2 to retrieve</span>
     </div>
     ${showPerf ? '<pre class="perf-panel" aria-label="Performance metrics"></pre>' : ''}
   `;
+}
+
+function archiveControllerState(
+  state: ArchiveFirstNightPersistentState,
+): ArchiveFirstNightState {
+  return Object.freeze({
+    resourceState: state.resourceState,
+    beaconPlaced: state.beaconPlaced,
+    beaconCellX: state.beaconCellX,
+    beaconCellZ: state.beaconCellZ,
+    cyclePhase: state.cyclePhase,
+    phaseUpdate: state.phaseUpdate,
+    nightOutcome: state.nightOutcome,
+  });
+}
+
+function archivePersistentState(
+  state: ArchiveFirstNightSnapshot,
+): ArchiveFirstNightPersistentState {
+  return Object.freeze({
+    version: 1 as const,
+    definitionDigest: 'archive-first-night-v1:cc69ab3d' as const,
+    resourceState: state.resourceState,
+    beaconPlaced: state.beaconPlaced,
+    beaconCellX: state.beaconCellX,
+    beaconCellZ: state.beaconCellZ,
+    cyclePhase: state.cyclePhase,
+    phaseUpdate: state.phaseUpdate,
+    nightOutcome: state.nightOutcome,
+  });
+}
+
+function archiveStateDigest(state: ArchiveFirstNightSnapshot): string {
+  const scalarState = archivePersistentState(state);
+  return `archive-state-v1:${hashString(JSON.stringify(scalarState)).toString(16).padStart(8, '0')}`;
+}
+
+function archiveConservation(state: ArchiveFirstNightSnapshot): Readonly<{
+  resourceState: ArchiveFirstNightSnapshot['resourceState'];
+  availableCount: number;
+  carriedCount: number;
+  spentCount: number;
+}> {
+  return Object.freeze({
+    resourceState: state.resourceState,
+    availableCount: state.resourceState === 'available' ? 1 : 0,
+    carriedCount: state.resourceState === 'carried' ? 1 : 0,
+    spentCount: state.resourceState === 'spent' ? 1 : 0,
+  });
+}
+
+function archiveChunkSnapshot(world: WorldView): Readonly<{
+  active: readonly string[];
+  desired: readonly string[];
+  resident: readonly string[];
+  continuityFailures: number;
+}> {
+  const stats = world.getStats();
+  return Object.freeze({
+    active: Object.freeze([...world.getActiveKeys()]),
+    desired: Object.freeze([...stats.desiredKeys]),
+    resident: Object.freeze([...stats.residentKeys]),
+    continuityFailures: world.continuityFailures.length,
+  });
+}
+
+function archiveReceiptFact(
+  expected: Readonly<{
+    id: string;
+    digest: string;
+    ownerChunk: Readonly<{ x: number; z: number }>;
+  }>,
+  evidence: LiveArchiveFirstNightEvidence,
+  revision: number,
+): Readonly<{
+  id: string;
+  digest: string;
+  owner: Readonly<{ x: number; z: number }>;
+  residentRevision: number;
+  valid: boolean;
+  validationIssues: readonly string[];
+}> {
+  const validationIssues = Object.entries(evidence.integrity)
+    .filter(([key, value]) => key !== 'inspectedRecordCount' && value !== 0)
+    .map(([key, value]) => `${key}:${value}`);
+  return Object.freeze({
+    id: expected.id,
+    digest: expected.digest,
+    owner: expected.ownerChunk,
+    residentRevision: revision,
+    valid: evidence.definition !== null,
+    validationIssues: Object.freeze(validationIssues),
+  });
+}
+
+function resolveHigherPriorityAction(
+  input: PlayerInputSnapshot,
+  beforeState: PlayerActionState,
+  afterState: PlayerActionState,
+): HigherPriorityAction | null {
+  if (afterState === 'Hitstun' && beforeState !== 'Hitstun') return 'forced-response';
+  if (input.dodge.pressed) return 'dodge';
+  if (input.primary.pressed) return 'primary';
+  if (input.grapple.pressed) return 'grapple';
+  return null;
+}
+
+function isDurableArchiveEvent(event: ArchiveFirstNightEvent): boolean {
+  return event.type === 'resource-changed'
+    || event.type === 'ward-ember-collected'
+    || event.type === 'beacon-placed'
+    || event.type === 'cycle-phase-changed';
+}
+
+function threatFromEncounterSnapshot(
+  snapshot: GroundedEncounterSnapshot,
+  fixedUpdate: number,
+  resident: boolean,
+): CombatThreatSnapshot {
+  return Object.freeze({
+    encounterId: snapshot.encounterId,
+    definitionDigest: snapshot.definitionDigest,
+    fixedUpdate,
+    resident,
+    entryEligible: snapshot.active,
+    hitstopActive: snapshot.hitstopRemainingUpdates > 0,
+    hitstopRemainingUpdates: snapshot.hitstopRemainingUpdates,
+    enemy: snapshot.enemy,
+    enemyContact: null,
+    combatSocket: snapshot.combatSocket,
+    ...(snapshot.groundingPulseAttempt === undefined
+      ? {}
+      : { groundingPulseAttempt: snapshot.groundingPulseAttempt }),
+    stateDigest: snapshot.stateDigest,
+  });
+}
+
+function createArchivePageSessionId(): string {
+  const origin = Number.isFinite(performance.timeOrigin) ? Math.floor(performance.timeOrigin) : Date.now();
+  return `archive-page:${origin.toString(36)}`;
+}
+
+function archiveResidentFacts(
+  definition: Readonly<{
+    id: string;
+    digest: string;
+    ownerChunk: Readonly<{ x: number; z: number }>;
+  }> | null,
+  kind: ArchiveResidentFactEvidence['kind'],
+): readonly ArchiveResidentFactEvidence[] {
+  if (definition === null) return Object.freeze([]);
+  return Object.freeze([Object.freeze({
+    kind,
+    id: definition.id,
+    digest: definition.digest,
+    ownerChunk: Object.freeze({ ...definition.ownerChunk }),
+    revisionValid: true,
+  })]);
+}
+
+function archiveInstruction(
+  snapshot: ArchiveFirstNightSnapshot,
+  player: Readonly<{ x: number; z: number }>,
+): string | null {
+  if (snapshot.cyclePhase === 'first-dawn') return 'First Dawn — the Beacon holds';
+  if (snapshot.cyclePhase === 'night') return 'Hold the Threshold';
+  if (snapshot.cyclePhase === 'dusk-arming') return 'The First Night approaches';
+  if (snapshot.resourceState === 'available' && snapshot.previewTarget?.kind === 'ward-ember') {
+    return 'E / A — take the Ward Ember';
+  }
+  if (snapshot.resourceState === 'carried') {
+    const distanceHome = Math.hypot(
+      player.x - ARCHIVE_THRESHOLD_DEFINITION.arrival.x,
+      player.z - ARCHIVE_THRESHOLD_DEFINITION.arrival.z,
+    );
+    if (distanceHome > 6) return 'Return across the Retrieval Span';
+    if (snapshot.previewTarget?.kind === 'beacon-cell') {
+      return snapshot.previewTarget.eligible
+        ? 'E / A — raise the Grounding Beacon'
+        : 'Move within the Threshold to choose a Beacon cell';
+    }
+    return 'Move within the Threshold to choose a Beacon cell';
+  }
+  return null;
+}
+
+function archiveDuskRemainingUpdates(snapshot: ArchiveFirstNightSnapshot): number {
+  if (snapshot.cyclePhase === 'dusk-return') return Math.max(0, 240 - snapshot.phaseUpdate);
+  if (snapshot.cyclePhase === 'dusk-arming') return Math.max(0, 480 - snapshot.phaseUpdate);
+  return 0;
 }
 
 function requireElement<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
@@ -1747,11 +2786,15 @@ function restoreWorldState(): WorldStateStore {
   }
 }
 
-function persistWorldState(store: WorldStateStore): void {
+function persistWorldState(store: WorldStateStore): string | null {
   try {
     localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(store.snapshot()));
-  } catch {
+    return null;
+  } catch (error) {
     // Storage is optional; scene-independent in-memory state remains authoritative.
+    return `local-storage-write:${error instanceof Error && error.message.trim()
+      ? error.message
+      : String(error)}`;
   }
 }
 
@@ -1785,6 +2828,7 @@ function idleInputSnapshot(): PlayerInputSnapshot {
     grapple: Object.freeze({ held: false, pressed: false, released: false, forcedRelease: 'none' }),
     primary: Object.freeze({ held: false, pressed: false, released: false }),
     dodge: Object.freeze({ held: false, pressed: false, released: false }),
+    interact: Object.freeze({ held: false, pressed: false, released: false }),
     source: 'none',
     gamepadConnected: false,
   });

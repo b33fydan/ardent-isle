@@ -1,5 +1,7 @@
 import {
   Group,
+  InstancedMesh,
+  Matrix4,
   MathUtils,
   Mesh,
   type MeshBasicMaterial,
@@ -133,13 +135,43 @@ export class PlayerView extends Group {
     this.#capeTails.right.position.z = 0.24;
     this.#motionRoot.add(this.#capeTails.left, this.#capeTails.right);
 
-    const footLeft = this.#part(options.material, 'basalt', [0.3, 0.18, 0.4], 'LeftBoot');
-    const footRight = this.#part(options.material, 'basalt', [0.3, 0.18, 0.4], 'RightBoot');
-    footLeft.position.set(-0.2, 0.12, -0.04);
-    footRight.position.set(0.2, 0.12, -0.04);
-    this.#motionRoot.add(footLeft, footRight);
-    this.#addOcclusionCue(footLeft, options.occlusionMaterial);
-    this.#addOcclusionCue(footRight, options.occlusionMaterial);
+    const boots = new InstancedMesh(
+      this.#cache.get('basalt', { lowerContact: true }),
+      options.material,
+      2,
+    );
+    boots.name = 'Ardent/Wayfarer/Boots';
+    boots.castShadow = true;
+    boots.receiveShadow = false;
+    boots.userData.paletteRole = 'basalt';
+    boots.userData.strictVoxel = true;
+    boots.userData.batchedPartCount = 2;
+    const bootMatrix = new Matrix4().makeScale(0.3, 0.18, 0.4);
+    bootMatrix.setPosition(-0.2, 0.12, -0.04);
+    boots.setMatrixAt(0, bootMatrix);
+    bootMatrix.setPosition(0.2, 0.12, -0.04);
+    boots.setMatrixAt(1, bootMatrix);
+    boots.instanceMatrix.needsUpdate = true;
+    boots.computeBoundingSphere();
+    this.#motionRoot.add(boots);
+
+    if (options.occlusionMaterial !== undefined) {
+      const bootCues = new InstancedMesh(boots.geometry, options.occlusionMaterial, 2);
+      bootCues.name = `${boots.name}/OcclusionCue`;
+      boots.getMatrixAt(0, bootMatrix);
+      bootCues.setMatrixAt(0, bootMatrix);
+      boots.getMatrixAt(1, bootMatrix);
+      bootCues.setMatrixAt(1, bootMatrix);
+      bootCues.instanceMatrix.needsUpdate = true;
+      bootCues.computeBoundingSphere();
+      bootCues.castShadow = false;
+      bootCues.receiveShadow = false;
+      bootCues.renderOrder = 1_000;
+      bootCues.userData.strictVoxel = true;
+      bootCues.userData.occlusionCue = 'greater-depth-only';
+      bootCues.userData.batchedPartCount = 2;
+      this.#motionRoot.add(bootCues);
+    }
   }
 
   update(deltaSeconds: number, pose: PlayerLocomotionPose): void {

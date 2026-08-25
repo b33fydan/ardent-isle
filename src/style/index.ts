@@ -6,3 +6,4 @@ export * from './VoxelChipPool.ts';
 export * from './GrappleTetherView.ts';
 export * from './GrappleAnchorView.ts';
 export * from './GroundedEnemyView.ts';
+export * from './ArchiveLoopView.ts';

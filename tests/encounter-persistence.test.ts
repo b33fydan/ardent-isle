@@ -92,3 +92,37 @@ test('malformed or wrong-encounter scalar records are ignored safely', () => {
   );
   assert.throws(() => encounterStateKey('  '), /cannot be empty/);
 });
+
+test('finite terminal transforms outside authored bounds or with non-unit facing are ignored', () => {
+  const store = new WorldStateStore();
+  const base = {
+    version: 2,
+    encounterId: CINDER_ROAD_ENCOUNTER.id,
+    definitionDigest: CINDER_ROAD_ENCOUNTER.digest,
+    defeated: true,
+    defeatPositionX: -31.25,
+    defeatPositionY: CINDER_ROAD_ENCOUNTER.floorY,
+    defeatPositionZ: -28.25,
+    defeatFacingX: 0.6,
+    defeatFacingZ: 0.8,
+  };
+
+  store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
+    ...base,
+    defeatPositionX: CINDER_ROAD_ENCOUNTER.bodyCenterBounds.max.x,
+  });
+  assert.equal(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), null);
+
+  store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
+    ...base,
+    defeatPositionY: CINDER_ROAD_ENCOUNTER.floorY + 1,
+  });
+  assert.equal(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), null);
+
+  store.setStableEntityState(encounterStateKey(CINDER_ROAD_ENCOUNTER.id), {
+    ...base,
+    defeatFacingX: 1,
+    defeatFacingZ: 1,
+  });
+  assert.equal(readEncounterPersistentState(store, CINDER_ROAD_ENCOUNTER), null);
+});

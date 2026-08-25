@@ -4,7 +4,12 @@ import test from 'node:test';
 
 import { EncounterResidentEvidenceCache } from '../src/app/EncounterResidentEvidenceCache.ts';
 import { inspectResidentEncounters } from '../src/app/EncounterResidentEvidence.ts';
-import { CHUNK_SIZE, CINDER_ROAD_ENCOUNTER, chunkKey } from '../src/world/index.ts';
+import {
+  CHUNK_SIZE,
+  CINDER_ROAD_ENCOUNTER,
+  FIRST_NIGHT_DEFINITION,
+  chunkKey,
+} from '../src/world/index.ts';
 
 const ownerKey = chunkKey(CINDER_ROAD_ENCOUNTER.ownerChunk);
 
@@ -84,4 +89,39 @@ test('revision cache shares one inspected object and rebuilds only after world c
   assert.notStrictEqual(cache.get(2, build), first);
   assert.equal(builds, 2);
   assert.throws(() => cache.get(-1, build), /nonnegative integer/);
+});
+
+test('an unrelated valid encounter does not poison requested identity or cache key', () => {
+  const firstNightOwner = chunkKey(FIRST_NIGHT_DEFINITION.ownerChunk);
+  const firstNightRecord = record({
+    sourceChunkKey: firstNightOwner,
+    meshChunkKey: firstNightOwner,
+    geometryChunkKey: firstNightOwner,
+    meshOrigin: { x: 0, y: 0, z: 0 },
+    metadataDigest: FIRST_NIGHT_DEFINITION.digest,
+    definition: structuredClone(FIRST_NIGHT_DEFINITION),
+  });
+  const records = [firstNightRecord, record()];
+  assert.deepEqual(
+    inspectResidentEncounters(records, [ownerKey, firstNightOwner], CINDER_ROAD_ENCOUNTER).definition,
+    CINDER_ROAD_ENCOUNTER,
+  );
+  assert.deepEqual(
+    inspectResidentEncounters(records, [ownerKey, firstNightOwner], FIRST_NIGHT_DEFINITION).definition,
+    FIRST_NIGHT_DEFINITION,
+  );
+
+  const cache = new EncounterResidentEvidenceCache();
+  const cinder = cache.get(
+    4,
+    () => inspectResidentEncounters(records, [ownerKey, firstNightOwner], CINDER_ROAD_ENCOUNTER),
+    CINDER_ROAD_ENCOUNTER,
+  );
+  const firstNight = cache.get(
+    4,
+    () => inspectResidentEncounters(records, [ownerKey, firstNightOwner], FIRST_NIGHT_DEFINITION),
+    FIRST_NIGHT_DEFINITION,
+  );
+  assert.notStrictEqual(firstNight, cinder);
+  assert.equal(firstNight.definition?.id, FIRST_NIGHT_DEFINITION.id);
 });

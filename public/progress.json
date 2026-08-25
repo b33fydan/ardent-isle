@@ -1,12 +1,12 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-24T21:40:00-04:00",
+  "updatedAt": "2026-08-25T09:28:00-04:00",
   "branch": "codex/archive-first-night-proof",
   "stage": {
-    "kicker": "Slice 3A / Gate 0",
-    "title": "Walking camera passes; Gate 0 stops on combat readability",
-    "summary": "Walking-camera acceptance passes 721 exact-size Metal samples across normal and reduced-motion contexts with zero lateral sawtooth, rebound, or creep. A valid fresh critic crossed the Span and reached the Watcher but still could not attribute close-range hit/miss or damage source. The approved stop rule is active: no return/night source began and nothing is pushed.",
-    "percent": 20
+    "kicker": "Slice 3A / Integration checkpoint",
+    "title": "The fixture-assisted return and First Night loop clears hard gates",
+    "summary": "All 420 focused tests and the production build pass. A frozen-source exact-1600-by-900 headed Chrome 151 / Apple M4 Metal run used one disclosed legacy Watcher-defeat preload and then only production UI/keyboard input. It crossed 11 chunk boundaries, completed both grapples, collected and placed the Ember, attributed one Beacon pulse, defeated the Prowler, froze First Dawn, completed the ordered archive receipt, and preserved final storage with empty error/failure arrays. Archive peak was 45 calls / 14,972 triangles and First Night peak was 43 / 14,996. This is integration evidence, not clean-loop acceptance: the no-fixture route, reload matrix, receipt-global observers, fresh critic, selected captures, and physical controller remain open.",
+    "percent": 72
   },
   "mission": "Defeat the Watcher, carry one Ward Ember home across the Retrieval Span, place one persistent Grounding Beacon, understand its causal combat benefit, and defeat one night attacker through a readable First Dawn arc.",
   "scope": {
@@ -31,7 +31,7 @@
     {
       "label": "Slice 3A contract approval",
       "status": "pass",
-      "detail": "The owner approved the bounded First Return / Beacon Night contract on 2026-08-24. Implementation authority is active on the isolated local branch; nothing is pushed."
+      "detail": "The owner approved the bounded First Return / Beacon Night contract on 2026-08-24, then explicitly overrode the failed Gate 0 source lock on 2026-08-25 by instructing Codex to commit, push, and proceed. The override does not erase the failed critic."
     },
     {
       "label": "Slice 3A draft validation",
@@ -50,13 +50,38 @@
     },
     {
       "label": "Slice 3A implementation",
-      "status": "fail",
-      "detail": "Stopped at the approved Gate 0 rule after one bounded combat-composition repair failed fresh review. No Ward Ember, Archive Threshold, Beacon, dusk, First Night, or Ash Prowler source began; renewed owner direction is required."
+      "status": "active",
+      "detail": "Frozen facts, E/gamepad-A interaction, scalar migration/quarantine, pure archive-loop authority, exact-two encounter coordination, one-shot cycle truth, strict-cuboid presentation, local cues, compact debug truth, and independent receipts are integrated through frozen First Dawn. All 420 focused tests and the production build pass."
+    },
+    {
+      "label": "Slice 3A fixture-assisted production integration",
+      "status": "pass",
+      "detail": "At exact 1600 × 900, headed Chrome 151 / Apple M4 Metal used one disclosed matching legacy defeated-Cinder preload before load and then only production UI and keyboard input. The run crossed 11 chunk boundaries, completed both grapple receipts, collected/carried/returned/placed the Ember, entered Night after eight seconds, attributed one zero-damage/zero-displacement pulse, defeated the Prowler with three J hits, froze First Dawn at update 240 plus 30 stable frames, completed the exact ordered archive receipt, and preserved final storage. Error and failure arrays were empty. This passes integration only, not a clean uninterrupted full-loop or the reload/critic matrix."
+    },
+    {
+      "label": "Slice 3A production full loop",
+      "status": "active",
+      "detail": "Open. A clean-save uninterrupted 8–12 minute route must cross the existing Span, defeat Cinder, return with one Ember, place the Beacon, attribute its pulse, defeat the Prowler, and freeze First Dawn at update 240 plus 30 stable rendered frames without debug or verbal rescue."
+    },
+    {
+      "label": "Slice 3A persistence matrix",
+      "status": "active",
+      "detail": "Open. Same-page carried-owner unload/reload plus dusk-arming, unfinished-Night, terminal First Dawn, and legacy Slice 2B page scenarios still require headed digest/storage equality evidence."
+    },
+    {
+      "label": "Slice 3A Archive/Night resources",
+      "status": "pass",
+      "detail": "The frozen-source headed Apple-Metal run measured 74.664 FPS and 14.1 ms whole-frame p95. Archive peak was 45 calls / 14,972 triangles; First Night peak was 43 / 14,996 with zero bounded action frames above 25 ms. Final truth held 90 scene objects, four materials, 25/49/49 active/desired/resident chunks, and queue zero."
+    },
+    {
+      "label": "Slice 3A full-loop critic",
+      "status": "active",
+      "detail": "Not run. The inherited close-range combat-attribution FAIL remains explicit, and the fixture-assisted production pass is not a substitute for an uncoached clean-save review of return payoff, Beacon causality, damage source, and First Dawn."
     },
     {
       "label": "Repository authority",
       "status": "pass",
-      "detail": "Ardent Isle identity, browser override, completed Slice 2B baseline, approved bounded Slice 3A authority, walking-camera amendment, Gate 0 stop rule, and no-push rule are recorded."
+      "detail": "Ardent Isle identity, browser override, completed Slice 2B baseline, bounded Slice 3A authority, walking-camera amendment, failed Gate 0 verdict, and the owner's explicit 2026-08-25 proceed/push override are recorded."
     },
     {
       "label": "Slice 2B grounded-combat contract",
@@ -125,8 +150,8 @@
     },
     {
       "label": "Source hygiene and local checkpoints",
-      "status": "pass",
-      "detail": "Source/integration is checkpointed locally at ae8878d and evidence/captures at f4670aa. This documentation closure is recorded in the current handoff commit. The branch remains local-only and unpushed."
+      "status": "active",
+      "detail": "Historical Slice 2B checkpoints are ae8878d and f4670aa. Slice 3A camera checkpoint b79ea68 is pushed and remotely verified on origin/codex/archive-first-night-proof; the current return/night integration checkpoint is being validated and prepared under the owner's explicit push authority."
     },
     {
       "label": "Inherited Slice 2A critic",
@@ -282,19 +307,40 @@
     },
     {
       "label": "Focused tests",
-      "value": 305,
+      "value": 420,
       "unit": "",
-      "target": "Post-readability Slice 0/1 + 2A + 2B suite",
+      "target": "Current Slice 0/1 + 2A + 2B + Slice 3A integration suite",
+      "status": "pass"
+    },
+    {
+      "label": "Archive peak triangles",
+      "value": 14972,
+      "unit": "",
+      "target": "Absolute cap ≤ 15,000",
+      "status": "pass"
+    },
+    {
+      "label": "First Night peak triangles",
+      "value": 14996,
+      "unit": "",
+      "target": "Absolute cap ≤ 15,000",
+      "status": "pass"
+    },
+    {
+      "label": "First Night action frames above 25 ms",
+      "value": 0,
+      "unit": "frames",
+      "target": "Target 0",
       "status": "pass"
     }
   ],
   "critics": [
     {
-      "scope": "Slice 3A First Return contract and future full-loop review",
+      "scope": "Slice 3A Gate 0 debt and future full-loop review",
       "round": 1,
       "status": "revise",
       "verdict": "FAIL. The fresh critic crossed the Retrieval Span with a genuine sustained hold, reached and engaged the Watcher, and found walking stable, but close-range outcomes remained unattributable.",
-      "biggestGap": "Player, Watcher, and ward feedback visually merge at engagement distance; strikes need a distinct hit/miss and damage-source read before Gate 0 can open."
+      "biggestGap": "Player, Watcher, and ward feedback visually merge at engagement distance. The owner override unlocks bounded source work but does not turn this failed hit/miss and damage-source read into acceptance."
     },
     {
       "scope": "Slice 2B post-readability fresh whole-slice review",
@@ -466,6 +512,21 @@
     }
   ],
   "updates": [
+    {
+      "at": "2026-08-25T09:28:00-04:00",
+      "title": "Frozen-source production integration clears the hard gates",
+      "detail": "All 420 focused tests and the production build pass. The exact-1600-by-900 headed Chrome 151 / Apple M4 Metal run used one disclosed legacy Watcher-defeat preload and then production input only: 11 crossings, two completed grapples, Ember collect/return/place, Night, one attributed pulse, three-hit Prowler defeat, First Dawn plus 30 stable frames, ordered archive receipt, final storage equality, and empty error/failure arrays. Archive peak was 45 calls / 14,972 triangles and First Night peak was 43 / 14,996 with zero bounded action frames above 25 ms. Clean no-fixture play, the reload matrix, receipt-global observers, selected captures, fresh criticism, and physical-controller play remain open."
+    },
+    {
+      "at": "2026-08-25T08:14:00-04:00",
+      "title": "Slice 3A staged integration reaches the first Beacon pulse",
+      "detail": "All 392 focused tests and the production build pass. An exact-1600-by-900 debug-assisted probe reached available Ember, production-KeyE carry, production-KeyE Beacon placement, Night, one zero-damage pulse, and Prowler Staggered with errors []. It is not production acceptance: debug staging was used, First Dawn/reload/performance/critic gates remain open, and the staged pulse frame reported 16,340 triangles against the 15,000 cap."
+    },
+    {
+      "at": "2026-08-25T07:34:00-04:00",
+      "title": "Owner override pushes checkpoint and unlocks Slice 3A",
+      "detail": "After a fresh 320-test/build/hygiene pass, checkpoint b79ea68 was pushed and remotely verified on origin/codex/archive-first-night-proof. The owner explicitly directed Codex to proceed despite the recorded combat-readability FAIL. The bounded facts, interaction, and persistence foundation is active; the failed critic remains visible acceptance debt."
+    },
     {
       "at": "2026-08-24T21:40:00-04:00",
       "title": "Walking camera closes; Gate 0 stops on combat attribution",

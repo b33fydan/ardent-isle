@@ -1,5 +1,7 @@
 import type { CameraPoint3 } from './GrappleCameraComposition.ts';
 import type { CombatEvent } from '../combat/types.ts';
+import type { EnemyPhase } from '../combat/types.ts';
+import type { PlayerActionState } from '../player/action/PlayerActionController.ts';
 
 export const CINDER_COURT_CAMERA = Object.freeze({
   target: Object.freeze({ x: -31.5, y: 11.2, z: -27 }),
@@ -8,6 +10,25 @@ export const CINDER_COURT_CAMERA = Object.freeze({
   impactMagnitude: 0.18,
   yawOffsetDegrees: -8,
 });
+
+export const FIRST_NIGHT_CAMERA = Object.freeze({
+  // A bounded 0.30-world-unit focus offset across the full production combat
+  // envelope keeps a far northwest resident chunk outside the main frustum.
+  // The Beacon/Prowler pair remains inside the same close-range frame.
+  target: Object.freeze({ x: 0.75, y: 6.4, z: 5.5 }),
+  targetWeight: 0.38,
+  maximumPull: 2.25,
+  impactMagnitude: 0.14,
+  yawOffsetDegrees: 0,
+});
+
+export interface CombatCameraProfile {
+  readonly target: CameraPoint3;
+  readonly targetWeight: number;
+  readonly maximumPull: number;
+  readonly impactMagnitude: number;
+  readonly yawOffsetDegrees: number;
+}
 
 export const ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES = 3;
 
@@ -20,9 +41,30 @@ export interface CombatCameraEventImpulse {
 export interface CombatCameraCompositionInput {
   readonly player: CameraPoint3;
   readonly active: boolean;
+  readonly profile?: CombatCameraProfile;
   readonly impactDirection?: Readonly<{ x: number; z: number }> | null;
   readonly impactAmount?: number;
   readonly reducedMotion?: boolean;
+}
+
+export interface CombatCameraOwnershipInput {
+  readonly resident: boolean;
+  readonly enemyPhase: EnemyPhase;
+  readonly playerActionState: PlayerActionState;
+}
+
+/**
+ * Keep the authored combat composition through the finishing strike itself.
+ * The defeated enemy is already immutable gameplay truth; this short hold only
+ * prevents the result frame from handing the camera to route composition in
+ * the middle of AttackActive/AttackRecovery.
+ */
+export function hasCombatCameraOwnership(input: CombatCameraOwnershipInput): boolean {
+  if (!input.resident || input.enemyPhase === 'Dormant') return false;
+  if (input.enemyPhase !== 'Defeated') return true;
+  return input.playerActionState === 'AttackWindup'
+    || input.playerActionState === 'AttackActive'
+    || input.playerActionState === 'AttackRecovery';
 }
 
 /**
@@ -60,20 +102,21 @@ export function resolveEnemyDamagedCameraImpulse(
 export function resolveCombatCameraAnchor(input: CombatCameraCompositionInput): CameraPoint3 | null {
   if (!input.active) return null;
 
-  const target = CINDER_COURT_CAMERA.target;
-  const desiredX = (target.x - input.player.x) * CINDER_COURT_CAMERA.targetWeight;
-  const desiredY = (target.y - input.player.y) * CINDER_COURT_CAMERA.targetWeight;
-  const desiredZ = (target.z - input.player.z) * CINDER_COURT_CAMERA.targetWeight;
+  const profile = input.profile ?? CINDER_COURT_CAMERA;
+  const target = profile.target;
+  const desiredX = (target.x - input.player.x) * profile.targetWeight;
+  const desiredY = (target.y - input.player.y) * profile.targetWeight;
+  const desiredZ = (target.z - input.player.z) * profile.targetWeight;
   const desiredLength = Math.hypot(desiredX, desiredY, desiredZ);
-  const pullScale = desiredLength > CINDER_COURT_CAMERA.maximumPull
-    ? CINDER_COURT_CAMERA.maximumPull / desiredLength
+  const pullScale = desiredLength > profile.maximumPull
+    ? profile.maximumPull / desiredLength
     : 1;
 
   let impulseX = 0;
   let impulseZ = 0;
   if (!input.reducedMotion && input.impactDirection) {
     const directionLength = Math.hypot(input.impactDirection.x, input.impactDirection.z);
-    const amount = clamp01(input.impactAmount ?? 0) * CINDER_COURT_CAMERA.impactMagnitude;
+    const amount = clamp01(input.impactAmount ?? 0) * profile.impactMagnitude;
     if (directionLength > 1e-9 && amount > 0) {
       impulseX = (input.impactDirection.x / directionLength) * amount;
       impulseZ = (input.impactDirection.z / directionLength) * amount;

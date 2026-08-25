@@ -24,7 +24,11 @@ The current platform override is authoritative: Slice 0 and Slice 1 are a Three.
 The owner approved implementation of the bounded Slice 3A First Return / Beacon
 Night proof on 2026-08-24. The completed Slice 0/1 world, Slice 2A
 player/fixed-anchor grapple, and Slice 2B grounded-combat runtime remain the
-foundation.
+foundation. Gate 0's walking half passed and its combat-readability half failed.
+On 2026-08-25 the owner explicitly instructed Codex to commit, push, and proceed
+to the next slice. That latest request overrides the original Gate 0 stop for
+this branch; the failed combat-readability verdict remains explicit acceptance
+debt and may not be rewritten as a pass.
 
 Build only:
 
@@ -43,9 +47,9 @@ Build only:
 Do not implement inventory, loot, crafting, general construction, recurring
 time, waves, survival meters, Hallucinations, Context, Drift, Generations,
 another weapon, grapple-combat behavior, another region, or any wider system in
-the spec's exclusions. If Gate 0 fails after one bounded repair wave, stop and
-return that single gap to the owner instead of beginning Ward Ember, Archive
-Threshold, dusk, or First Night source.
+the spec's exclusions. The owner override unlocks only the already-approved
+Ward Ember, Archive Threshold, Beacon, dusk, and First Night sequence; it does
+not authorize another combat-repair wave or any broader product system.
 
 ## Visual contract
 

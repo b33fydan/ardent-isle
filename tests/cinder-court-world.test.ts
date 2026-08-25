@@ -18,11 +18,16 @@ import {
 
 test("ChunkData carries exactly one plain Cinder Court definition from its authored owner", () => {
   const chunks = enumerateWorldChunks().map((coord) => generateChunk(DEFAULT_WORLD_SEED, coord));
-  const owners = chunks.filter((chunk) => chunk.encounters.length > 0);
+  const owners = chunks.filter((chunk) => chunk.encounters.some(
+    (definition) => definition.id === CINDER_ROAD_ENCOUNTER.id,
+  ));
 
   assert.equal(owners.length, 1);
   assert.equal(owners[0]?.key, "-3:-3");
-  assert.deepEqual(owners[0]?.encounters, [CINDER_ROAD_ENCOUNTER]);
+  assert.deepEqual(
+    owners[0]?.encounters.filter((definition) => definition.id === CINDER_ROAD_ENCOUNTER.id),
+    [CINDER_ROAD_ENCOUNTER],
+  );
   assert.equal(Object.isFrozen(owners[0]?.encounters), true);
   assert.deepEqual(
     JSON.parse(JSON.stringify(owners[0]?.encounters)),

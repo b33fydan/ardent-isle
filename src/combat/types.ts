@@ -35,7 +35,8 @@ export interface GroundedEnemyDefinition {
     readonly hit: number;
     readonly cancelBeyond: number;
   }>;
-  readonly grappleSocketHeight: number;
+  /** Null means this grounded enemy has no ward, socket, or grapple target. */
+  readonly grappleSocketHeight: number | null;
 }
 
 /** Canonical authored data. The derived digest is stored beside, not inside, it. */
@@ -138,6 +139,8 @@ export interface GroundedEncounterSnapshot {
   readonly active: boolean;
   readonly enemy: EnemyRuntimeSnapshot;
   readonly combatSocket: CombatSocketDefinition | null;
+  /** Present only for an encounter explicitly configured for one Beacon pulse. */
+  readonly groundingPulseAttempt?: GroundingPulseAttemptSnapshot;
   readonly hitstopRemainingUpdates: number;
   readonly persistence: EncounterPersistenceSnapshot;
   readonly stateDigest: string;
@@ -162,7 +165,33 @@ export interface CombatThreatSnapshot {
   readonly enemy: EnemyRuntimeSnapshot;
   readonly enemyContact: EnemyContactThreat | null;
   readonly combatSocket: CombatSocketDefinition | null;
+  /** Present only for an encounter explicitly configured for one Beacon pulse. */
+  readonly groundingPulseAttempt?: GroundingPulseAttemptSnapshot;
   readonly stateDigest: string;
+}
+
+export interface GroundingPulseAuthority {
+  readonly sourceId: string;
+  readonly sourceDigest: string;
+  readonly sourcePosition: CombatVec3;
+  readonly radius: number;
+}
+
+export interface GroundingPulseAttemptSnapshot extends GroundingPulseAuthority {
+  readonly attemptId: number;
+  readonly spent: boolean;
+}
+
+/**
+ * Closed, pre-phase world intent. It is intentionally separate from PAC-owned
+ * player combat intents and must match the controller's immutable authority.
+ */
+export interface GroundingPulseIntent extends GroundingPulseAuthority {
+  readonly kind: "grounding-pulse";
+  readonly fixedUpdate: number;
+  readonly attemptId: number;
+  readonly targetId: string;
+  readonly targetDigest: string;
 }
 
 export interface PlayerStrikeIntent {
@@ -272,6 +301,19 @@ export interface GrappleInterruptEvent extends CombatEventBase {
   readonly targetDigest: string;
 }
 
+export interface GroundingPulseEvent extends CombatEventBase {
+  readonly kind: "grounding-pulse";
+  readonly attemptId: number;
+  readonly sourceId: string;
+  readonly sourceDigest: string;
+  readonly sourcePosition: CombatVec3;
+  readonly radius: number;
+  readonly targetId: string;
+  readonly targetPosition: CombatVec3;
+  readonly healthBefore: number;
+  readonly healthAfter: number;
+}
+
 export interface EnemyDefeatedEvent extends CombatEventBase {
   readonly kind: "enemy-defeated";
   readonly enemyId: string;
@@ -296,6 +338,7 @@ export type CombatEvent =
   | EnemyDamagedEvent
   | WardBlockEvent
   | GrappleInterruptEvent
+  | GroundingPulseEvent
   | EnemyDefeatedEvent
   | EncounterResetEvent
   | PersistenceQuarantinedEvent;
@@ -330,6 +373,8 @@ export interface CommitEncounterInput {
   readonly threat: CombatThreatSnapshot;
   readonly playerPosition: CombatVec3;
   readonly intents: readonly PlayerCombatIntent[];
+  /** At most one external world intent, resolved before all combat/phase work. */
+  readonly groundingPulse?: GroundingPulseIntent | null;
 }
 
 export interface GroundedEncounterStep {

@@ -1,5 +1,10 @@
 import { buildChunkGeometry, generateChunk, getChunkGeometryStats } from '../world/index.ts';
-import type { ChunkCoord, GrappleAnchorDefinition, WorldSeed } from '../world/index.ts';
+import type {
+  ArchiveFirstNightDefinition,
+  ChunkCoord,
+  GrappleAnchorDefinition,
+  WorldSeed,
+} from '../world/index.ts';
 import type { GroundedEncounterDefinition } from '../combat/types.ts';
 
 interface ChunkBuildRequest {
@@ -27,6 +32,10 @@ export interface ChunkBuildPayload {
   ownedGrappleAnchors: GrappleAnchorDefinition[];
   ownedEncounterDefinitions: Array<{
     definition: GroundedEncounterDefinition;
+    metadataDigest: string;
+  }>;
+  ownedArchiveFirstNightDefinitions: Array<{
+    definition: ArchiveFirstNightDefinition;
     metadataDigest: string;
   }>;
   workerTimingProvenance?: {
@@ -75,6 +84,10 @@ workerScope.onmessage = (event: MessageEvent<ChunkBuildRequest>) => {
     })),
     ownedGrappleAnchors: chunk.grappleAnchors.map((anchor) => structuredClone(anchor)),
     ownedEncounterDefinitions: chunk.encounters.map((definition) => ({
+      definition: structuredClone(definition),
+      metadataDigest: definition.digest,
+    })),
+    ownedArchiveFirstNightDefinitions: chunk.archiveFirstNightDefinitions.map((definition) => ({
       definition: structuredClone(definition),
       metadataDigest: definition.digest,
     })),

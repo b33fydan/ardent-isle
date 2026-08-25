@@ -43,7 +43,15 @@ export function inspectResidentEncounters(
   let transformMismatchCount = 0;
   let soleValid: GroundedEncounterDefinition | null = null;
 
-  for (const record of records) {
+  // Another valid encounter may be resident at the same time. Scope integrity
+  // to the requested identity while still catching a wrong-ID record carried
+  // by the requested owner mesh.
+  const scopedRecords = records.filter((record) => (
+    record.definition.id === expected.id
+    || record.sourceChunkKey === expectedOwnerKey
+  ));
+
+  for (const record of scopedRecords) {
     if (record.definition.id === expected.id) observedExpectedCount += 1;
     const expectedOriginX = expected.ownerChunk.x * CHUNK_SIZE;
     const expectedOriginZ = expected.ownerChunk.z * CHUNK_SIZE;
@@ -77,7 +85,7 @@ export function inspectResidentEncounters(
 
   const duplicateCount = Math.max(0, observedExpectedCount - 1);
   const missingCount = ownerResident && observedExpectedCount === 0 ? 1 : 0;
-  const clean = records.length === 1
+  const clean = scopedRecords.length === 1
     && observedExpectedCount === 1
     && duplicateCount === 0
     && missingCount === 0
@@ -90,7 +98,7 @@ export function inspectResidentEncounters(
   return Object.freeze({
     definition: clean ? soleValid : null,
     integrity: Object.freeze({
-      inspectedRecordCount: records.length,
+      inspectedRecordCount: scopedRecords.length,
       duplicateCount,
       missingCount,
       sourceOwnershipMismatchCount,

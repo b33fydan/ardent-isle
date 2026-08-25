@@ -83,7 +83,10 @@ test('resident-ring geometry prewarms without joining the 25-chunk active set', 
     world.update(0, 0);
     assert.deepEqual(world.getActiveKeys(), ['0:0']);
 
-    world.completed.push(payload('3:0', 3, 0));
+    const outerPayload = payload('3:0', 3, 0);
+    outerPayload.indices = new Uint32Array([0, 1, 2, 0, 2, 1]);
+    outerPayload.stats.triangleCount = 2;
+    world.completed.push(outerPayload);
     world.update(0, 0);
 
     const outer = world.residents.get('3:0');
@@ -93,6 +96,9 @@ test('resident-ring geometry prewarms without joining the 25-chunk active set', 
     assert.equal(outer.visible, false);
     assert.equal(proxy.visible, true);
     assert.equal(proxy.geometry, outer.geometry);
+    assert.equal(outer.geometry.index.count, 6);
+    assert.deepEqual(outer.geometry.drawRange, { start: 0, count: 3 });
+    assert.equal(proxy.userData.submittedTriangles, 1);
     assert.deepEqual(world.getActiveKeys(), ['0:0']);
     assert.equal(world.getStats().residentChunks, 2, 'the proxy is not a resident chunk');
     assert.equal(world.getStats().desiredChunks, 49);
@@ -101,11 +107,25 @@ test('resident-ring geometry prewarms without joining the 25-chunk active set', 
     assert.equal(world.getStats().pooledStatus, 'not-used');
     assert.equal(world.getStats().retiringChunks, 0);
 
+    world.setPrewarmSuspended(true);
+    assert.equal(proxy.visible, false);
+    assert.deepEqual(outer.geometry.drawRange, { start: 0, count: Infinity });
+    world.update(0, 0);
+    assert.equal(proxy.visible, false, 'suspension blocks queued proxy submission');
+
+    world.setPrewarmSuspended(false);
+    world.update(0, 0);
+    assert.equal(proxy.visible, true, 'the interrupted resident resumes in queue order');
+    assert.equal(proxy.geometry, outer.geometry);
+    assert.deepEqual(outer.geometry.drawRange, { start: 0, count: 3 });
     proxy.onAfterRender();
     assert.equal(proxy.visible, false);
+    assert.deepEqual(outer.geometry.drawRange, { start: 0, count: Infinity });
+    assert.equal(proxy.userData.submittedTriangles, 0);
 
     world.update(12, 0);
     assert.equal(outer.visible, true);
+    assert.deepEqual(outer.geometry.drawRange, { start: 0, count: Infinity });
     assert.deepEqual(world.getActiveKeys(), ['0:0', '3:0']);
   } finally {
     world.dispose();

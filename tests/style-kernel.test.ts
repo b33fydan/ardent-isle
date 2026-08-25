@@ -126,14 +126,88 @@ test('voxel chip pool is fixed-capacity and retires instances', () => {
   const velocity = new Vector3(1, 2, 0);
 
   assert.equal(pool.mesh.geometry.type, 'BoxGeometry');
+  assert.equal(pool.mesh.count, 0);
+  assert.equal(pool.mesh.visible, false);
   assert.equal(pool.spawn({ position, velocity, role: 'beacon', lifetime: 0.02 }), true);
   assert.equal(pool.spawn({ position, velocity, role: 'seaGlass', lifetime: 0.02 }), true);
   assert.equal(pool.spawn({ position, velocity, role: 'ember' }), false);
   assert.equal(pool.activeCount, 2);
+  assert.equal(pool.mesh.count, 2);
+  assert.equal(pool.mesh.visible, true);
 
   pool.update(0.05);
   assert.equal(pool.activeCount, 0);
+  assert.equal(pool.mesh.count, 0);
+  assert.equal(pool.mesh.visible, false);
   assert.equal(pool.capacity, 2);
+  pool.dispose();
+  material.dispose();
+});
+
+test('voxel chip retirement compacts holes into the submitted live prefix', () => {
+  const material = new MeshStandardMaterial({ vertexColors: true });
+  const pool = new VoxelChipPool({ material, capacity: 4 });
+  const still = new Vector3();
+  assert.equal(pool.spawn({
+    position: new Vector3(1, 1, 0), velocity: still, role: 'beacon', lifetime: 0.02,
+  }), true);
+  assert.equal(pool.spawn({
+    position: new Vector3(2, 1, 0), velocity: still, role: 'seaGlass', lifetime: 1,
+  }), true);
+  assert.equal(pool.spawn({
+    position: new Vector3(3, 1, 0), velocity: still, role: 'saltFoam', lifetime: 1,
+  }), true);
+
+  pool.update(0.05);
+  assert.equal(pool.activeCount, 2);
+  assert.equal(pool.mesh.count, 2);
+  assert.equal(pool.mesh.userData.submittedInstances, 2);
+  const matrix = new Matrix4();
+  pool.mesh.getMatrixAt(0, matrix);
+  close(matrix.elements[12], 3, 0.00001);
+  const movedColor = new Color();
+  pool.mesh.getColorAt(0, movedColor);
+  assert.equal(movedColor.getHex(), ARDENT_PALETTE.saltFoam);
+  pool.mesh.getMatrixAt(2, matrix);
+  assert.ok(
+    Math.abs(matrix.elements[0]) < 0.00001,
+    'the retired tail must be zeroed outside the submitted prefix',
+  );
+
+  assert.equal(pool.spawn({
+    position: new Vector3(4, 1, 0), velocity: still, role: 'ember', lifetime: 1,
+  }), true);
+  assert.equal(pool.activeCount, 3);
+  assert.equal(pool.mesh.count, 3);
+  pool.dispose();
+  material.dispose();
+});
+
+test('voxel chip active limits trim and bound the submitted prefix without reallocating', () => {
+  const material = new MeshStandardMaterial({ vertexColors: true });
+  const pool = new VoxelChipPool({ material, capacity: 4 });
+  const matrixBuffer = pool.mesh.instanceMatrix.array;
+  const colorBuffer = pool.mesh.instanceColor;
+  pool.setActiveLimit(2);
+  assert.equal(pool.activeLimit, 2);
+  assert.equal(pool.burst({ origin: new Vector3(), role: 'beacon', count: 4 }), 2);
+  assert.equal(pool.activeCount, 2);
+  assert.equal(pool.mesh.count, 2);
+  pool.setActiveLimit(1);
+  assert.equal(pool.activeCount, 1);
+  assert.equal(pool.mesh.count, 1);
+  assert.equal(pool.spawn({
+    position: new Vector3(), velocity: new Vector3(), role: 'ember',
+  }), false);
+  pool.setActiveLimit(4);
+  assert.equal(pool.burst({ origin: new Vector3(), role: 'saltFoam', count: 5 }), 3);
+  assert.equal(pool.activeCount, 4);
+  assert.equal(pool.mesh.count, 4);
+  assert.equal(pool.mesh.instanceMatrix.array, matrixBuffer);
+  assert.equal(pool.mesh.instanceColor, colorBuffer);
+  assert.throws(() => pool.setActiveLimit(-1), /integer from 0 to 4/);
+  assert.throws(() => pool.setActiveLimit(1.5), /integer from 0 to 4/);
+  assert.throws(() => pool.setActiveLimit(5), /integer from 0 to 4/);
   pool.dispose();
   material.dispose();
 });

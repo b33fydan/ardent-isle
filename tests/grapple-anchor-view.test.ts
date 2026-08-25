@@ -27,10 +27,46 @@ test('anchor brackets use one fixed-capacity shared instanced submission', () =>
   assert.equal(view.mesh.instanceMatrix.count, GRAPPLE_ANCHOR_INSTANCE_CAPACITY);
   assert.equal(view.activeCount, 16);
   assert.equal(view.mesh.count, 16);
+  assert.equal(view.mesh.frustumCulled, true);
+  assert.notEqual(view.mesh.boundingSphere, null);
   assert.deepEqual(view.mesh.userData.anchorIds, [
     'retrieval-span:far',
     'retrieval-span:return',
   ]);
+  view.dispose();
+  material.dispose();
+});
+
+test('anchor batch recomputes its instance bounds when resident anchors move', () => {
+  const material = new MeshBasicMaterial({ vertexColors: true });
+  const view = new GrappleAnchorView(material);
+  const anchor = RETRIEVAL_SPAN.anchors[0];
+  view.update({
+    anchors: [anchor],
+    selectedId: null,
+    selectedValid: false,
+    elapsedSeconds: 0,
+  });
+  const before = view.mesh.boundingSphere?.clone();
+  assert.notEqual(before, undefined);
+  const shiftedAnchor = {
+    ...anchor,
+    id: `${anchor.id}:shifted`,
+    socket: { ...anchor.socket, x: anchor.socket.x + 100 },
+    landing: { ...anchor.landing, x: anchor.landing.x + 100 },
+  };
+  view.update({
+    anchors: [shiftedAnchor],
+    selectedId: null,
+    selectedValid: false,
+    elapsedSeconds: 0,
+  });
+  const after = view.mesh.boundingSphere;
+  assert.notEqual(after, null);
+  assertClose(after.center.x - before.center.x, 100);
+  assertClose(after.radius, before.radius);
+  assert.equal(view.mesh.count, 8);
+  assert.equal(view.mesh.frustumCulled, true);
   view.dispose();
   material.dispose();
 });

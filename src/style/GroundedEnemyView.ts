@@ -20,6 +20,7 @@ import {
 } from './palette.ts';
 
 export const GROUNDED_ENEMY_INSTANCE_CAPACITY = 20;
+export type GroundedEnemyProfile = 'watcher' | 'ash-prowler';
 
 export const GROUNDED_ENEMY_PART_INDEX = Object.freeze({
   leftFoot: 0,
@@ -143,6 +144,53 @@ const DEFEATED_POSE = new Float32Array([
    0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
 ]);
 
+/** Low, broad First Night silhouette; still the same 17 body-part batch. */
+const ASH_PROWLER_POSE = new Float32Array([
+  -0.48, 0.10,  0.18, 0.52, 0.20, 0.64,
+   0.48, 0.10,  0.18, 0.52, 0.20, 0.64,
+  -0.44, 0.32,  0.06, 0.38, 0.34, 0.42,
+   0.44, 0.32,  0.06, 0.38, 0.34, 0.42,
+   0.00, 0.48, -0.04, 1.20, 0.34, 0.82,
+   0.00, 0.66,  0.04, 1.02, 0.30, 0.72,
+   0.00, 0.86,  0.10, 1.48, 0.48, 0.94,
+   0.00, 0.88,  0.60, 0.82, 0.12, 0.10,
+   0.00, 1.18,  0.40, 0.90, 0.44, 0.76,
+   0.00, 1.21,  0.82, 0.38, 0.12, 0.10,
+  -0.80, 0.84,  0.10, 0.40, 0.38, 0.58,
+   0.80, 0.84,  0.10, 0.40, 0.38, 0.58,
+  -0.88, 0.57,  0.34, 0.36, 0.50, 0.40,
+   0.88, 0.57,  0.34, 0.36, 0.50, 0.40,
+   0.88, 0.40,  0.64, 0.22, 0.20, 0.66,
+   0.88, 0.35,  1.02, 0.58, 0.24, 0.48,
+   0.00, 0.72, -0.62, 0.68, 0.32, 0.58,
+   0.00, 0.00,  0.00, 0.00, 0.00, 0.00,
+   0.00, 0.00,  0.00, 0.00, 0.00, 0.00,
+   0.00, 0.00,  0.00, 0.00, 0.00, 0.00,
+]);
+
+const ASH_PROWLER_DEFEATED_POSE = new Float32Array([
+  -0.80, 0.08,  0.18, 0.62, 0.16, 0.52,
+   0.64, 0.08,  0.20, 0.58, 0.16, 0.54,
+  -0.50, 0.14,  0.06, 0.48, 0.20, 0.38,
+   0.40, 0.14,  0.10, 0.44, 0.20, 0.40,
+   0.00, 0.18, -0.06, 1.34, 0.24, 0.82,
+   0.12, 0.25,  0.06, 1.10, 0.22, 0.70,
+   0.04, 0.30,  0.16, 1.58, 0.28, 0.92,
+   0.02, 0.36,  0.58, 0.76, 0.08, 0.10,
+   0.64, 0.25,  0.34, 0.92, 0.32, 0.72,
+   0.70, 0.27,  0.72, 0.34, 0.08, 0.08,
+  -0.90, 0.16,  0.08, 0.46, 0.22, 0.52,
+   0.84, 0.16,  0.10, 0.46, 0.22, 0.52,
+  -1.12, 0.10,  0.34, 0.48, 0.18, 0.38,
+   1.08, 0.10,  0.36, 0.48, 0.18, 0.38,
+   1.20, 0.08,  0.72, 0.22, 0.16, 0.58,
+   1.28, 0.08,  1.02, 0.54, 0.18, 0.42,
+  -0.20, 0.16, -0.74, 0.74, 0.24, 0.52,
+   0.00, 0.00,  0.00, 0.00, 0.00, 0.00,
+   0.00, 0.00,  0.00, 0.00, 0.00, 0.00,
+   0.00, 0.00,  0.00, 0.00, 0.00, 0.00,
+]);
+
 const PART_TONES = new Uint32Array([
   ARDENT_PALETTE.basalt,
   ARDENT_PALETTE.basalt,
@@ -158,6 +206,29 @@ const PART_TONES = new Uint32Array([
   ARDENT_PALETTE.granite,
   ARDENT_PALETTE.stormSlate,
   ARDENT_PALETTE.weatheredLeather,
+  ARDENT_PALETTE.ochre,
+  ARDENT_PALETTE.ember,
+  ARDENT_PALETTE.basalt,
+  ARDENT_PALETTE.quartz,
+  ARDENT_PALETTE.saltFoam,
+  ARDENT_PALETTE.beacon,
+]);
+
+const ASH_PROWLER_PART_TONES = new Uint32Array([
+  ARDENT_PALETTE.basalt,
+  ARDENT_PALETTE.basalt,
+  ARDENT_PALETTE.wetSlate,
+  ARDENT_PALETTE.wetSlate,
+  ARDENT_PALETTE.cinderStone,
+  ARDENT_PALETTE.granite,
+  ARDENT_PALETTE.seaGlass,
+  ARDENT_PALETTE.quartz,
+  ARDENT_PALETTE.cinderStone,
+  ARDENT_PALETTE.ember,
+  ARDENT_PALETTE.cinderStone,
+  ARDENT_PALETTE.cinderStone,
+  ARDENT_PALETTE.wetSlate,
+  ARDENT_PALETTE.granite,
   ARDENT_PALETTE.ochre,
   ARDENT_PALETTE.ember,
   ARDENT_PALETTE.basalt,
@@ -202,6 +273,7 @@ export class GroundedEnemyView {
   #wardSocketDigest: string | null = null;
   #wardTelegraphUpdate = -1;
   #telegraphPulse = 0;
+  #profile: GroundedEnemyProfile = 'watcher';
 
   constructor(material: Material) {
     const geometry = createUnitCuboidGeometry(0xffffff, { lowerContact: true });
@@ -211,14 +283,14 @@ export class GroundedEnemyView {
       material,
       GROUNDED_ENEMY_INSTANCE_CAPACITY,
     );
-    this.mesh.name = 'Ardent/CinderCourtWatcherBatch';
+    this.mesh.name = 'Ardent/GroundedEnemyBatch';
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.userData.strictVoxel = true;
     this.mesh.userData.axisAlignedCuboids = true;
-    this.mesh.userData.pool = 'cinder-court-watcher';
+    this.mesh.userData.pool = 'grounded-enemy';
     this.mesh.userData.partCapacity = GROUNDED_ENEMY_INSTANCE_CAPACITY;
     this.mesh.userData.paletteRoles = GROUNDED_ENEMY_PALETTE_ROLES;
     this.mesh.userData.wardSocketPosition = this.#wardSocketPosition;
@@ -240,7 +312,9 @@ export class GroundedEnemyView {
     combatSocket: CombatSocketDefinition | null = snapshot.combatSocket,
     enemy: EnemyRuntimeSnapshot = snapshot.enemy,
     damageFlashUpdates = 0,
+    profile: GroundedEnemyProfile = 'watcher',
   ): void {
+    this.#profile = profile;
     this.#originX = enemy.position.x;
     this.#originY = enemy.position.y;
     this.#originZ = enemy.position.z;
@@ -261,9 +335,9 @@ export class GroundedEnemyView {
       enemy.phaseUpdate,
     );
 
-    this.#pose.set(
-      enemy.phase === 'Defeated' ? DEFEATED_POSE : UPRIGHT_POSE,
-    );
+    this.#pose.set(profile === 'ash-prowler'
+      ? enemy.phase === 'Defeated' ? ASH_PROWLER_DEFEATED_POSE : ASH_PROWLER_POSE
+      : enemy.phase === 'Defeated' ? DEFEATED_POSE : UPRIGHT_POSE);
     this.#applyPhasePose(enemy.phase, enemy.phaseUpdate);
 
     for (let index = 0; index < GROUNDED_ENEMY_PRESENTATION.bodyPartCount; index += 1) {
@@ -318,6 +392,7 @@ export class GroundedEnemyView {
     if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.userData.usedInstances = usedInstances;
     this.mesh.userData.enemyId = enemy.id;
+    this.mesh.userData.profile = profile;
     this.mesh.userData.phase = enemy.phase;
     this.mesh.userData.wardSocketVisible = this.#wardSocketVisible;
     this.mesh.userData.wardSocketId = this.#wardSocketId;
@@ -333,6 +408,7 @@ export class GroundedEnemyView {
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.userData.usedInstances = 0;
     this.mesh.userData.enemyId = null;
+    this.mesh.userData.profile = null;
     this.mesh.userData.phase = null;
     this.mesh.userData.wardSocketVisible = false;
     this.mesh.userData.wardSocketId = null;
@@ -438,6 +514,25 @@ export class GroundedEnemyView {
         this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHead, 0.22, -0.76, 0.56);
         break;
       case 'Staggered':
+        if (this.#profile === 'ash-prowler') {
+          // The zero-damage Beacon result must remain attributable at the
+          // player's feet: brace the Prowler broadside instead of collapsing
+          // its already-low body into the Night ground.
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.pelvis, 0, -0.08, -0.10);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.abdomen, 0, -0.08, -0.14);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.torso, 0, -0.10, -0.24);
+          this.#resize(GROUNDED_ENEMY_PART_INDEX.torso, 1.12, 0.82, 1);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.chestSeam, 0, -0.02, -0.18);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.head, -0.20, -0.16, -0.32);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.eye, -0.20, -0.16, -0.31);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.offShoulder, -0.24, -0.05, -0.06);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.weaponShoulder, 0.28, -0.06, -0.04);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.offArm, -0.34, -0.12, 0.08);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerForearm, 0.42, -0.14, 0.10);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHaft, 0.54, -0.32, 0.28);
+          this.#offset(GROUNDED_ENEMY_PART_INDEX.strikerHead, 0.62, -0.36, 0.46);
+          break;
+        }
         this.#offset(GROUNDED_ENEMY_PART_INDEX.pelvis, 0, -0.18, -0.04);
         this.#offset(GROUNDED_ENEMY_PART_INDEX.abdomen, 0, -0.27, -0.07);
         this.#offset(GROUNDED_ENEMY_PART_INDEX.torso, 0, -0.38, -0.12);
@@ -551,7 +646,8 @@ export class GroundedEnemyView {
     hitstopRemainingUpdates: number,
     damageFlashUpdates: number,
   ): void {
-    this.#color.set(PART_TONES[part] ?? ARDENT_PALETTE.basalt);
+    const tones = this.#profile === 'ash-prowler' ? ASH_PROWLER_PART_TONES : PART_TONES;
+    this.#color.set(tones[part] ?? ARDENT_PALETTE.basalt);
     if (phase === 'Dormant') {
       this.#color.multiplyScalar(GROUNDED_ENEMY_PRESENTATION.dormantValue);
     } else if (phase === 'Telegraph') {
@@ -575,7 +671,26 @@ export class GroundedEnemyView {
     } else if (phase === 'Recovery') {
       this.#color.multiplyScalar(GROUNDED_ENEMY_PRESENTATION.recoveryValue);
     } else if (phase === 'Staggered') {
-      if (part === GROUNDED_ENEMY_PART_INDEX.chestSeam) {
+      if (
+        this.#profile === 'ash-prowler'
+        && (
+          part === GROUNDED_ENEMY_PART_INDEX.pelvis
+          || part === GROUNDED_ENEMY_PART_INDEX.abdomen
+          || part === GROUNDED_ENEMY_PART_INDEX.torso
+          || part === GROUNDED_ENEMY_PART_INDEX.head
+          || part === GROUNDED_ENEMY_PART_INDEX.offShoulder
+          || part === GROUNDED_ENEMY_PART_INDEX.weaponShoulder
+        )
+      ) {
+        // A cool, broad response plane reads as the Prowler receiving the
+        // warm Beacon pulse without inventing another material or effect.
+        this.#color.lerp(this.#flashColor, 0.30);
+      } else if (
+        this.#profile === 'ash-prowler'
+        && part === GROUNDED_ENEMY_PART_INDEX.chestSeam
+      ) {
+        this.#color.set(ARDENT_PALETTE.saltFoam);
+      } else if (part === GROUNDED_ENEMY_PART_INDEX.chestSeam) {
         this.#color.set(ARDENT_PALETTE.beacon);
       } else if (part === GROUNDED_ENEMY_PART_INDEX.eye) {
         this.#color.multiplyScalar(0.62);

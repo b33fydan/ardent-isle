@@ -11,6 +11,10 @@ import {
   COMBAT_RECEIPT_TIMING_SAMPLE_CAPACITY,
   CombatReceiptLedger,
 } from "../src/perf/CombatReceiptLedger.ts";
+import {
+  ARCHIVE_THRESHOLD_DEFINITION,
+  getGroundingBeaconPositionForCell,
+} from "../src/world/archiveFirstNight.ts";
 
 const ENCOUNTER = Object.freeze({
   id: "cinder-court",
@@ -273,6 +277,21 @@ test("runtime-owned receipt records closed combat, persistence, streaming, and p
         targetDigest: SOCKET.digest,
       },
       {
+        kind: "grounding-pulse",
+        encounterId: ENCOUNTER.id,
+        definitionDigest: ENCOUNTER.digest,
+        fixedUpdate: 21,
+        attemptId: 1,
+        sourceId: ARCHIVE_THRESHOLD_DEFINITION.beacon.id,
+        sourceDigest: ARCHIVE_THRESHOLD_DEFINITION.digest,
+        sourcePosition: getGroundingBeaconPositionForCell({ x: 0, z: 3 }),
+        radius: ARCHIVE_THRESHOLD_DEFINITION.beacon.pulseRadius,
+        targetId: ENCOUNTER.enemyId,
+        targetPosition: { x: -31.5, y: 8, z: -28.5 },
+        healthBefore: 1,
+        healthAfter: 1,
+      },
+      {
         kind: "encounter-reset",
         encounterId: ENCOUNTER.id,
         definitionDigest: ENCOUNTER.digest,
@@ -418,7 +437,7 @@ test("runtime-owned receipt records closed combat, persistence, streaming, and p
   assert.equal(receipt.phases.player.at(-1).phase, "Hitstun");
   assert.equal(receipt.phases.enemy.at(-1).phase, "Defeated");
   assert.equal(receipt.intents.length, 4);
-  assert.equal(receipt.events.length, 11, "aggro plus every closed event kind");
+  assert.equal(receipt.events.length, 12, "aggro plus every closed event kind");
   assert.equal(receipt.events.find((event) => event.kind === "enemy-contact").position.x, -31.5);
   assert.equal(receipt.attacks.length, 2);
   assert.equal(receipt.hits.length, 3);
@@ -466,7 +485,7 @@ test("runtime-owned receipt records closed combat, persistence, streaming, and p
     primaryPressEdges: 1,
     playerPhases: 4,
     enemyPhases: 6,
-    events: 11,
+    events: 12,
     resetEvents: 1,
     grappleInterruptEvents: 1,
     hits: 3,
@@ -475,7 +494,7 @@ test("runtime-owned receipt records closed combat, persistence, streaming, and p
   });
   assert.equal(coordination.recent.hits.offset, 0);
   assert.equal(coordination.recent.hits.values.length, 3);
-  assert.equal(coordination.recent.events.values.length, 11);
+  assert.equal(coordination.recent.events.values.length, 12);
   assert.equal(coordination.recent.playerPhases.values.at(-1).phase, "Hitstun");
   assert.equal(coordination.recent.enemyPhases.values.at(-1).phase, "Defeated");
   assert.equal("frameWindow" in coordination, false);
@@ -486,8 +505,50 @@ test("runtime-owned receipt records closed combat, persistence, streaming, and p
 
   snapshot.receipts[0].events.length = 0;
   snapshot.receipts[0].chunks.aggro.active.length = 0;
-  assert.equal(ledger.getLedger().receipts[0].events.length, 11, "event snapshot is defensive");
+  assert.equal(ledger.getLedger().receipts[0].events.length, 12, "event snapshot is defensive");
   assert.equal(ledger.getLedger().receipts[0].chunks.aggro.active.length, 2, "nested snapshot is defensive");
+});
+
+test("grounding pulse events clone canonical Beacon payloads and reject invalid radii transactionally", () => {
+  const ledger = new CombatReceiptLedger();
+  primeHistory(ledger);
+  const id = begin(ledger);
+  const pulse = {
+    kind: "grounding-pulse",
+    encounterId: ENCOUNTER.id,
+    definitionDigest: ENCOUNTER.digest,
+    fixedUpdate: 21,
+    attemptId: 1,
+    sourceId: ARCHIVE_THRESHOLD_DEFINITION.beacon.id,
+    sourceDigest: ARCHIVE_THRESHOLD_DEFINITION.digest,
+    sourcePosition: { ...getGroundingBeaconPositionForCell({ x: 0, z: 3 }) },
+    radius: ARCHIVE_THRESHOLD_DEFINITION.beacon.pulseRadius,
+    targetId: ENCOUNTER.enemyId,
+    targetPosition: { x: 1.5, y: 8, z: 4.5 },
+    healthBefore: 2,
+    healthAfter: 2,
+  };
+
+  ledger.updateEncounter(id, {
+    fixedUpdate: 21,
+    timestampMs: 350.07,
+    events: [pulse],
+  });
+  pulse.sourcePosition.x = 999;
+
+  const recorded = ledger.getLedger().receipts[0].events.at(-1);
+  assert.equal(recorded.kind, "grounding-pulse");
+  assert.equal(recorded.sourcePosition.x, 0.5);
+  assert.equal(recorded.targetId, ENCOUNTER.enemyId);
+
+  assert.throws(() => ledger.updateEncounter(id, {
+    fixedUpdate: 22,
+    timestampMs: 366.74,
+    events: [{ ...pulse, fixedUpdate: 22, radius: 0 }],
+  }), /radius must be positive/);
+  const receipt = ledger.getLedger().receipts[0];
+  assert.equal(receipt.fixedUpdates.lastUpdated, 21);
+  assert.equal(receipt.events.length, 2, "failed pulse evidence does not partially append");
 });
 
 test("settlement requires exactly 30 contiguous true render frames and false resets the tail", () => {

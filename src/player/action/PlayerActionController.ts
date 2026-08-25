@@ -17,6 +17,7 @@ import type {
 } from '../../combat/types.ts';
 import type { PlayerInputSnapshot } from '../Input.ts';
 import { ProductionPlayerMotor } from '../DebugPlayerMotor.ts';
+import { FIRST_NIGHT_DEFINITION } from '../../world/archiveFirstNight.ts';
 import { SafeGroundTracker, type PlainPoint3, type SupportSample } from './SafeGroundTracker.ts';
 
 export type PlayerActionState =
@@ -42,10 +43,40 @@ export interface PlayerActionEnvironment extends GrappleOccupancy {
   readonly recordTargetQueryMilliseconds?: (milliseconds: number) => void;
 }
 
-/** Optional encounter truth for one two-phase combat fixed update. */
-export interface CombatFrame {
+export interface RestoreHealthCommand {
+  readonly kind: 'restore-health';
+  readonly fixedUpdate: number;
+  readonly sourceId: string;
+  readonly sourceDigest: string;
+}
+
+/** Compatibility alias for callers that prefer the player-authority prefix. */
+export type RestorePlayerHealthCommand = RestoreHealthCommand;
+
+/** Selected encounter truth for one two-phase combat fixed update. */
+export interface EncounterCombatFrame {
+  /** Optional only for the accepted Slice 2B call sites during Slice 3A wiring. */
+  readonly kind?: 'encounter';
   readonly threat: CombatThreatSnapshot;
   readonly courtResetPoint: PlainPoint3;
+  readonly restoreHealth?: RestoreHealthCommand | null;
+}
+
+/** Canonical action frame while the exact-two coordinator selects no encounter. */
+export interface InertCombatFrame {
+  readonly kind: 'inert';
+  readonly fixedUpdate: number;
+}
+
+export type CombatFrame = EncounterCombatFrame | InertCombatFrame;
+
+export interface PlayerHealthRestoredEvent {
+  readonly kind: 'health-restored';
+  readonly fixedUpdate: number;
+  readonly sourceId: string;
+  readonly sourceDigest: string;
+  readonly healthBefore: number;
+  readonly healthAfter: 3;
 }
 
 export interface PlayerActionSnapshot {
@@ -83,6 +114,7 @@ export interface PlayerActionSnapshot {
   readonly hitstunSourceId: string | null;
   readonly hitstunSequenceId: number | null;
   readonly combatRecoveryActive: boolean;
+  readonly healthRestored: PlayerHealthRestoredEvent | null;
 }
 
 const EMPTY_GRAPPLE_SELECTION: GrappleSelection = Object.freeze({
@@ -193,6 +225,7 @@ export class PlayerActionController {
   private combatRecoveryPoint: PlainPoint3 | null = null;
   private grappleAttemptCounter = 0;
   private activeGrappleAttemptId: number | null = null;
+  private firstNightHealthRestoreConsumed = false;
   readonly motor: ProductionPlayerMotor;
   private readonly environment: PlayerActionEnvironment;
 
@@ -357,15 +390,21 @@ export class PlayerActionController {
     if (!Number.isFinite(fixedSeconds) || fixedSeconds <= 0) {
       throw new RangeError('Combat fixedSeconds must be finite and positive');
     }
-    const fixedUpdate = combatFrame.threat.fixedUpdate;
+    const encounterFrame = combatFrame.kind === 'inert' ? null : combatFrame;
+    const fixedUpdate = combatFrame.kind === 'inert'
+      ? combatFrame.fixedUpdate
+      : combatFrame.threat.fixedUpdate;
     if (!Number.isSafeInteger(fixedUpdate) || fixedUpdate < 0) {
-      throw new RangeError('Combat threat fixedUpdate must be a nonnegative safe integer');
+      throw new RangeError('CombatFrame fixedUpdate must be a nonnegative safe integer');
     }
     if (this.lastCombatUpdate !== null && fixedUpdate <= this.lastCombatUpdate) {
       throw new RangeError('CombatFrame fixedUpdate must advance monotonically');
     }
     this.lastCombatUpdate = fixedUpdate;
     this.captureCombatEdges(input);
+    const healthRestored = encounterFrame === null
+      ? null
+      : this.consumeRestoreHealth(encounterFrame, fixedUpdate);
 
     const aim = input.grappleAimWorld.active
       ? input.grappleAimWorld
@@ -374,9 +413,9 @@ export class PlayerActionController {
     if (input.grapple.forcedRelease !== 'none') this.failure = input.grapple.forcedRelease;
 
     // The planned Active-update-2 contact resolves before every outgoing action.
-    if (combatFrame.threat.enemyContact !== null) {
+    if (encounterFrame !== null && encounterFrame.threat.enemyContact !== null) {
       const contact = resolveEnemyContactThreat(
-        combatFrame.threat,
+        encounterFrame.threat,
         point(this.motor.position),
         this.isDodgeInvulnerableForContact(),
         this.playerHealth,
@@ -390,24 +429,24 @@ export class PlayerActionController {
         this.clearGrapple();
         this.selectionValue = EMPTY_GRAPPLE_SELECTION;
         if (this.playerHealth === 0) {
-          this.beginCombatRecovery(combatFrame.courtResetPoint);
+          this.beginCombatRecovery(encounterFrame.courtResetPoint);
           this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
         } else {
-          this.beginHitstun(combatFrame.threat);
+          this.beginHitstun(encounterFrame.threat);
           this.runHitstunUpdate(fixedSeconds);
         }
         this.ageCombatBuffers();
-        return this.snapshot(aim, intents);
+        return this.snapshot(aim, intents, healthRestored);
       }
     }
 
     if (this.stateValue === 'AttackActive' || this.stateValue === 'AttackRecovery') {
       this.captureAttackChainPress(input);
     }
-    if (combatFrame.threat.hitstopActive && this.combatHitstopFreezesCurrentState()) {
+    if (encounterFrame?.threat.hitstopActive && this.combatHitstopFreezesCurrentState()) {
       this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
       this.ageCombatBuffers();
-      return this.snapshot(aim, intents);
+      return this.snapshot(aim, intents, healthRestored);
     }
 
     // Existing traversal/fall/ordinary recovery remains the accepted Slice 2A path.
@@ -419,22 +458,22 @@ export class PlayerActionController {
     ) {
       this.updateSlice2A(input, fixedSeconds);
       this.ageCombatBuffers();
-      return this.snapshot(aim, intents);
+      return this.snapshot(aim, intents, healthRestored);
     }
 
     switch (this.stateValue) {
       case 'Grounded':
-        this.runCombatGroundedUpdate(input, fixedSeconds, aim, combatFrame.threat);
+        this.runCombatGroundedUpdate(input, fixedSeconds, aim, encounterFrame?.threat);
         break;
       case 'Seeking':
-        this.runCombatSeekingUpdate(input, fixedSeconds, aim, combatFrame.threat);
+        this.runCombatSeekingUpdate(input, fixedSeconds, aim, encounterFrame?.threat);
         break;
       case 'Firing':
         this.runCombatFiringUpdate(
           input,
           fixedSeconds,
           fixedUpdate,
-          combatFrame.threat,
+          encounterFrame?.threat,
           intents,
         );
         break;
@@ -444,7 +483,7 @@ export class PlayerActionController {
         break;
       case 'AttackActive':
         this.captureAttackChainPress(input);
-        this.runAttackActiveUpdate(fixedSeconds, fixedUpdate, combatFrame, intents);
+        this.runAttackActiveUpdate(fixedSeconds, fixedUpdate, encounterFrame, intents);
         break;
       case 'AttackRecovery':
         this.captureAttackChainPress(input);
@@ -457,19 +496,61 @@ export class PlayerActionController {
         this.runHitstunUpdate(fixedSeconds);
         break;
       case 'Recovering':
-        this.runCombatRecoveryUpdate(fixedUpdate, intents);
+        this.runCombatRecoveryUpdate(fixedUpdate, intents, encounterFrame !== null);
         break;
     }
 
     this.ageCombatBuffers();
-    return this.snapshot(aim, intents);
+    return this.snapshot(aim, intents, healthRestored);
+  }
+
+  private consumeRestoreHealth(
+    frame: EncounterCombatFrame,
+    fixedUpdate: number,
+  ): PlayerHealthRestoredEvent | null {
+    const command = frame.restoreHealth ?? null;
+    if (command === null) return null;
+    if (command.kind !== 'restore-health') {
+      throw new TypeError('Player health command kind must be restore-health');
+    }
+    if (!Number.isSafeInteger(command.fixedUpdate) || command.fixedUpdate < 0) {
+      throw new RangeError('restore-health fixedUpdate must be a nonnegative safe integer');
+    }
+    if (command.fixedUpdate !== fixedUpdate) {
+      throw new RangeError('restore-health fixedUpdate must match its encounter frame');
+    }
+    if (command.sourceId !== FIRST_NIGHT_DEFINITION.id) {
+      throw new Error('restore-health sourceId must be the canonical First Night encounter');
+    }
+    if (command.sourceDigest !== FIRST_NIGHT_DEFINITION.digest) {
+      throw new Error('restore-health sourceDigest must match the canonical First Night definition');
+    }
+    if (
+      frame.threat.encounterId !== command.sourceId
+      || frame.threat.definitionDigest !== command.sourceDigest
+    ) {
+      throw new Error('restore-health source must match the selected encounter frame');
+    }
+    if (this.stateValue !== 'Grounded' || this.firstNightHealthRestoreConsumed) return null;
+
+    const healthBefore = this.playerHealth;
+    this.playerHealth = PLAYER_MAX_HEALTH;
+    this.firstNightHealthRestoreConsumed = true;
+    return Object.freeze({
+      kind: 'health-restored',
+      fixedUpdate,
+      sourceId: command.sourceId,
+      sourceDigest: command.sourceDigest,
+      healthBefore,
+      healthAfter: PLAYER_MAX_HEALTH as 3,
+    });
   }
 
   private runCombatGroundedUpdate(
     input: PlayerInputSnapshot,
     fixedSeconds: number,
     aim: Readonly<{ x: number; z: number }>,
-    threat: CombatThreatSnapshot,
+    threat?: CombatThreatSnapshot,
   ): void {
     const hasBufferedCombatAction = this.dodgeBufferUpdates > 0 || this.primaryBufferUpdates > 0;
     const hasFreshAction = hasBufferedCombatAction || input.grapple.pressed;
@@ -520,7 +601,7 @@ export class PlayerActionController {
     input: PlayerInputSnapshot,
     fixedSeconds: number,
     aim: Readonly<{ x: number; z: number }>,
-    threat: CombatThreatSnapshot,
+    threat?: CombatThreatSnapshot,
   ): void {
     this.motor.updateGrounded(input.move, fixedSeconds, 0.6);
     this.refreshSelection(aim, threat);
@@ -544,7 +625,7 @@ export class PlayerActionController {
     input: PlayerInputSnapshot,
     fixedSeconds: number,
     fixedUpdate: number,
-    threat: CombatThreatSnapshot,
+    threat: CombatThreatSnapshot | undefined,
     intents: PlayerCombatIntent[],
   ): void {
     this.motor.updateGrounded({ screenX: 0, screenY: 0, active: false }, fixedSeconds, 0, 65);
@@ -627,7 +708,7 @@ export class PlayerActionController {
   private runAttackActiveUpdate(
     fixedSeconds: number,
     fixedUpdate: number,
-    combatFrame: CombatFrame,
+    combatFrame: EncounterCombatFrame | null,
     intents: PlayerCombatIntent[],
   ): void {
     const step = this.requireAttackStep();
@@ -635,7 +716,7 @@ export class PlayerActionController {
     this.motor.writeKinematic(point(this.motor.position), { x: 0, y: 0, z: 0 });
     if (
       this.combatUpdatesProcessed === 0
-      && combatFrame.threat.resident
+      && combatFrame?.threat.resident
       && this.attackSequenceId !== null
       && this.attackLockedFacing !== null
     ) {
@@ -704,6 +785,7 @@ export class PlayerActionController {
   private runCombatRecoveryUpdate(
     fixedUpdate: number,
     intents: PlayerCombatIntent[],
+    emitEncounterIntent: boolean,
   ): void {
     if (!this.combatRecoveryActive || this.combatRecoveryPoint === null) {
       throw new Error('Combat recovery update requires a court reset point');
@@ -712,7 +794,9 @@ export class PlayerActionController {
       this.motor.writeKinematic(this.combatRecoveryPoint, { x: 0, y: 0, z: 0 });
       this.safeGround.reset(this.combatRecoveryPoint);
       this.playerHealth = PLAYER_MAX_HEALTH;
-      intents.push(Object.freeze({ kind: 'player-zero-health-reset' as const, fixedUpdate }));
+      if (emitEncounterIntent) {
+        intents.push(Object.freeze({ kind: 'player-zero-health-reset' as const, fixedUpdate }));
+      }
       this.combatRecoveryActive = false;
       this.combatRecoveryPoint = null;
       this.enterCombatState('Grounded');
@@ -754,11 +838,13 @@ export class PlayerActionController {
     this.combatRecoveryActive = false;
     this.combatRecoveryPoint = null;
     this.activeGrappleAttemptId = null;
+    this.firstNightHealthRestoreConsumed = false;
     this.safeGround.reset(position);
   }
   snapshot(
     aim: Readonly<{ x: number; z: number }> = { x: this.motor.facing.x, z: this.motor.facing.y },
     combatIntents: readonly PlayerCombatIntent[] = Object.freeze([]),
+    healthRestored: PlayerHealthRestoredEvent | null = null,
   ): PlayerActionSnapshot {
     const combatState = isCombatActionState(this.stateValue)
       || (this.stateValue === 'Recovering' && this.combatRecoveryActive);
@@ -826,6 +912,7 @@ export class PlayerActionController {
       hitstunSourceId: this.hitstunSourceId,
       hitstunSequenceId: this.hitstunSequenceId,
       combatRecoveryActive: this.combatRecoveryActive,
+      healthRestored,
     });
   }
 

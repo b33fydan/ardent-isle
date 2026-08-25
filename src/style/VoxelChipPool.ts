@@ -76,6 +76,7 @@ export class VoxelChipPool {
   readonly #eulerAxis = new Vector3();
   readonly #color = new Color();
   #activeCount = 0;
+  #activeLimit: number;
 
   constructor(options: VoxelChipPoolOptions) {
     const capacity = options.capacity ?? 96;
@@ -83,6 +84,7 @@ export class VoxelChipPool {
       throw new RangeError(`Voxel chip capacity must be a positive integer; received ${capacity}`);
     }
     this.capacity = capacity;
+    this.#activeLimit = capacity;
     this.#gravity = options.gravity ?? 12;
     this.#alive = new Uint8Array(capacity);
     this.#age = new Float32Array(capacity);
@@ -122,9 +124,31 @@ export class VoxelChipPool {
     return this.#activeCount;
   }
 
+  /**
+   * Caps both live particles and submitted instances without resizing the
+   * fixed-capacity GPU buffers. Lowering the limit deterministically retires
+   * the newest particles first so the submitted prefix is immediately valid.
+   */
+  setActiveLimit(limit: number): void {
+    if (!Number.isInteger(limit) || limit < 0 || limit > this.capacity) {
+      throw new RangeError(
+        `Voxel chip active limit must be an integer from 0 to ${this.capacity}; received ${limit}`,
+      );
+    }
+    this.#activeLimit = limit;
+    while (this.#activeCount > limit) {
+      this.#retire(this.#activeCount - 1);
+    }
+    this.mesh.userData.activeLimit = limit;
+  }
+
+  get activeLimit(): number {
+    return this.#activeLimit;
+  }
+
   spawn(chip: VoxelChipSpawn): boolean {
-    const slot = this.#alive.indexOf(0);
-    if (slot < 0) return false;
+    if (this.#activeCount >= this.#activeLimit) return false;
+    const slot = this.#activeCount;
 
     const lifetime = chip.lifetime ?? 0.62;
     const size = chip.size ?? 0.11;
@@ -153,6 +177,9 @@ export class VoxelChipPool {
     this.#color.set(ARDENT_PALETTE[chip.role]);
     this.mesh.setColorAt(slot, this.#color);
     this.#writeMatrix(slot, 1);
+    this.mesh.count = this.#activeCount;
+    this.mesh.visible = true;
+    this.mesh.userData.submittedInstances = this.#activeCount;
     if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
     return true;
@@ -205,8 +232,8 @@ export class VoxelChipPool {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
     if (dt === 0 || this.#activeCount === 0) return;
 
-    for (let slot = 0; slot < this.capacity; slot += 1) {
-      if (this.#alive[slot] === 0) continue;
+    let slot = 0;
+    while (slot < this.#activeCount) {
       this.#age[slot] = (this.#age[slot] ?? 0) + dt;
       const age = this.#age[slot] ?? 0;
       const life = this.#life[slot] ?? 1;
@@ -228,6 +255,7 @@ export class VoxelChipPool {
       this.#rz[slot] = (this.#rz[slot] ?? 0) - spin * 0.41 * dt;
       const remaining = 1 - age / life;
       this.#writeMatrix(slot, Math.min(1, remaining * 4));
+      slot += 1;
     }
     this.mesh.instanceMatrix.needsUpdate = true;
   }
@@ -239,6 +267,10 @@ export class VoxelChipPool {
       this.#matrix.makeScale(0, 0, 0);
       this.mesh.setMatrixAt(slot, this.#matrix);
     }
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+    this.mesh.userData.activeLimit = this.#activeLimit;
+    this.mesh.userData.submittedInstances = 0;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 
@@ -247,10 +279,41 @@ export class VoxelChipPool {
   }
 
   #retire(slot: number): void {
-    this.#alive[slot] = 0;
+    const lastLiveSlot = this.#activeCount - 1;
+    if (slot < 0 || slot > lastLiveSlot || this.#alive[slot] === 0) return;
+    if (slot !== lastLiveSlot) this.#copySlot(lastLiveSlot, slot);
+    this.#alive[lastLiveSlot] = 0;
     this.#activeCount -= 1;
     this.#matrix.makeScale(0, 0, 0);
-    this.mesh.setMatrixAt(slot, this.#matrix);
+    this.mesh.setMatrixAt(lastLiveSlot, this.#matrix);
+    this.mesh.count = this.#activeCount;
+    this.mesh.visible = this.#activeCount > 0;
+    this.mesh.userData.submittedInstances = this.#activeCount;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  #copySlot(from: number, to: number): void {
+    this.#alive[to] = 1;
+    this.#age[to] = this.#age[from] ?? 0;
+    this.#life[to] = this.#life[from] ?? 0;
+    this.#size[to] = this.#size[from] ?? 0;
+    this.#px[to] = this.#px[from] ?? 0;
+    this.#py[to] = this.#py[from] ?? 0;
+    this.#pz[to] = this.#pz[from] ?? 0;
+    this.#vx[to] = this.#vx[from] ?? 0;
+    this.#vy[to] = this.#vy[from] ?? 0;
+    this.#vz[to] = this.#vz[from] ?? 0;
+    this.#rx[to] = this.#rx[from] ?? 0;
+    this.#ry[to] = this.#ry[from] ?? 0;
+    this.#rz[to] = this.#rz[from] ?? 0;
+    this.#spin[to] = this.#spin[from] ?? 0;
+    this.mesh.getMatrixAt(from, this.#matrix);
+    this.mesh.setMatrixAt(to, this.#matrix);
+    if (this.mesh.instanceColor !== null) {
+      this.mesh.getColorAt(from, this.#color);
+      this.mesh.setColorAt(to, this.#color);
+    }
   }
 
   #writeMatrix(slot: number, lifeScale: number): void {

@@ -217,6 +217,7 @@ export function deriveCombatReceiptActionEvidence(
       case 'encounter-aggro':
       case 'enemy-phase-changed':
       case 'grapple-interrupt':
+      case 'grounding-pulse':
       case 'enemy-defeated':
       case 'encounter-reset':
       case 'persistence-quarantined':
@@ -256,6 +257,7 @@ export function resolveCombatEventAudioCue(event: CombatEvent): CombatEventAudio
     case 'enemy-defeated':
       return cue('defeat', eventToken(event, event.enemyId));
     case 'encounter-aggro':
+    case 'grounding-pulse':
     case 'player-strike-miss':
     case 'encounter-reset':
     case 'persistence-quarantined':

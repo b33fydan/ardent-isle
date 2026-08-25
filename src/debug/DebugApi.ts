@@ -5,6 +5,7 @@ import type {
   CombatReceiptLedgerSnapshot,
 } from '../perf/CombatReceiptLedger.ts';
 import type { GrappleReceiptLedgerSnapshot } from '../perf/GrappleReceiptLedger.ts';
+import type { ArchiveLoopLedgerSnapshot } from '../perf/ArchiveLoopReceiptLedger.ts';
 import type { PlayerActionSnapshot } from '../player/action/index.ts';
 import type { PlayerInputSnapshot } from '../player/Input.ts';
 import type {
@@ -19,6 +20,7 @@ export interface InstrumentationSnapshot {
   transitions: ChunkTransitionLedger;
   grapple: GrappleReceiptLedgerSnapshot;
   combat: CombatReceiptLedgerSnapshot;
+  archive: ArchiveLoopLedgerSnapshot;
   grapplePerformance: {
     readonly status: 'measured' | 'pending';
     readonly targetQuery: PerfSnapshot['timings'][string] | null;
@@ -85,6 +87,7 @@ export interface ArdentTextState {
     input: PlayerInputSnapshot['grapple'];
     primaryInput: PlayerInputSnapshot['primary'];
     dodgeInput: PlayerInputSnapshot['dodge'];
+    interactInput: PlayerInputSnapshot['interact'];
     source: PlayerInputSnapshot['source'];
     selectedAnchorId: string | null;
     selectedTargetKind: 'fixed-anchor' | 'fixed-combat-socket' | null;
@@ -136,6 +139,34 @@ export interface ArdentTextState {
     persistenceStatus: GroundedEncounterSnapshot['persistence']['status'];
     stateDigest: GroundedEncounterSnapshot['stateDigest'];
     lastEvent: CombatEvent | null;
+  };
+  archive: {
+    resourceState: 'locked' | 'available' | 'carried' | 'spent';
+    interactionTarget: {
+      kind: 'ward-ember' | 'beacon-cell';
+      id: string;
+      eligible: boolean;
+      invalidReason: string | null;
+      cell: { x: number; z: number } | null;
+    } | null;
+    carriedCount: 0 | 1;
+    previewCell: { x: number; z: number } | null;
+    beaconCell: { x: number; z: number } | null;
+    beaconPlaced: boolean;
+    cyclePhase: 'day' | 'dusk-return' | 'dusk-arming' | 'night' | 'first-dawn';
+    phaseUpdate: number;
+    duskRemainingUpdates: number;
+    pulse: { active: boolean; remainingPresentationUpdates: number };
+    encounterLifecycle: 'cinder' | 'interlude' | 'first-night' | 'complete';
+    nightEnemy: { id: string; phase: GroundedEncounterSnapshot['enemy']['phase'] } | null;
+    nightOutcome: 'pending' | 'defeated';
+    lastEvent: { type: string; fixedUpdate: number } | null;
+    persistence: {
+      status: 'matched' | 'migrated' | 'quarantined';
+      errorCode: string | null;
+      issues: readonly string[];
+    };
+    stateDigest: string;
   };
   world: {
     seed: number;
