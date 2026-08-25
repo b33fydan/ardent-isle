@@ -19,6 +19,10 @@ Resolve conflicts in this order:
 
 The current platform override is authoritative: Slice 0 and Slice 1 are a Three.js, TypeScript, Vite browser proof. The source concept's Godot/native assumption is historical context, not an instruction for this branch.
 
+`docs/SLICE-3B-CONTEXT-ARCHIVE-COMPRESSION-SPEC.md` is a draft proposal, not
+implementation authority. It enters the authority order only after explicit
+owner approval and a corresponding update to this file.
+
 ## Bounded mission
 
 The owner approved implementation of the bounded Slice 3A First Return / Beacon
@@ -50,6 +54,23 @@ another weapon, grapple-combat behavior, another region, or any wider system in
 the spec's exclusions. The owner override unlocks only the already-approved
 Ward Ember, Archive Threshold, Beacon, dusk, and First Night sequence; it does
 not authorize another combat-repair wave or any broader product system.
+
+## Slice 3B draft branch
+
+The owner's 2026-08-25 request to commit, push, and proceed authorizes a bounded
+next-slice contract on `codex/slice3b-context-compression-proof`. On this branch,
+build only the contract and its audits. Do not edit gameplay source, add world
+facts, migrate saves, change input, or begin Context/Archive implementation
+until both conditions are met:
+
+1. the owner explicitly approves the Slice 3B contract; and
+2. the remaining Slice 3A acceptance debt is closed or the owner explicitly
+   accepts or waives each open item.
+
+The draft must keep the inherited close-range combat-readability failure, clean
+no-fixture Slice 3A loop, reload matrix, receipt-global observer gap, selected
+capture/critic gap, and physical-controller block visible. Drafting Slice 3B may
+not silently convert any of them into a pass.
 
 ## Visual contract
 
