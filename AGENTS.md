@@ -7,47 +7,45 @@ These instructions apply to the entire repository.
 Resolve conflicts in this order:
 
 1. The owner's latest explicit request.
-2. The bounded Slice 2B mission in this file and
+2. The approved Slice 3A mission in this file and
+   docs/SLICE-3A-ARCHIVE-RETURN-FIRST-NIGHT-SPEC.md, including the owner's
+   walking-camera stability amendment.
+3. The completed Slice 2B mission in
    docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md.
-3. The completed Slice 2A contract in
+4. The completed Slice 2A contract in
    docs/SLICE-2-PLAYER-GRAPPLE-SPEC.md and its checkpoint in docs/HANDOFF.md.
-4. docs/PRODUCT_SPEC.md for the wider product vision.
-5. AgentVille only as audited visual reference.
+5. docs/PRODUCT_SPEC.md for the wider product vision.
+6. AgentVille only as audited visual reference.
 
 The current platform override is authoritative: Slice 0 and Slice 1 are a Three.js, TypeScript, Vite browser proof. The source concept's Godot/native assumption is historical context, not an instruction for this branch.
 
 ## Bounded mission
 
-After playing the Slice 2A checkpoint, the owner approved the next slice on
-2026-08-13. `docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md` is the implementation
-contract. The completed Slice 0/1 world and Slice 2A player/fixed-anchor grapple
-runtime remain the foundation.
+The owner approved implementation of the bounded Slice 3A First Return / Beacon
+Night proof on 2026-08-24. The completed Slice 0/1 world, Slice 2A
+player/fixed-anchor grapple, and Slice 2B grounded-combat runtime remain the
+foundation.
 
 Build only:
 
-- Extend the single-authority player-action state graph with one short primary
-  chain, one directional dodge, Hitstun, fixed player health, and bounded court
-  recovery.
-- One deterministic grounded strict-voxel enemy with one telegraphed close
-  strike, fixed health, stagger, defeat, and persistent defeated state.
-- One fixed enemy ward socket during a declared tell. Grappling it cancels the
-  attack and creates a stagger opening; it never pulls the enemy or player.
-- One authored, zero-terrain-edit combat court on the existing far-pad-to-Cinder
-  Crown road, with plain chunk-owned facts and idempotent resident evidence.
-- Strict-voxel combat presentation, bounded combat camera ownership, shared
-  local action audio, keyboard/controller parity, receipts, exact text state,
-  and honest performance instrumentation.
-- Full preservation and regression of Slice 2A movement, traversal anchors,
-  outbound/return grapples, release/falling/recovery, accessibility, streaming,
-  receipts, and resource budgets.
-- Focused automated checks, observed keyboard and physical-controller play,
-  fresh running-build criticism, exact 1600 by 900 captures, and live progress.
+- Gate 0's walking-camera stability fix and single bounded combat-readability
+  repair. Both require focused tests and fresh exact-1600-by-900 running-build
+  evidence before any return/night system source begins.
+- One keyboard/gamepad context interaction, one collect-once Ward Ember, one
+  authored Archive Threshold 3-by-3 placement zone, and one non-colliding
+  Grounding Beacon.
+- One event-gated dusk return, dusk arming, First Night, Ash Prowler, one
+  zero-damage Beacon stagger pulse, and permanent First Dawn.
+- Exact-two encounter coordination, scalar persistence/migration, strict-voxel
+  presentation, local audio, accessibility, bounded receipts, honest
+  instrumentation, focused checks, production-input play, and fresh criticism.
 
-Do not implement a second enemy, waves, boss, ranged combat, weapons, equipment,
-lock-on, stamina, deep combo trees, parry, block, jumping, aerial combat, enemy
-body pulling, free swinging, object pulling, Tokens, loot, XP, gathering,
-crafting, construction, Hallucinations, Drift, day/night, Generation
-progression, an interior, a second environment, or broad content systems.
+Do not implement inventory, loot, crafting, general construction, recurring
+time, waves, survival meters, Hallucinations, Context, Drift, Generations,
+another weapon, grapple-combat behavior, another region, or any wider system in
+the spec's exclusions. If Gate 0 fails after one bounded repair wave, stop and
+return that single gap to the owner instead of beginning Ward Ember, Archive
+Threshold, dusk, or First Night source.
 
 ## Visual contract
 

@@ -1,37 +1,62 @@
 {
   "project": "Ardent Isle",
-  "updatedAt": "2026-08-13T23:38:00-04:00",
-  "branch": "codex/player-combat-proof",
+  "updatedAt": "2026-08-24T21:40:00-04:00",
+  "branch": "codex/archive-first-night-proof",
   "stage": {
-    "kicker": "Slice 2B / Grounded combat",
-    "title": "Combat authority passes; readability remains open",
-    "summary": "Slice 2B passes static, production-key route/action, repeated-combat, persistence, traversal-regression, performance, and refreshed capture gates. Both fresh critics failed on one remaining close-combat silhouette gap; physical-controller feel is blocked because no hardware is present. Nothing is pushed.",
-    "percent": 97
+    "kicker": "Slice 3A / Gate 0",
+    "title": "Walking camera passes; Gate 0 stops on combat readability",
+    "summary": "Walking-camera acceptance passes 721 exact-size Metal samples across normal and reduced-motion contexts with zero lateral sawtooth, rebound, or creep. A valid fresh critic crossed the Span and reached the Watcher but still could not attribute close-range hit/miss or damage source. The approved stop rule is active: no return/night source began and nothing is pushed.",
+    "percent": 20
   },
-  "mission": "Cross the Retrieval Span, read and dodge one grounded foe, grapple-strip its raised ward to cancel a later telegraph, then defeat it with a trustworthy primary chain.",
+  "mission": "Defeat the Watcher, carry one Ward Ember home across the Retrieval Span, place one persistent Grounding Beacon, understand its causal combat benefit, and defeat one night attacker through a readable First Dawn arc.",
   "scope": {
     "in": [
-      "Accepted Slice 0/1 world, style, streaming, and instrumentation foundation",
-      "Completed Slice 2A movement, fixed-anchor traversal, recovery, and receipts",
-      "One two-step primary chain and one directional collision-safe dodge",
-      "One grounded strict-voxel enemy with one telegraphed close strike",
-      "One fixed ward socket whose grapple cancels and staggers without pulling",
-      "One zero-terrain-edit Crown-road court with persistent defeated state",
-      "Keyboard, runtime-receipt, critic, performance, and honest controller acceptance"
+      "Completed Slice 0/1, Slice 2A, and Slice 2B runtime as the untouched foundation",
+      "One bounded combat-camera/presentation repair that must pass a fresh critic first",
+      "One E/gamepad-A context edge and one fixed collect-once Ward Ember",
+      "One small Archive Threshold with a 3 by 3 supported zone and one Grounding Beacon",
+      "One event-gated dusk-return, dusk-arming, night, and First Dawn sequence",
+      "One grounded strict-voxel Ash Prowler and one visible zero-damage Beacon stagger",
+      "Scalar persistence, exact-two encounter coordination, receipts, captures, and measured acceptance"
     ],
     "out": [
-      "Second enemies, waves, bosses, ranged combat, weapons, equipment, and lock-on",
-      "Stamina, deep combos, parry, block, jumping, aerial combat, and enemy pulling",
-      "Loot, XP, Tokens, gathering, crafting, and construction",
-      "Hallucinations, Drift, and day/night",
-      "Generation progression and broader content"
+      "Inventory UI, loot tables, multiple resources, economy, Tokens, or XP",
+      "Crafting menus, walls, doors, traps, repair, durability, storage, or general construction",
+      "Recurring cycles, waves, weather, generalized time/threat directors, or a second night",
+      "Context, Archive compression, Hallucinations, Drift, Collapse, or Generations",
+      "Additional weapons, grapple interactions, bosses, interiors, regions, or biomes"
     ]
   },
   "gates": [
     {
+      "label": "Slice 3A contract approval",
+      "status": "pass",
+      "detail": "The owner approved the bounded First Return / Beacon Night contract on 2026-08-24. Implementation authority is active on the isolated local branch; nothing is pushed."
+    },
+    {
+      "label": "Slice 3A draft validation",
+      "status": "pass",
+      "detail": "Hostile scope, current-source seam/persistence, and exact coordinate/terrain/digest audits pass. Canonical digests recompute as 937a1eaf, 7e16907b, 1df916ed, and combined cc69ab3d; the unchanged 305-test and production-build baseline passes."
+    },
+    {
+      "label": "Walking-camera stability",
+      "status": "pass",
+      "detail": "Ordinary Grounded exploration uses shared player/camera alpha, direct composition response, zero velocity lead, and continuous landmark framing while action cameras retain their completed Slice 2A/2B world-space response. Fresh normal and reduced-motion exact-1600-by-900 Chrome 151 / Apple M4 Metal contexts checked 721 samples with zero lateral error, sawtooth, rebound, creep, or browser errors."
+    },
+    {
+      "label": "Gate 0 combat readability",
+      "status": "fail",
+      "detail": "FAIL. A valid fresh uncoached critic used true sustained keyboard input, crossed the Retrieval Span, reached the Watcher, and found walking stable. At close range, player, Watcher, and ward feedback still merge; hit versus miss and the damage source are not reliably attributable. The bounded 45-to-37-degree court yaw and full production regression pass, but instrumentation does not override the visual verdict."
+    },
+    {
+      "label": "Slice 3A implementation",
+      "status": "fail",
+      "detail": "Stopped at the approved Gate 0 rule after one bounded combat-composition repair failed fresh review. No Ward Ember, Archive Threshold, Beacon, dusk, First Night, or Ash Prowler source began; renewed owner direction is required."
+    },
+    {
       "label": "Repository authority",
       "status": "pass",
-      "detail": "Ardent Isle identity, browser override, bounded Slice 2B mission, and no-push rule are recorded."
+      "detail": "Ardent Isle identity, browser override, completed Slice 2B baseline, approved bounded Slice 3A authority, walking-camera amendment, Gate 0 stop rule, and no-push rule are recorded."
     },
     {
       "label": "Slice 2B grounded-combat contract",
@@ -265,6 +290,13 @@
   ],
   "critics": [
     {
+      "scope": "Slice 3A First Return contract and future full-loop review",
+      "round": 1,
+      "status": "revise",
+      "verdict": "FAIL. The fresh critic crossed the Retrieval Span with a genuine sustained hold, reached and engaged the Watcher, and found walking stable, but close-range outcomes remained unattributable.",
+      "biggestGap": "Player, Watcher, and ward feedback visually merge at engagement distance; strikes need a distinct hit/miss and damage-source read before Gate 0 can open."
+    },
+    {
       "scope": "Slice 2B post-readability fresh whole-slice review",
       "round": 2,
       "status": "revise",
@@ -434,6 +466,31 @@
     }
   ],
   "updates": [
+    {
+      "at": "2026-08-24T21:40:00-04:00",
+      "title": "Walking camera closes; Gate 0 stops on combat attribution",
+      "detail": "Final-source acceptance passes 320 tests, the production build, 721 normal/reduced-motion camera samples with zero slide metrics, and the full fresh route/combat/persistence regression. A valid uncoached critic still could not attribute close-range hit/miss or damage source because player, Watcher, and ward feedback merge. Per the approved stop rule, no return/night source began."
+    },
+    {
+      "at": "2026-08-24T21:07:25-04:00",
+      "title": "Walking camera passes; court yaw enters fresh review",
+      "detail": "The exploration camera now shares player interpolation, uses continuous landmark framing, removes redundant velocity lead, and stops without residual drift. A 351-frame exact-size Metal run measured zero post-stop and final-window drift. The court-only yaw repair passes the full production combat smoke; a new critic is judging hit, damage-source, and ward-interrupt readability before Gate 0 can open Slice 3A systems."
+    },
+    {
+      "at": "2026-08-24T20:46:05-04:00",
+      "title": "Slice 3A approved; camera stability joins Gate 0",
+      "detail": "The owner approved implementation and reported a slight walking-camera slide. Authority now permits a presentation-only exploration-camera repair, but Ward Ember, Archive Threshold, dusk, and First Night source remain locked until stable walking and a fresh combat-readability critic both pass at exact 1600 by 900. No gameplay source is changed at this checkpoint and nothing is pushed."
+    },
+    {
+      "at": "2026-08-24T18:20:59-04:00",
+      "title": "Slice 3A contract survives three independent audits",
+      "detail": "The revised draft passes hostile scope/stop-rule review, current-source ordering/persistence/budget review, and exact terrain/ownership/digest review. All 305 inherited tests and the production build pass; JSON, diff, and sidecar hygiene checks are clean. Approval remains pending and no gameplay source has started."
+    },
+    {
+      "at": "2026-08-24T18:07:22-04:00",
+      "title": "Slice 3A return/night contract drafted for approval",
+      "detail": "The new local branch freezes a spec-only return-payoff proof: one Ward Ember, one verified spawn-side Archive Threshold, one Grounding Beacon, one event-gated First Night, and one Ash Prowler. The inherited combat-silhouette failure is hard Gate 0. Gameplay source, tests, captures, evidence, and the completed running Slice 2B surface remain unchanged; nothing is pushed."
+    },
     {
       "at": "2026-08-13T23:38:00-04:00",
       "title": "Source and evidence checkpoints close locally",

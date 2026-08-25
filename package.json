@@ -12,6 +12,7 @@
     "benchmark:grapple": "node scripts/grapple-benchmark.mjs",
     "benchmark:combat": "node scripts/slice2b-benchmark.mjs",
     "acceptance:grapple": "node scripts/slice2a-semantic-acceptance.mjs",
+    "acceptance:camera": "node scripts/walking-camera-live-smoke.mjs",
     "acceptance:combat": "node scripts/slice2b-live-smoke.mjs",
     "check": "npm run test && npm run build"
   },

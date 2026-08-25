@@ -1,16 +1,16 @@
-# Ardent Isle Slice 0/1 + Slice 2A + Slice 2B handoff
+# Ardent Isle Slice 0/1 + Slice 2A + Slice 2B + Slice 3A Gate 0 handoff
 
-Updated: 2026-08-13 23:38 EDT
+Updated: 2026-08-24 21:40 EDT
 
 Repository: https://github.com/b33fydan/ardent-isle
 
 Canonical working tree: `/Volumes/beefybackup/ardent-isle`
 
-Isolated Slice 2B worktree: `/tmp/ardent-isle-slice2b`
+Isolated Slice 3A worktree: `/private/tmp/ardent-isle-slice3a`
 
-Branch: `codex/player-combat-proof`
+Branch: `codex/archive-first-night-proof`
 
-Branch base: `2119887` (`codex/player-grapple-proof`)
+Branch base: `9a6659e` (completed Slice 2B handoff)
 
 Slice 2B contract checkpoints: `7f69a95`, `50f2b7e`
 
@@ -21,7 +21,42 @@ Slice 2B evidence checkpoint / current HEAD: `f4670aa`
 
 Documentation closure commit: current handoff commit
 
+Slice 3A Gate 0 source: working-tree implementation pending owner direction
+
 Push status: local-only and unpushed; pushing is not authorized
+
+## Slice 3A Gate 0 outcome
+
+The owner approved the bounded First Return / Beacon Night proof and added one
+direct-play defect: ordinary walking made the view feel as if it slid slightly
+relative to the Wayfarer. That walking-camera defect is fixed and verified.
+Ordinary Grounded exploration now shares the player's render interpolation,
+uses direct player-relative composition with no velocity tail, and follows a
+continuous major-landmark curve. Grapple, combat, and non-Grounded actions retain
+their completed Slice 2A/2B world-space follow, with one exact eight-update
+handoff back to exploration.
+
+Fresh headed Chrome 151 / Apple M4 Metal acceptance at exact 1600 by 900 passed
+both normal and OS-seeded reduced-motion contexts. Across 721 samples there were
+zero shared-alpha failures, zero lateral error or sawtooth reversals, zero
+rebound/creep in four post-stop windows, and 0 by 0 pixels of movement in both
+final 24-frame windows. Six exact captures were generated and representative
+walking frames were inspected.
+
+Gate 0 nevertheless returns **FAIL**. A valid fresh critic used only the live
+surface and production controls in a clean exact-size browser, held Space through
+the Retrieval Span, reached The Unanswered Court, and engaged the Watcher. At
+close range the player, Watcher, and ward feedback still merge enough that hit
+versus miss and the damage source cannot be attributed reliably. The critic's
+exact frame was inspected after the judgment and confirms that composite gap.
+
+Per the approved stop rule, no Ward Ember, Archive Threshold, Grounding Beacon,
+dusk, First Night, or Ash Prowler source was added. Static checks pass 320/320,
+the production build passes, and the final-source combat smoke again crosses
+four boundaries, completes the Span, ward interrupt, J/J chain, separate
+no-interrupt defeat, owner/page persistence, and return/outbound traversal with
+empty browser/runtime error arrays. Physical-controller play remains blocked by
+absent hardware. Nothing is pushed.
 
 ## Outcome
 
@@ -51,7 +86,7 @@ architecture and local MEGAVOX material were not transferred.
 ## Run
 
 ~~~sh
-cd /tmp/ardent-isle-slice2b
+cd /private/tmp/ardent-isle-slice3a
 COPYFILE_DISABLE=1 npm ci
 npm run dev -- --port 5176
 ~~~
@@ -77,6 +112,7 @@ npm ls --all
 npm run check
 npm run build
 npm run smoke:input
+ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run acceptance:camera
 ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run acceptance:combat
 ARDENT_URL='http://127.0.0.1:5176/?debug=1' npm run benchmark:combat
 npm ls --omit=dev --all

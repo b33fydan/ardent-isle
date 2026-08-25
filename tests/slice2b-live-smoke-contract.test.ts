@@ -109,11 +109,12 @@ test('ward interrupt capture is exact CDP PNG evidence correlated to passive rAF
 
   const cdpMethods = [...source.matchAll(/\.send\('([^']+)'/g)].map((match) => match[1]);
   assert.deepEqual([...new Set(cdpMethods)].sort(), [
+    'Page.captureScreenshot',
     'Page.screencastFrameAck',
     'Page.startScreencast',
     'Page.stopScreencast',
   ]);
-  assert.doesNotMatch(source, /Page\.captureScreenshot|Debugger\.pause|Emulation\.setVirtualTimePolicy/);
+  assert.doesNotMatch(source, /Debugger\.pause|Emulation\.setVirtualTimePolicy/);
 });
 
 test('fresh production route crosses the Retrieval Span and follows the authored court approach', () => {

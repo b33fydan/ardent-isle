@@ -2,29 +2,29 @@ Original prompt: Build Ardent Isle as a Tunic-quality strict-voxel isometric bro
 
 # Ardent Isle live build record
 
-Updated: 2026-08-13 23:38 EDT
+Updated: 2026-08-24 21:40 EDT
 
-## Slice 2B authority passes; combat readability remains open
+## Walking camera passes; Slice 3A stops at Gate 0
 
-After playing the Slice 2A checkpoint, the owner said, “I like it. Proceed with
-the next slice.” Work continues in isolated worktree
-`/tmp/ardent-isle-slice2b` on local branch `codex/player-combat-proof`, leaving
-the canonical external-volume working tree untouched. Nothing is pushed.
+The owner approved the bounded Slice 3A First Return / Beacon Night proof and
+reported a slight independent camera slide during ordinary walking. Work is
+isolated in `/private/tmp/ardent-isle-slice3a` on local branch
+`codex/archive-first-night-proof`, leaving the canonical external-volume
+working tree untouched. Nothing is pushed.
 
-The approved contract is `docs/SLICE-2B-GROUNDED-COMBAT-SPEC.md`: one existing-
-road 4×4 Crown court, one grounded strict-voxel enemy, a two-step J/X primary,
-a K/B directional dodge, three fixed health points, and one R2/Space ward
-grapple that cancels a telegraphed strike without pulling either body. The court
-changes zero terrain cells and is pinned to owner chunk `-3:-3` with digest
-`cinder-court-v1:a015d63f`.
+The approved contract is
+`docs/SLICE-3A-ARCHIVE-RETURN-FIRST-NIGHT-SPEC.md`. Its hard Gate 0 requires
+both stable ordinary walking and a fresh uncoached pass on inherited Cinder
+Court combat readability before Ward Ember, Archive Threshold, Beacon, dusk,
+or First Night source may begin.
 
-Implementation, production-key acceptance, repeated combat authority,
-persistence, traversal regression, performance, and three selected captures now
-pass. Both fresh Slice 2B critics returned FAIL. The post-repair review passed
-the uncoached route and K-dodge read but still could not attribute close-range
-hit, damage-source, or ward-interrupt outcomes. Physical-controller feel is
-blocked because no controller is present. These results are not replaced by
-synthetic or builder evidence.
+Walking-camera stability now passes focused source checks and fresh headed
+Chrome 151 / Apple M4 Metal acceptance in both ordinary and reduced-motion
+contexts. A valid fresh critic then crossed the Retrieval Span through a true
+sustained Space hold and reached the Watcher, but returned **FAIL**: player,
+Watcher, and ward feedback still merge at close range, so hit versus miss and
+the damage source are not reliably attributable. The contract stop rule is now
+active. No Slice 3A return/night gameplay system has begun.
 
 ## Owner request, condensed
 
@@ -545,9 +545,119 @@ accepted. Source and evidence are checkpointed locally at `ae8878d` and
 - The branch remains `codex/player-combat-proof`, local-only and unpushed. The
   documentation closure is recorded in the current handoff commit.
 
+### 2026-08-24 — Slice 3A return/night contract drafted for approval
+
+- After approving the direction to proceed, the owner authorized the next
+  contract checkpoint. Created local branch
+  `codex/archive-first-night-proof` from completed Slice 2B handoff `9a6659e`.
+- Audited current world, input, encounter, persistence, receipt, rendering, and
+  performance seams before freezing scope. The runtime has no existing Archive
+  Clearing; the draft therefore authors only a small **Archive Threshold** on
+  verified flat spawn-side terrain and does not claim a new region.
+- Drafted `docs/SLICE-3A-ARCHIVE-RETURN-FIRST-NIGHT-SPEC.md`: one Ward Ember,
+  one 3 × 3 supported Beacon zone, one placed Grounding Beacon, one event-gated
+  dusk/night/First Dawn sequence, and one grounded Ash Prowler. Inventory,
+  crafting trees, broad construction, recurring cycles, Hallucinations, Drift,
+  and Generations remain excluded.
+- The two failed Slice 2B combat-readability critics are promoted to hard Gate
+  0. After owner approval, one bounded combat-camera/presentation repair must
+  earn a fresh uncoached pass before any return/night system source begins.
+- Three independent read-only audits now pass the revised contract: hostile
+  scope/stop-rule review, current-source seam/persistence review, and exact
+  coordinate/terrain/digest review. The canonical digests recompute as Ward
+  Ember `937a1eaf`, Archive Threshold `7e16907b`, First Night `1df916ed`, and
+  combined `cc69ab3d`.
+- The unchanged baseline passes all 305 focused tests and the TypeScript/Vite
+  production build. `public/progress.json` parses, documentation/diff checks are
+  clean, and the external-volume sidecar audit finds none.
+- This checkpoint changes documentation and progress truth only. Gameplay
+  source, tests, captures, evidence, the completed local build, and the running
+  Slice 2B surface remain unchanged. Nothing is pushed.
+
+### 2026-08-24 — Slice 3A approved; walking-camera stability joins Gate 0
+
+- The owner approved the bounded First Return / Beacon Night contract and
+  authorized implementation on branch `codex/archive-first-night-proof`.
+- Direct play exposed one additional hard acceptance item: ordinary walking can
+  make the view slide slightly relative to the Wayfarer. The approved contract
+  now limits that repair to exploration-camera presentation sampling,
+  interpolation, look-ahead, damping, and existing composition anchors; player
+  motion, collision, world, grapple, and combat truth remain frozen.
+- Gate 0 now requires both a stable production-input walking sequence and a
+  fresh uncoached combat-readability PASS at exact 1600 by 900. Ward Ember,
+  Archive Threshold, dusk, and First Night source remain locked until both are
+  observed in the running build.
+- The implementation branch still rests on completed Slice 2B handoff `9a6659e`
+  with its 305-test baseline. Camera reproduction and source tracing are active;
+  no gameplay source has been changed at this authority checkpoint and nothing
+  is pushed.
+
+### 2026-08-24 — Walking-camera acceptance passes; combat repair enters fresh review
+
+- The walking defect had three presentation causes: a landmark pull rule could
+  hold the desired anchor still while the Wayfarer moved, velocity look-ahead
+  added a 2.4-world-unit tail, and the fixed-step camera was rendered beside an
+  interpolated player. Movement, collision, input, terrain, route, grapple, and
+  combat truth were not involved.
+- Major-landmark pull is now continuous at 24 units and retains meaningful
+  player translation, ordinary grounded follow is direct around composition
+  offsets, redundant velocity lead is removed, and the camera/player use the
+  same render alpha. The original spawn framing and 43-call / 13,928-triangle
+  conservative resource sample remain exact.
+- A fresh headed Chrome 151 / Apple M4 Metal run at exact 1600 by 900 used only
+  UI entry and production W/D/S input. All 351 shared-alpha samples passed; both
+  release sequences measured zero residual drift from velocity-zero onward, the
+  last 24 frames measured 0 by 0 pixels of player-frame movement, and console,
+  page, and request errors were empty.
+- Gate 0 combat composition now eases only the active court yaw from 45 to 37
+  degrees, the approved eight-degree limit. The refreshed production smoke
+  crossed four boundaries, completed the outbound Span, ward interrupt, J/J
+  chain, separate no-interrupt defeat, owner/page persistence, return/outbound
+  regression, and exact captures with no reported failure.
+- Chrome 151's ordinary WebGL screenshot call timed out before the first combat
+  rerun. The inherited harness now uses full-resolution CDP still capture for
+  ordinary frames while preserving its transient ward-interrupt screencast and
+  passive state correlation. Its focused contract and rerun pass.
+- A new uncoached critic is judging the running build before diagnostics. Gate 0
+  remains open until that critic can attribute all combat beats; Ward Ember,
+  Archive Threshold, dusk, and First Night source remain locked. Nothing is
+  pushed.
+
+### 2026-08-24 — Walking camera closes; Gate 0 combat review fails
+
+- A first critic attempt was withdrawn without a verdict after its browser
+  wrapper converted the disclosed **Hold Space** action into atomic taps. A
+  replacement fresh critic used a clean headed Playwright context, exact 1600
+  by 900 DPR1, and genuine keyboard down/up. It crossed the Retrieval Span,
+  reached The Unanswered Court, and judged only the live surface before checking
+  its own frame.
+- The valid critic passed ordinary walking stability but returned **FAIL** on
+  one observable gap: at close range the player, Watcher, and ward feedback
+  merge, and strikes do not expose a distinct enough hit/miss or damage-source
+  result to attribute combat outcomes reliably.
+- The post-review camera audit found and closed two exploration defects before
+  handoff. Grapple/combat/non-Grounded camera response again uses the completed
+  Slice 2A/2B world-space damping and bounded action lead; only ordinary
+  Grounded exploration uses direct shared-alpha framing. Action exit settles in
+  exactly eight fixed updates, and major-landmark pull now reaches zero
+  continuously through its center without pinning or flipping.
+- Final-source checks pass 320 focused tests and the TypeScript/Vite production
+  build. The headed walking acceptance checked 721 shared-alpha samples across
+  fresh normal and reduced-motion contexts: zero lateral error, zero sawtooth
+  reversals, zero rebound or creep in four stop windows, 0 by 0 pixels across
+  both final 24-frame windows, and empty console/page/request errors.
+- The final-source production combat smoke passed in headed Chrome 151 / Apple
+  M4 Metal. It crossed four boundaries, completed the outbound Span, ward
+  interrupt, J/J chain, separate no-interrupt defeat, owner/page persistence,
+  and return/outbound traversal. All browser/runtime error arrays were empty;
+  exact 1600 by 900 walking and court captures were inspected.
+- The Gate 0 stop rule is active. Ward Ember, Archive Threshold, Beacon, dusk,
+  First Night, and Ash Prowler source remain absent. Physical-controller play
+  remains blocked because no controller is present. Nothing is pushed.
+
 ### Next update
 
-Create the final local documentation closure commit. Physical-controller play
-remains an honest blocked external gate. The known combat-silhouette gap remains
-open for the owner's playtest; do not broaden the slice or push without owner
-approval.
+Await owner direction on the single Gate 0 combat-composite gap. Do not begin
+Ward Ember, Archive Threshold, Beacon, dusk, First Night, or Ash Prowler source
+without renewed authority. Physical-controller play remains an honest blocked
+external gate until hardware is present.

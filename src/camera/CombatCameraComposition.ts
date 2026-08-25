@@ -6,6 +6,7 @@ export const CINDER_COURT_CAMERA = Object.freeze({
   targetWeight: 0.5,
   maximumPull: 3.25,
   impactMagnitude: 0.18,
+  yawOffsetDegrees: -8,
 });
 
 export const ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES = 3;
@@ -52,8 +53,9 @@ export function resolveEnemyDamagedCameraImpulse(
 }
 
 /**
- * Frames the authored court without changing camera yaw, elevation, or span.
- * This pure presentation output is never available to targeting or collision.
+ * Frames the authored court without changing elevation or span. The separate
+ * combat-only yaw profile remains presentation-only and is never available to
+ * targeting or collision.
  */
 export function resolveCombatCameraAnchor(input: CombatCameraCompositionInput): CameraPoint3 | null {
   if (!input.active) return null;

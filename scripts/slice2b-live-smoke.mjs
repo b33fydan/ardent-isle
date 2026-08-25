@@ -1993,7 +1993,17 @@ function validateViewportAndGpu() {
 
 async function capture(target) {
   if (!page || page.isClosed()) return;
-  await page.screenshot({ path: target, type: 'png', fullPage: false });
+  const session = await context.newCDPSession(page);
+  try {
+    const result = await session.send('Page.captureScreenshot', {
+      format: 'png',
+      fromSurface: true,
+      captureBeyondViewport: false,
+    });
+    await writeFile(target, Buffer.from(result.data, 'base64'));
+  } finally {
+    await session.detach();
+  }
 }
 
 async function beginInterruptVisualCapture(expectedTarget) {

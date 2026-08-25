@@ -58,6 +58,25 @@ export interface ArdentTextState {
     health: PlayerActionSnapshot['health'];
     maxHealth: PlayerActionSnapshot['maxHealth'];
   };
+  presentation: {
+    fixedUpdate: number;
+    renderFrame: number;
+    alpha: number;
+    authority: 'shared-player-camera-alpha';
+    player: {
+      previous: { x: number; y: number; z: number };
+      current: { x: number; y: number; z: number };
+      rendered: { x: number; y: number; z: number };
+      ndc: { x: number; y: number };
+    };
+    camera: {
+      previousOffset: { x: number; y: number; z: number };
+      currentOffset: { x: number; y: number; z: number };
+      presentedOffset: { x: number; y: number; z: number };
+      renderedFocus: { x: number; y: number; z: number };
+      yawOffsetDegrees: { previous: number; current: number; presented: number };
+    };
+  };
   action: {
     state: PlayerActionSnapshot['state'];
     grounded: boolean;

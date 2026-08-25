@@ -10,6 +10,8 @@ import {
 } from '../src/camera/CombatCameraComposition.ts';
 
 test('inactive combat never takes camera ownership', () => {
+  assert.equal(CINDER_COURT_CAMERA.yawOffsetDegrees, -8);
+  assert.ok(Math.abs(CINDER_COURT_CAMERA.yawOffsetDegrees) <= 8);
   assert.equal(resolveCombatCameraAnchor({
     player: { x: -26, y: 7, z: -19 },
     active: false,

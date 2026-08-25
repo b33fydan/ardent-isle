@@ -67,10 +67,12 @@ import {
   resolveGroundedRouteCameraAnchor,
 } from '../camera/GrappleCameraComposition.ts';
 import {
+  CINDER_COURT_CAMERA,
   ENEMY_DAMAGED_CAMERA_IMPULSE_UPDATES,
   resolveCombatCameraAnchor,
   resolveEnemyDamagedCameraImpulse,
 } from '../camera/CombatCameraComposition.ts';
+import { resolveMajorLandmarkCameraAnchor } from '../camera/LandmarkCameraComposition.ts';
 import {
   createPlayerStrikeHitVolume,
   GroundedEncounterController,
@@ -169,6 +171,7 @@ export class ArdentIsleApp {
   private readonly muteControl: HTMLInputElement;
   private readonly perfPanel: HTMLElement | null;
   private readonly interpolatedPosition = new Vector3();
+  private readonly playerNdc = new Vector3();
   private readonly cameraAnchor = new Vector3();
   private readonly tetherStart = new Vector3();
   private readonly tetherEnd = new Vector3();
@@ -186,6 +189,7 @@ export class ArdentIsleApp {
   private crossedBoundaries = 0;
   private lastChunkKey = '';
   private frameCounter = 0;
+  private lastRenderAlpha = 1;
   private elapsedSeconds = 0;
   private lastRenderNow = performance.now();
   private fixedUpdateIndex = 0;
@@ -314,7 +318,7 @@ export class ArdentIsleApp {
     this.motor.onFootstep((position) => {
       this.chips.burst({ origin: position, role: 'moss', seed: Math.floor(this.elapsedSeconds * 1000), count: 3, force: 0.8 });
     });
-    this.camera.snap(this.resolveCameraAnchor());
+    this.camera.snap(this.resolveCameraAnchor(), this.motor.position);
     this.world.update(this.motor.position.x, this.motor.position.z);
     this.lastChunkKey = chunkKey(worldToChunk(Math.floor(this.motor.position.x), Math.floor(this.motor.position.z)));
 
@@ -578,8 +582,16 @@ export class ArdentIsleApp {
       this.enemyView.clear();
     }
     this.backdrop.update(this.elapsedSeconds);
-    this.camera.update(this.resolveCameraAnchor(), this.motor.velocity, fixedSeconds);
-    this.lighting.follow(this.camera.focus);
+    const cameraAnchor = this.resolveCameraAnchor();
+    const combatCameraActive = this.hasActiveCombatCameraOwnership();
+    this.camera.update(
+      cameraAnchor,
+      this.motor.position,
+      this.motor.velocity,
+      fixedSeconds,
+      combatCameraActive || this.actionSnapshot.state !== 'Grounded' ? 'damped' : 'direct',
+      combatCameraActive ? CINDER_COURT_CAMERA.yawOffsetDegrees : 0,
+    );
   }
 
   /** Retains the exact callback-local sample for the active receipt. */
@@ -592,8 +604,12 @@ export class ArdentIsleApp {
     this.perf.frame(nowMs);
     const renderDelta = Math.min(0.05, Math.max(0, (nowMs - this.lastRenderNow) / 1000));
     this.lastRenderNow = nowMs;
+    this.lastRenderAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
     this.motor.getInterpolated(alpha, this.interpolatedPosition);
     this.player.position.copy(this.interpolatedPosition);
+    this.camera.present(this.interpolatedPosition, this.lastRenderAlpha);
+    this.lighting.follow(this.camera.focus);
+    this.playerNdc.copy(this.interpolatedPosition).project(this.camera.camera);
     const renderSubmitStartedAt = performance.now();
     this.renderer.render(this.scene, this.camera.camera);
     const renderSubmitMilliseconds = performance.now() - renderSubmitStartedAt;
@@ -1417,6 +1433,7 @@ export class ArdentIsleApp {
     const actionableCombatSocket = actionableTarget?.kind === 'fixed-combat-socket'
       ? actionableTarget
       : null;
+    const cameraOffsets = this.camera.getPresentationOffsets();
     return {
       mode: this.mode,
       coordinateSystem: 'right-handed; +X east, +Y up, +Z south; chunks are 12x12 cells',
@@ -1430,6 +1447,29 @@ export class ArdentIsleApp {
         chunkZ: chunk.z,
         health: this.actionSnapshot.health,
         maxHealth: this.actionSnapshot.maxHealth,
+      },
+      presentation: {
+        fixedUpdate: this.fixedUpdateIndex,
+        renderFrame: this.frameCounter,
+        alpha: roundFine(this.lastRenderAlpha),
+        authority: 'shared-player-camera-alpha',
+        player: {
+          previous: precisePoint(this.motor.previousPosition),
+          current: precisePoint(this.motor.position),
+          rendered: precisePoint(this.interpolatedPosition),
+          ndc: { x: roundFine(this.playerNdc.x), y: roundFine(this.playerNdc.y) },
+        },
+        camera: {
+          previousOffset: precisePoint(cameraOffsets.previous),
+          currentOffset: precisePoint(cameraOffsets.current),
+          presentedOffset: precisePoint(cameraOffsets.presented),
+          renderedFocus: precisePoint(this.camera.focus),
+          yawOffsetDegrees: {
+            previous: roundFine(cameraOffsets.yawOffsetDegrees.previous),
+            current: roundFine(cameraOffsets.yawOffsetDegrees.current),
+            presented: roundFine(cameraOffsets.yawOffsetDegrees.presented),
+          },
+        },
       },
       action: {
         state: this.actionSnapshot.state,
@@ -1539,7 +1579,7 @@ export class ArdentIsleApp {
     const teleportedPlayer = this.toTransitionPlayer(this.motor.position);
     this.world.cancelActiveTransition('debug-teleport', teleportedPlayer);
     this.lastChunkKey = chunkKey({ x: teleportedPlayer.chunkX, z: teleportedPlayer.chunkZ });
-    this.camera.snap(this.resolveCameraAnchor());
+    this.camera.snap(this.resolveCameraAnchor(), this.motor.position);
     this.world.update(worldX, worldZ);
   }
 
@@ -1614,17 +1654,22 @@ export class ArdentIsleApp {
         nearestDistance = distance;
       }
     }
-    if (!nearest || nearestDistance >= 24) return this.cameraAnchor;
+    if (!nearest) return this.cameraAnchor;
     const maxAuthoredDy = Math.max(...nearest.blocks.map((block) => block.dy));
     this.cameraAnchor.y += resolveTallLandmarkCameraLift(maxAuthoredDy, nearestDistance);
-    // Far landmarks receive more shared frame space; once the player reaches
-    // one, the pull relaxes so the Wayfarer remains the readable focal point.
-    if (nearestDistance > 0.001) {
-      const pull = Math.min(6.5, Math.max(1.5, nearestDistance - 4));
-      this.cameraAnchor.x += ((nearest.anchor.x - this.motor.position.x) / nearestDistance) * pull;
-      this.cameraAnchor.z += ((nearest.anchor.z - this.motor.position.z) / nearestDistance) * pull;
-    }
+    const landmarkAnchor = resolveMajorLandmarkCameraAnchor(
+      this.cameraAnchor,
+      nearest.anchor,
+    );
+    this.cameraAnchor.x = landmarkAnchor.x;
+    this.cameraAnchor.z = landmarkAnchor.z;
     return this.cameraAnchor;
+  }
+
+  private hasActiveCombatCameraOwnership(): boolean {
+    return this.getLiveEncounterEvidence().definition !== null
+      && this.combatPresentation.enemy.phase !== 'Dormant'
+      && this.combatPresentation.enemy.phase !== 'Defeated';
   }
 
   private async runTraversal(): Promise<Record<string, unknown>> {
@@ -1712,6 +1757,18 @@ function persistWorldState(store: WorldStateStore): void {
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+function roundFine(value: number): number {
+  return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+function precisePoint(value: Readonly<{ x: number; y: number; z: number }>): {
+  x: number;
+  y: number;
+  z: number;
+} {
+  return { x: roundFine(value.x), y: roundFine(value.y), z: roundFine(value.z) };
 }
 
 function stableSeedNumber(seed: string | number): number {
