@@ -1,0 +1,16 @@
+# Local editor state and export credentials
+.godot/
+.import/
+export_credentials.cfg
+.env
+.env.*
+
+# Local builds, verification and generated caches
+/build/
+/.qa/
+*.app/
+*.pck
+__pycache__/
+*.py[cod]
+.DS_Store
+._*

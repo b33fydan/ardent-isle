@@ -1,0 +1,505 @@
+extends Node3D
+
+var hero: Node3D = preload("res://art/hero.glb").instantiate()
+var bird: Node3D = preload("res://art/phoenix.glb").instantiate()
+var camera := Camera3D.new()
+var clock := 0.0
+const Plumage := preload("res://plumage.gd")
+const Sparks := preload("res://sparks.gd")
+var rig: Plumage
+var sparks := Sparks.new()
+var heat: OmniLight3D
+var speed := Vector3.ZERO
+var air_speed := 0.0
+var cast := 0.0
+var flash := 0.0
+var shake := 0.0
+var aim_zoom := 0.0
+const Flight := preload("res://flight.gd")
+const Air := preload("res://downdraft.gd")
+const THRUM := preload("res://audio/downstroke.wav")
+const CRY := preload("res://audio/cry.wav")
+const RUSH := preload("res://audio/rush.wav")
+const TUMBLE := preload("res://audio/tumble.wav")
+const SLIDE := preload("res://audio/slide.wav")
+const DODGE_TIME := .36
+const STEP_LENGTH := 2.85
+var flight := Flight.new()
+var air := Air.new()
+var gust := 0.0
+var impact_age := 10.0
+var force := 0.0
+var dodge := 0.0
+var cooldown := 0.0
+var dash_axis := Vector3.ZERO
+var shift_down := false
+var lean := 0.0
+var hurt := 0.0
+var result := ""
+var result_left := 0.0
+var flap_count := 0
+var backlight: OmniLight3D
+var fill: OmniLight3D
+var heading := 0.0
+var bow := 0.0
+var lit := 0
+var ending := 0.0
+var pulse: Node3D
+var glow_line: OmniLight3D
+var surge := 0.0
+var wave_crossed := false
+var shot: MeshInstance3D
+var trail: Array[MeshInstance3D] = []
+var shot_time := 0.0
+var shot_origin: Vector3
+var shot_end: Vector3
+var on_target := false
+var cursor := Vector2.ZERO
+var using_mouse := false
+var charm: Node3D
+const Overlay := preload("res://overlay.gd")
+const ASSIST := 64.0
+const WING := preload("res://audio/wing.wav")
+const NOTE := preload("res://audio/chord.wav")
+const SPARK := preload("res://audio/spark.wav")
+const DAWN := preload("res://audio/dawn.wav")
+const STEP := preload("res://audio/step.wav")
+var interface := Overlay.new()
+var step_clock := 0.0
+var last_move := 0.0
+var leaving := false
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	add_child(preload("res://art/valley.glb").instantiate())
+	add_child(preload("res://art/ridge.glb").instantiate())
+	add_child(hero)
+	add_child(bird)
+	rig = Plumage.new(bird,hero)
+	add_child(sparks)
+	add_child(air)
+	add_child(camera)
+	camera.fov = 51.0
+	camera.position = Vector3(1.49,1.41,4.91)
+	camera.rotation.x = .118
+	hero.rotation.y = 2.38
+	bird.position = Vector3(4.15,5.00,-10.6)
+	bird.rotation.y = -.39
+	_lighting()
+	_setup_encounter()
+	# Pose the models and place particles before the first draw, including on replay.
+	_process(0.0)
+
+func _light(at: Vector3, tint: Color, energy: float, reach: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.position = at
+	light.light_color = tint
+	light.light_energy = energy
+	light.omni_range = reach
+	add_child(light)
+	return light
+
+func _lighting() -> void:
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://dusk.gdshader")
+	env.sky = Sky.new()
+	env.sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c2adff")
+	env.ambient_light_energy = .34
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 4.0
+	env.glow_enabled = true
+	env.glow_intensity = 1.16
+	env.glow_bloom = .04
+	env.glow_hdr_threshold = 1.09
+	env.ssao_enabled = true
+	env.ssao_radius = .48
+	env.ssao_intensity = 2.3
+	env.ssao_light_affect = .4
+	env.fog_enabled = true
+	env.fog_sky_affect = 0.0
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 16.0
+	env.fog_depth_end = 54
+	env.fog_density = .88
+	env.fog_light_color = Color("#613aa9")
+	env.fog_light_energy = .78
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-37, -33, 0)
+	sun.light_color = Color("#ffdfb8")
+	sun.light_energy = .78
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 38
+	sun.shadow_bias = .034
+	add_child(sun)
+	_light(Vector3(.5,3,-3.5),Color("#ffab52"),2.7,6)
+	heat = _light(Vector3(3.5,3,-7),Color("#ff9c40"),5.0,10)
+	fill = _light(Vector3(1,3.4,2),Color("#ffe8a3"),4.4,4.1)
+	backlight = _light(Vector3(2,6,-14),Color("#ff7626"),43,13)
+
+	var edge := DirectionalLight3D.new()
+	edge.rotation_degrees = Vector3(-16, 159, 0)
+	edge.light_color = Color("#ffad35")
+	edge.light_energy = 1.28
+	add_child(edge)
+
+func _movement() -> Vector2:
+	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	move.x += int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
+	move.y += int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
+	return move.limit_length()
+
+func _sidestep() -> void:
+	if cooldown>0 or hurt>0 or hero.position.y>.04:
+		return
+	var axis := _movement().x
+	var right := Basis(Vector3.UP,heading).x
+	if flight.phase in [Flight.Phase.LOCK,Flight.Phase.SWEEP] and not flight.checked:
+		# Until the talons cross, preserve the player's left/right choice
+		# relative to the marked lane even as the camera begins to swing.
+		right = Vector3.RIGHT*flight.side
+	if absf(axis)<.1:
+		axis = -1 if hero.position.dot(right)>0 else 1
+	dash_axis = right*signf(axis)
+	lean = signf(axis)
+	cooldown = .68
+	dodge = DODGE_TIME
+	speed = Vector3.ZERO
+	_sound(SLIDE,-6)
+	sparks.burst(hero.position+Vector3.UP*.16,16,Color("#ffc163"),.68)
+
+func _physics_process(delta: float) -> void:
+	var move := _movement()
+	var shift := Input.is_key_pressed(KEY_SHIFT)
+	if shift and not shift_down:
+		_sidestep()
+	shift_down = shift
+	var walk := Basis(Vector3.UP,heading)*Vector3(move.x,0,move.y)
+	if flight.phase in [Flight.Phase.LOCK,Flight.Phase.SWEEP] and not flight.checked:
+		# Keep forward parallel to the ground markings during the camera turn.
+		walk = Vector3(move.x,0,move.y)*flight.side
+	var desired := walk*lerpf(4.1,2.4,aim_zoom)
+	cooldown = maxf(cooldown-delta,0)
+	hurt = maxf(hurt-delta,0)
+	if dodge>0:
+		var before := dodge/DODGE_TIME
+		dodge = maxf(0,dodge-delta)
+		var after := dodge/DODGE_TIME
+		hero.position += dash_axis*STEP_LENGTH*(before**2-after**2)
+	else:
+		speed = speed.move_toward(desired if hurt<=0 else Vector3.ZERO,delta*22)
+		hero.position += speed*delta
+	hero.position.x = clampf(hero.position.x,-4.25,4.25)
+	hero.position.z = clampf(hero.position.z,-1.92,3.0)
+	air_speed -= 17.0*delta
+	hero.position.y = maxf(0,hero.position.y+air_speed*delta)
+	if hero.position.y == 0:
+		air_speed = 0
+
+func _process(delta: float) -> void:
+	delta = minf(.06,delta)
+	clock += delta
+	result_left = maxf(0,result_left-delta)
+	if speed.length()>.25 and hero.position.y==0 and hurt<=0:
+		step_clock -= delta*speed.length()
+		if step_clock<=0:
+			_sound(STEP,-14,randf_range(.9,1.15))
+			step_clock = .94
+	cast = maxf(0,cast-delta*3.7)
+	flash = maxf(0,flash-delta*1.9)
+	shake = move_toward(shake,0,delta*.35)
+	if lit==3:
+		ending += delta
+		bow = smoothstep(.85,2.4,ending)*(1.0-smoothstep(4.2,6.5,ending))
+	_flight(delta)
+	_frame(delta)
+	hero.rotation.y = heading + 2.58 + .046*speed.z - .047*speed.x
+	var tilt := lean*sin(PI*dodge/DODGE_TIME)
+	rig.run(clock,delta,minf(speed.length()/4+absf(tilt),1),hero.position.y,cast,gust,tilt,hurt*2)
+	_encounter(delta)
+	interface.queue_redraw()
+
+func _flight(delta: float) -> void:
+	var old := flight.phase
+	flight.advance(delta,bird,hero.position,lit<3 and not shot and surge<=0)
+	flight.pose(bird,hero.position,clock,flash,bow)
+	rig.fly(clock,flight,flash,bow)
+	if old!=flight.phase:
+		if flight.phase==Flight.Phase.LOCK:
+			_sound(CRY,-6)
+		elif flight.phase==Flight.Phase.SWEEP:
+			_sound(RUSH,-4.8)
+			impact_age = 10
+	if flight.downbeat:
+		# The pressure transient in downstroke.wav arrives 275 ms after
+		# its leading rustle. Synchronise recoil and air movement to it.
+		flap_count += 1
+		impact_age = 0
+		for s in [-1,1]:
+			_wing_sound(s)
+			sparks.burst(bird.to_global(Vector3(s*4.8,.8,0)),8,Color("#ffac43"),1.6)
+	var strength := clampf(14.0/bird.position.distance_to(hero.position),.61,1.33)
+	if impact_age<.275 and impact_age+delta>=.275:
+		_push_air(strength)
+	impact_age += delta
+	force = maxf(force-delta*2.8,0)
+	gust = lerpf(gust,force,1-exp(-delta*14))
+	if flight.crossing(bird.position.z,hero.position.z):
+		_cross()
+	air.update_air(delta,flight)
+	heat.position = bird.position + bird.basis*Vector3(-.85,-1.2,3.75)
+	heat.light_energy = (4.6 + gust*1.9 + flash*9 - bow*1.25)*(1-.65*flight.near_pass)
+	backlight.position = bird.position - bird.basis.z*4.3 + Vector3.UP*1.2
+	var facing_camera := (camera.position-bird.position).normalized().dot(bird.basis.z)
+	backlight.light_energy = lerpf(3.7,22.0,smoothstep(-.64,.75,facing_camera))*(1-.63*flight.near_pass)
+	fill.position = hero.position + Basis(Vector3.UP,heading)*Vector3(1,3.4,2)
+	sparks.drift(clock,gust,bird.position,camera.position)
+
+func _push_air(strength: float) -> void:
+	force = strength
+	air.blow(hero.position,strength,heading)
+
+func _wing_sound(side: int) -> void:
+	var audio := AudioStreamPlayer3D.new()
+	audio.stream = THRUM
+	audio.unit_size = 17
+	audio.max_db = -5.8
+	audio.volume_db = -6.5
+	audio.pitch_scale = 1.0+.022*sin(clock*1.4)+side*.018
+	audio.position = bird.to_global(Vector3(side*5.0,.5,0))
+	add_child(audio)
+	audio.finished.connect(audio.queue_free)
+	audio.play()
+
+func _cross() -> void:
+	_push_air(1.45)
+	result_left = 1.5
+	if absf(hero.position.x-flight.lane.x)>=Flight.WIDTH:
+		flight.evades += 1
+		result = "Clear!"
+		_sound(NOTE,-7,1.52)
+		shake = .056
+	else:
+		flight.hits += 1
+		result = "Caught!    A mark went dark" if lit>0 else "Caught!    Dodge to the side"
+		lit = maxi(0,lit-1)
+		hurt = .53
+		dodge = 0
+		shake = .16
+		speed = Vector3(-signf(hero.position.x)*1.4,0,flight.side*9.5)
+		air_speed = 3.35
+		sparks.burst(hero.position+Vector3.UP,42,Color("#ff5d19"),2.1)
+		_sound(TUMBLE,-3)
+
+func _frame(delta: float) -> void:
+	var follow := Vector3(hero.position.x,0,hero.position.z)
+	var offset := bird.position-follow
+	var wide := flight.wide
+	var yaw := lerpf(.39,.31,wide)-atan2(offset.x,-offset.z)
+	var facing := 0.0 if flight.side>0 else PI
+	if flight.phase==Flight.Phase.CIRCLE:
+		yaw += .11*flight.orbit_speed
+	elif flight.phase in [Flight.Phase.LOCK,Flight.Phase.SWEEP]:
+		# Never aim through a bird passing directly above the player.
+		var align := smoothstep(.16,.84,flight.time) if flight.phase==Flight.Phase.SWEEP else 0.0
+		yaw = facing+.31*(1-align)+flight.turn*PI*flight.pan_side
+		follow = follow.lerp(flight.lane,.53*flight.near_pass)
+	elif flight.phase==Flight.Phase.CLIMB:
+		yaw = lerp_angle(facing+flight.turn*PI*flight.pan_side,yaw,smoothstep(.26,1.46,flight.time))
+	heading = lerp_angle(heading,yaw,1-exp(-delta*lerpf(5.2,12,wide)))
+	var base := Basis(Vector3.UP,heading)
+	var zoom := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and lit<3 and flight.phase==Flight.Phase.HOVER
+	aim_zoom = lerpf(aim_zoom,1.0 if zoom else 0.0,1-exp(-delta*8))
+	var track := clampf((offset.length()-12.5)*.013,-.05,.055)
+	var close := flight.near_pass
+	camera.fov = 51.0-aim_zoom*8.0+bow*4.0+wide*10+close*9+gust*1.1
+	camera.position = follow+base*Vector3(1.49-aim_zoom*.04-.32*wide-.44*close,1.41+hero.position.y*.62+aim_zoom*.44+wide*.92,4.91-aim_zoom*.55+wide*1.85+close*2.25)
+	var rumble := .043*force*sin(impact_age*48)
+	camera.position.y += .022*sin(clock*1.4)+shake*cos(clock*64)+rumble-.082*gust
+	var tilt := lerpf(.118-track+aim_zoom*.041,.104-.058*close,wide)
+	camera.rotation = Vector3(tilt+.007*gust,heading,shake*.21*sin(clock*45)+.0035*force*sin(impact_age*42))
+
+func _sound(stream: AudioStream, db: float, pitch: float=1.0) -> void:
+	var audio := AudioStreamPlayer.new()
+	audio.stream = stream
+	audio.volume_db = db
+	audio.pitch_scale = pitch
+	add_child(audio)
+	audio.finished.connect(audio.queue_free)
+	audio.play()
+
+func _setup_encounter() -> void:
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	interface.world = self
+	canvas.add_child(interface)
+	charm = Sparks.chip(Color("#fff68a"),4.5)
+	charm.scale = Vector3(.18,.29,.18)
+	add_child(charm)
+	pulse = Node3D.new()
+	add_child(pulse)
+	for i in 54:
+		var fleck := Sparks.chip(Color("#ff7425") if i%2 else Color("#ffcd5a"),2.4)
+		fleck.position = Vector3((i-27)*.24,.13,0)
+		fleck.scale = Vector3(.31,.11,.18)
+		pulse.add_child(fleck)
+	glow_line = _light(Vector3.ZERO,Color("#ff7211"),3.6,3.15)
+	glow_line.reparent(pulse)
+	for i in 11:
+		var star := Sparks.chip(Color("#ffcd42"),3.2)
+		star.hide()
+		add_child(star)
+		trail.append(star)
+	pulse.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	_sound(preload("res://audio/ridge.wav"),-6.5)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		cursor = event.position
+		last_move = clock
+		using_mouse = true
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_launch(event.position)
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_F:
+				_launch(camera.unproject_position(charm.global_position))
+			KEY_SHIFT:
+				_sidestep()
+			KEY_SPACE:
+				if hero.position.y == 0 and hurt<=0 and dodge<=0:
+					air_speed = 6.65
+					_sound(WING,-16,2.25)
+			KEY_R:
+				get_tree().reload_current_scene()
+			KEY_H:
+				interface.visible = not interface.visible
+				charm.visible = interface.visible and lit < 3 and surge <= 0 and not flight.queued and flight.phase==Flight.Phase.HOVER
+			KEY_ESCAPE:
+				_leave()
+
+func _mark_position() -> Vector3:
+	match lit:
+		0: return bird.to_global(Vector3(.0,-1.38,1.72))
+		1: return rig.feathers.ArmR.to_global(Vector3(2.26,.78,.98))
+		_: return rig.feathers.ArmL.to_global(Vector3(-1.98,.73,1.08))
+
+func _launch(point: Vector2) -> void:
+	if shot or lit == 3 or surge > 0 or flight.queued or flight.phase != Flight.Phase.HOVER or hurt>0:
+		return
+	var goal := _mark_position()
+	on_target = point.distance_to(camera.unproject_position(goal)) < ASSIST
+	shot_origin = rig.clothes.Horn.to_global(Vector3(.145,.414,.932))
+	shot_end = camera.project_position(point,camera.global_position.distance_to(goal))
+	shot = Sparks.chip(Color("#fff1a4"),5.6)
+	shot.position = shot_origin
+	shot.scale = Vector3(.135,.135,.38)
+	add_child(shot)
+	shot_time = 0
+	cast = 1
+	shake = .031
+	_sound(SPARK,-6)
+	sparks.burst(shot_origin,10,Color("#ffc258"),.4)
+
+func _kindle() -> void:
+	lit += 1
+	flash = 1
+	shake = .072
+	sparks.burst(shot.position,38,Color("#ffae31"),2.5)
+	charm.hide()
+	if lit == 3:
+		_sound(DAWN,-4)
+	else:
+		_sound(NOTE,-4,1.0 if lit==1 else 1.26)
+		flight.queued = true
+		surge = 0.001
+		wave_crossed = false
+
+func _wave(delta: float) -> void:
+	surge += delta
+	# A spreading ridge of sparks rolls over the ledge after a wingbeat.
+	var z := -5.25+(surge-.57)*6.6
+	pulse.visible = z > -4.4
+	pulse.position.z = z*flight.side
+	glow_line.position = Vector3(hero.position.x,.56,0)
+	for i in 54:
+		var piece := pulse.get_child(i) as Node3D
+		piece.position.y = .21+.121*sin(clock*14+i*.81)
+		piece.rotation.z = .53*cos(clock*14+i*.81)
+		piece.rotation.x = i*.27+clock*6
+		piece.position.z = .08*sin(i*.418+clock*4)
+	if pulse.visible and int(surge*24) != int((surge-delta)*24):
+		sparks.burst(pulse.position+Vector3(randf_range(-5,5),.25,0),4,Color("#ffb520"),.45)
+	if not wave_crossed and z >= hero.position.z*flight.side:
+		wave_crossed = true
+		if hero.position.y < .32:
+			speed.z = 6*flight.side
+			shake = .09
+			sparks.burst(hero.position+Vector3.UP*.36,14,Color("#ff941f"),.82)
+	if z > 4.0:
+		pulse.hide()
+		surge = 0
+
+func _encounter(delta: float) -> void:
+	if clock - last_move > 2.8:
+		using_mouse = false
+	if surge > 0:
+		_wave(delta)
+	if lit < 3:
+		charm.visible = interface.visible and surge <= 0 and not flight.queued and flight.phase==Flight.Phase.HOVER
+		charm.position = _mark_position()
+		charm.rotation = Vector3(.75,clock*2,.72)
+	elif ending > 1 and ending < 3.6:
+		var tick := int(ending*9)
+		if tick != int((ending-delta)*9):
+			var origin := bird.position+Vector3(4.2*cos(tick*2.4),.5,1)
+			sparks.burst(origin,9,Color("#ffcb4f"),2.3)
+	if not shot:
+		return
+	shot_time = minf(1.0,shot_time+delta*2.8)
+	if on_target:
+		shot_end = _mark_position()
+	var previous := shot.position
+	shot.position = shot_origin.lerp(shot_end,shot_time)+Vector3.UP*.38*sin(PI*shot_time)
+	for i in trail.size():
+		var star := trail[i]
+		var t := shot_time-(i+1)*.026
+		star.visible = t>0 and shot_time<1.0
+		star.position = shot_origin.lerp(shot_end,t)+Vector3.UP*.38*sin(PI*t)
+		star.rotation.z = 4*t+i*.38
+		star.scale = Vector3.ONE * (.116-i*.009)
+	if previous.distance_to(shot.position) > .001:
+		shot.look_at(previous)
+	if shot_time >= 1.0:
+		if on_target:
+			_kindle()
+		else:
+			sparks.burst(shot.position,9,Color("#ffba42"),.62)
+		shot.queue_free()
+		shot = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+		_leave()
+
+func _leave() -> void:
+	if leaving:
+		return
+	leaving = true
+	set_process(false)
+	set_physics_process(false)
+	set_process_unhandled_input(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for child in get_children():
+		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
+			child.stop()
+	await get_tree().create_timer(.1).timeout
+	get_tree().quit()
