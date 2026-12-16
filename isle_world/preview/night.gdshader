@@ -11,6 +11,8 @@ uniform float dawn = 0.0;
 uniform vec3 moon_at = vec3(0.03, 0.062, 0.998);
 uniform float moon_size = 0.04;
 uniform float moon_show = 1.0;
+// A floor under the darkest sky for renderers that sink it to black.
+uniform float lift = 0.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.17, 289.31))) * 6173.37);
@@ -43,5 +45,5 @@ void sky() {
 	vec3 moon = vec3(0.86, 0.84, 1.0) * (1.0 - 0.1 * bite);
 	c = mix(c, moon * 1.15, disc * moon_show);
 	c += vec3(0.5, 0.48, 0.9) * 0.22 * exp(-away * 9.0) * (1.0 - disc) * moon_show;
-	COLOR = c;
+	COLOR = c + vec3(0.42, 0.3, 1.0) * lift * (1.0 + 2.0 * dawn);
 }

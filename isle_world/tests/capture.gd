@@ -1,23 +1,44 @@
 # Plays the walkthrough in a window and saves a frame at every beat, at chicken
 # height, the way a player sees it. Captures belong outside Git: pass a folder.
 #   "$GODOT" --path . --script res://isle_world/tests/capture.gd -- /path/to/folder
+# Add a size after the folder, such as 1920x1080, to measure at that size. The
+# window then goes borderless with only a corner of it on the screen, so the
+# whole frame is rendered without taking the display over.
+# The window stays on top while it runs: Godot stops drawing a window that is
+# covered or on another Space, and the frame saved then is a stale one.
 extends "res://isle_world/tests/journey_test.gd"
 
 var out := "user://first-flame-captures"
 var samples: PackedFloat32Array = []
 var sampling := false
+var undrawn := 0
+var _drawn_for := 0.0
 
 
 func snap(title: String) -> void:
+	if not DisplayServer.window_can_draw():
+		print("waiting: the capture window is hidden")
+		while not DisplayServer.window_can_draw():
+			await process_frame
 	await RenderingServer.frame_post_draw
 	var path := out.path_join(title + ".png")
 	root.get_texture().get_image().save_png(path)
 	print("saved ", path)
 
 
-func _process(_delta: float) -> bool:
+## Frame rate counts only while the window is really being drawn. Hidden behind
+## another Space or window, the engine idles at about 145 loops a second, and
+## the engine's own figure is a one-second average, so wait that long as well.
+func _process(delta: float) -> bool:
+	if DisplayServer.window_can_draw():
+		_drawn_for += delta
+	else:
+		_drawn_for = 0.0
 	if sampling:
-		samples.append(Performance.get_monitor(Performance.TIME_FPS))
+		if _drawn_for > 1.2:
+			samples.append(Performance.get_monitor(Performance.TIME_FPS))
+		else:
+			undrawn += 1
 	return false
 
 
@@ -26,8 +47,9 @@ func report(title: String) -> void:
 		return
 	var sorted := samples.duplicate()
 	sorted.sort()
-	print("FPS %s: median %.0f, low 5%% %.0f, %d samples at %s" % [title, sorted[sorted.size() / 2], sorted[sorted.size() / 20], sorted.size(), root.size])
+	print("FPS %s: median %.0f, low 5%% %.0f, %d samples at %s, %d frames skipped while hidden" % [title, sorted[sorted.size() / 2], sorted[sorted.size() / 20], sorted.size(), root.size, undrawn])
 	samples.clear()
+	undrawn = 0
 
 
 func run() -> void:
@@ -35,6 +57,13 @@ func run() -> void:
 	if extra.size() > 0:
 		out = extra[0]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+	root.always_on_top = true
+	if extra.size() > 1 and extra[1].contains("x"):
+		var wide := extra[1].split("x")
+		var screen := DisplayServer.screen_get_size()
+		root.borderless = true
+		root.size = Vector2i(int(wide[0]), int(wide[1]))
+		root.position = DisplayServer.screen_get_position() + screen - Vector2i(288, 162)
 	await start()
 	sampling = true
 	var world: Node3D = game.world

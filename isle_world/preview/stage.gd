@@ -10,6 +10,13 @@ var moon := DirectionalLight3D.new()
 var rim := DirectionalLight3D.new()
 var fill := OmniLight3D.new()
 var shade := 0.0
+## The Compatibility renderer, and so a browser build, draws the same scene
+## darker than Forward+ and sinks dark paper to black. These, with a higher
+## exposure and a gentler glow, lift it back toward the Forward+ picture.
+## Forward+ and Mobile keep 1, 0 and 1.
+var ambient_gain := 1.0
+var sky_lift := 0.0
+var fog_gain := 1.0
 var _climb := 0.0
 var _dawn := 0.0
 var _vista := 0.0
@@ -28,13 +35,20 @@ func _ready() -> void:
 	env.glow_intensity = 1.1
 	env.glow_bloom = .04
 	env.glow_hdr_threshold = 1.05
-	env.ssao_enabled = true
+	var compatibility := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	env.ssao_enabled = not compatibility
 	env.ssao_radius = .6
 	env.ssao_intensity = 2.2
 	env.ssao_light_affect = .4
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_sky_affect = 0.0
+	if compatibility:
+		ambient_gain = 1.5
+		sky_lift = .01
+		fog_gain = 1.15
+		env.tonemap_exposure = 1.6
+		env.glow_intensity = .55
 	holder.environment = env
 	add_child(holder)
 	moon.rotation_degrees = Vector3(-42, 26, 0)
@@ -82,9 +96,9 @@ func follow(at: Vector3, heading: float) -> void:
 func _apply() -> void:
 	var warm := smoothstep(.45, 1.0, _climb)
 	env.ambient_light_color = Color("#9a8fe6").lerp(Color("#c2adff"), warm).lerp(Color("#ffd9c4"), _dawn * .5)
-	env.ambient_light_energy = (.4 + .05 * warm + .22 * _dawn) * (1.0 - .45 * shade)
+	env.ambient_light_energy = (.4 + .05 * warm + .22 * _dawn) * (1.0 - .45 * shade) * ambient_gain
 	env.fog_light_color = Color("#3d2f8f").lerp(Color("#613aa9"), warm).lerp(Color("#b06a9c"), _dawn * .6)
-	env.fog_light_energy = lerpf(.7, .82, warm) + .25 * _dawn
+	env.fog_light_energy = (lerpf(.7, .82, warm) + .25 * _dawn) * fog_gain
 	env.fog_depth_begin = lerpf(lerpf(20.0, 16.0, warm), 70.0, _vista)
 	env.fog_depth_end = lerpf(lerpf(185.0, 120.0, warm), 520.0, _vista)
 	env.fog_density = lerpf(.9, .62, _vista)
@@ -93,3 +107,4 @@ func _apply() -> void:
 	fill.light_energy = 2.6 * (1.0 - _vista) * (1.0 - .4 * shade)
 	sky.set_shader_parameter("ember", .32 + .68 * _climb)
 	sky.set_shader_parameter("dawn", _dawn)
+	sky.set_shader_parameter("lift", sky_lift)
