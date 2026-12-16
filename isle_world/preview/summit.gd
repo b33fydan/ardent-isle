@@ -1,0 +1,57 @@
+extends Node
+## Hosts the original boss scene, untouched and in its own local coordinates,
+## and keeps the journey around it. The boss brings its own camera, environment,
+## hero, sound and limits; this wrapper only watches and catches one key.
+
+signal won
+
+const BOSS := "res://clearing.tscn"
+## Seconds after the third mark at which the journey moves on. The bow is at
+## its deepest from 2.4 to 4.2.
+const LEAVE_AT := 4.3
+
+var boss: Node3D
+var tries := 0
+var bowed := false
+var finished := false
+
+
+func _ready() -> void:
+	_raise()
+
+
+func _raise() -> void:
+	boss = (load(BOSS) as PackedScene).instantiate()
+	add_child(boss)
+	tries += 1
+	bowed = false
+
+
+## The boss answers R by reloading the whole running scene. Catch the key first
+## and give the player a fresh fight with the journey intact.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.keycode == KEY_R:
+		get_viewport().set_input_as_handled()
+		if not finished:
+			retry.call_deferred()
+
+
+func retry() -> void:
+	if finished or boss == null:
+		return
+	remove_child(boss)
+	boss.queue_free()
+	_raise()
+
+
+func _process(_delta: float) -> void:
+	if finished or boss == null:
+		return
+	if boss.lit == 3:
+		# The journey carries on, so the boss's own "Play again" card stays away.
+		boss.interface.visible = false
+		bowed = bowed or boss.bow > .85
+		if bowed and boss.ending >= LEAVE_AT:
+			finished = true
+			won.emit()
