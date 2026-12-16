@@ -70,6 +70,11 @@ func set_dawn(amount: float) -> void:
 	_apply()
 
 
+## The paper moon pales as the lights come back: 0 full, 1 gone.
+func set_moonset(amount: float) -> void:
+	sky.set_shader_parameter("moon_show", 1.0 - clampf(amount, 0.0, 1.0))
+
+
 func follow(at: Vector3, heading: float) -> void:
 	fill.position = at + Basis(Vector3.UP, heading) * Vector3(1.0, 3.2, 2.0)
 

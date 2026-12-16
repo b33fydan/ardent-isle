@@ -11,6 +11,8 @@ enum Wave { ARMED, ROLLING, DONE }
 enum Pass { ARMED, LOCK, SWEEP, GONE, DONE }
 
 const Ember := preload("res://isle_world/materials/ember.tres")
+const Shade := preload("res://isle_world/preview/shadow.gdshader")
+const STRIP := .05
 const WAVE_TRIGGER := -83.0
 const WAVE_START := -106.0
 const WAVE_END := -77.0
@@ -21,14 +23,13 @@ const WARN := .9
 const CONTACT := 1.05
 const WIDTH := 1.95
 const SPAN := 27.0
-const SQUARE := 3.4
+const SQUARE := 4.0
+const SQUARE_SPAN := 36.0
 const CHIPS := 60
 const MARKS := 70
 const STREAKS := 36
 
 var hero: CharacterBody3D
-## Direction the moonlight travels, so the wings can be put where their shadow belongs.
-var light_dir := Vector3(-.33, -.67, -.67)
 var wave := Wave.ARMED
 var wave_z := WAVE_START
 var wave_cleared := false
@@ -44,6 +45,7 @@ var _square := SQUARE + 1.0
 var _from := -134.0
 var _notice := 0.0
 var _wings := Node3D.new()
+var _shadow := ShaderMaterial.new()
 var _wing_l := MeshInstance3D.new()
 var _wing_r := MeshInstance3D.new()
 var _chips := MultiMesh.new()
@@ -56,8 +58,7 @@ var _streak_node: MultiMeshInstance3D
 
 
 func _ready() -> void:
-	var dark := StandardMaterial3D.new()
-	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shadow.shader = Shade
 	var wing := PackedVector2Array([Vector2(.03, -.1), Vector2(.2, -.17), Vector2(.4, -.12), Vector2(.5, -.02),
 		Vector2(.455, .02), Vector2(.41, .0), Vector2(.385, .07), Vector2(.33, .035), Vector2(.3, .115),
 		Vector2(.24, .075), Vector2(.2, .15), Vector2(.13, .105), Vector2(.03, .13)])
@@ -71,10 +72,11 @@ func _ready() -> void:
 	var outlines: Array[PackedVector2Array] = [trunk, mirrored, wing]
 	for i in 3:
 		parts[i].mesh = _cutout(outlines[i])
-		parts[i].material_override = dark
-		parts[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		parts[i].material_override = _shadow
+		parts[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The shader lifts the shadow onto the ramp, away from where the mesh sits.
+		parts[i].extra_cull_margin = 16.0
 		_wings.add_child(parts[i])
-	_wings.scale = Vector3.ONE * SPAN
 	_wings.hide()
 	add_child(_wings)
 	var chip := BoxMesh.new()
@@ -92,12 +94,24 @@ func _ready() -> void:
 	_streak_node = _swarm(_streaks, streak, STREAKS)
 
 
+## A flat silhouette cut into strips across the route, so the shader can lay
+## it over the foot of the ramp without the long triangles cutting through.
 func _cutout(points: PackedVector2Array) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in Geometry2D.triangulate_polygon(points):
-		tool.set_normal(Vector3.UP)
-		tool.add_vertex(Vector3(points[i].x, 0, points[i].y))
+	var low := INF
+	var high := -INF
+	for p in points:
+		low = minf(low, p.y)
+		high = maxf(high, p.y)
+	var edge := low
+	while edge < high:
+		var strip := PackedVector2Array([Vector2(-1, edge), Vector2(1, edge), Vector2(1, edge + STRIP), Vector2(-1, edge + STRIP)])
+		for piece in Geometry2D.intersect_polygons(points, strip):
+			for i in Geometry2D.triangulate_polygon(piece):
+				tool.set_normal(Vector3.UP)
+				tool.add_vertex(Vector3(piece[i].x, 0, piece[i].y))
+		edge += STRIP
 	return tool.commit()
 
 
@@ -169,12 +183,16 @@ func _quiet() -> void:
 	hero.dodge_bias = 0.0
 
 
-func _hover(ground: Vector3, heading: float, flap: float, height: float) -> void:
+## Lay the wing shadow on the floor at a point. The bird itself is never drawn.
+func _hover(ground: Vector3, heading: float, flap: float, strength: float, span: float) -> void:
 	_wings.show()
-	_wings.position = ground - light_dir * (height / maxf(-light_dir.y, .2))
+	_wings.scale = Vector3.ONE * span
+	_wings.position = Vector3(ground.x, 0, ground.z)
 	_wings.rotation.y = heading
-	_wing_l.rotation.z = flap
-	_wing_r.rotation.z = -flap
+	# A wing on its way up or down throws a narrower shadow.
+	_wing_l.scale.x = cos(flap * 2.3)
+	_wing_r.scale.x = cos(flap * 2.3)
+	_shadow.set_shader_parameter("strength", strength)
 
 
 func _process(delta: float) -> void:
@@ -203,8 +221,8 @@ func _fly_square(delta: float, at: Vector3) -> void:
 		_wings.hide()
 		return
 	var u := _square / SQUARE
-	var z := lerpf(22.0, -54.0, u)
-	_hover(Vector3(2.4 * sin(u * 2.4) - 1.0, 0, z), 0.0, .34 * sin(u * TAU * 1.5), 15.0)
+	var z := lerpf(16.0, -60.0, u)
+	_hover(Vector3(2.4 * sin(u * 2.4) - 1.0, 0, z), 0.0, .3 * sin(u * TAU * 1.5), .8 * smoothstep(0.0, .06, u) * (1.0 - smoothstep(.9, 1.0, u)), SQUARE_SPAN)
 	var over := exp(-pow((z - at.z) / 9.0, 2))
 	shade = maxf(shade, over * .8)
 	gust = maxf(gust, over * .9)
@@ -258,7 +276,8 @@ func _dive(delta: float, at: Vector3) -> void:
 			return
 		Pass.LOCK:
 			pass_time += delta
-			pass_z = lerpf(-152.0, -134.0, pass_time / WARN)
+			# The shadow settles on the deck ahead, close enough to read, then comes.
+			pass_z = lerpf(at.z - 23.0, at.z - 12.0, smoothstep(0.0, 1.0, pass_time / WARN))
 			if pass_time >= WARN:
 				passing = Pass.SWEEP
 				pass_time = 0.0
@@ -308,7 +327,7 @@ func _dive(delta: float, at: Vector3) -> void:
 			_marks.set_instance_color(i, Color(1.0, .45, .1, _notice * beat) if i < 46 else Color(1.0, .78, .3, _notice))
 	if passing == Pass.DONE:
 		return
-	_hover(Vector3(lane_x, 0, pass_z), PI, .3 * sin(clock * 7.0), 9.0)
+	_hover(Vector3(lane_x, 0, pass_z), PI, .3 * sin(clock * 7.0), .8 * (_notice if passing == Pass.LOCK else 1.0), SPAN)
 	var near := exp(-pow((pass_z - at.z) / 7.0, 2))
 	shade = maxf(shade, near * .85)
 	_streak_node.visible = passing in [Pass.SWEEP, Pass.GONE]

@@ -361,7 +361,8 @@ func run() -> void:
 	var lamp_order: PackedFloat32Array = world.lamp_order
 	for i in lamp_order.size():
 		for j in lamp_order.size():
-			if lamp_points[i].z < lamp_points[j].z - 4.0 and lamp_order[i] > lamp_order[j] + .001:
+			# Red Scarf's own door lamp and chimney (group 9) are held back on purpose.
+			if lamp_groups[i] != 9 and lamp_points[i].z < lamp_points[j].z - 4.0 and lamp_order[i] > lamp_order[j] + .001:
 				downhill = false
 				print("  lamp ", lamp_points[i], " ", lamp_order[i], " waits for ", lamp_points[j], " ", lamp_order[j])
 	var pane_order: PackedFloat32Array = world.pane_order

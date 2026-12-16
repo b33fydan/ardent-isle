@@ -3,6 +3,8 @@
 #   "$GODOT" --headless --path . --fixed-fps 30 --script res://isle_world/tests/journey_test.gd
 extends SceneTree
 
+const Cues := preload("res://isle_world/preview/cues.gd")
+
 const Flight := preload("res://flight.gd")
 const SCENE := "res://isle_world/preview/Walkthrough.tscn"
 const MOVES: Array[String] = ["ui_up", "ui_down", "ui_left", "ui_right"]
@@ -131,8 +133,10 @@ func run() -> void:
 	check(game.hero.look > 2.0 and game.hero.movement() == Vector2.ZERO, "the view opens on Red Scarf's face with the cottage behind")
 	await wait_for(func() -> bool: return game.cues._wings.visible, 60)
 	check(game.cues._wings.visible and game.clock < 2.0, "a wing shadow crosses the square as the journey opens")
-	await wait_for(func() -> bool: return game.cues._square > 3.4, 200)
-	check(absf(game.hero.look) < .01 and not game.cues._wings.visible and game.clock < 5.0, "the shadow passes and the camera sits behind the hero")
+	await wait_for(func() -> bool: return game.cues._wings.global_position.z < game.hero.global_position.z - 6.0, 200)
+	check(game.cues._wings.visible and absf(game.hero.look) < .5 and game.stage.shade < .6, "the shadow runs on ahead toward the Hearth as the camera comes round")
+	await wait_for(func() -> bool: return game.cues._square > Cues.SQUARE, 300)
+	check(absf(game.hero.look) < .01 and not game.cues._wings.visible and game.clock < 6.5, "the shadow passes and the camera sits behind the hero")
 	click(Vector2(60, 60))
 	await frames(20)
 	check(game.mask == 0 and game.shot == null, "a cast into the sky lights nothing")
@@ -141,6 +145,14 @@ func run() -> void:
 	await frames(18)
 	check(game.mask == 1 and world.get_lantern_mask() == 1 and world.lantern_level(1) == 1.0, "a click on the Hearth kindles it")
 	# With the Hearth alone the crossing stays shut.
+	await walk_to(Vector3(0, 0, -33.5))
+	await face(true)
+	await frames(45)
+	var body_on_screen: Vector2 = game.hero.camera.unproject_position(game.hero.global_position + Vector3.UP * .8)
+	var pear_gap := absf(lantern_on_screen(1).x - body_on_screen.x)
+	var plum_gap := absf(lantern_on_screen(2).x - body_on_screen.x)
+	check(game.hero.shoulder != 1.0 and pear_gap > 70.0 and plum_gap > 70.0,
+		"at the fork the camera leaves the right shoulder so both fruit lanterns stand clear of the hero (%d and %d px)" % [pear_gap, plum_gap])
 	await walk_to(Vector3(-4.5, 0, -36))
 	check(game.checkpoint == 1, "the orchard gate is a checkpoint")
 	await walk_to(Vector3(-6.2, 0, -62))

@@ -10,6 +10,7 @@ uniform float ember = 0.4;
 uniform float dawn = 0.0;
 uniform vec3 moon_at = vec3(0.03, 0.062, 0.998);
 uniform float moon_size = 0.04;
+uniform float moon_show = 1.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.17, 289.31))) * 6173.37);
@@ -40,7 +41,7 @@ void sky() {
 	float disc = 1.0 - smoothstep(moon_size * 0.96, moon_size, away);
 	float bite = 1.0 - smoothstep(moon_size * 0.9, moon_size * 0.95, length(vec2(dot(d - m, vec3(1.0, 0.0, 0.0)) - moon_size * 0.38, d.y - m.y - moon_size * 0.2)));
 	vec3 moon = vec3(0.86, 0.84, 1.0) * (1.0 - 0.1 * bite);
-	c = mix(c, moon * 1.15, disc);
-	c += vec3(0.5, 0.48, 0.9) * 0.22 * exp(-away * 9.0) * (1.0 - disc);
+	c = mix(c, moon * 1.15, disc * moon_show);
+	c += vec3(0.5, 0.48, 0.9) * 0.22 * exp(-away * 9.0) * (1.0 - disc) * moon_show;
 	COLOR = c;
 }

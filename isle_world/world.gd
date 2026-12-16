@@ -15,6 +15,7 @@ const LANTERN_TINT: Array[Color] = [Color(1.0, .72, .36), Color(.86, 1.0, .46), 
 const LANTERN_ORDER: Array[float] = [.746, .593, .542]
 const HOME_ORDER := .94
 const RAMP := .06
+const REFLECTION := .03
 const Paper := preload("res://isle_world/materials/paper.tres")
 const LampSkin := preload("res://isle_world/materials/lamp.tres")
 const WindowGlass := preload("res://isle_world/materials/window.tres")
@@ -157,7 +158,8 @@ func _retarget() -> void:
 	for i in panes:
 		var level := _lit(pane_order[i])
 		if pane_group[i] == 1:
-			level = maxf(level, .2 * hearth)
+			# Windows facing the Hearth catch its reflection. They are not alight.
+			level = maxf(level, REFLECTION * hearth)
 		_target[i] = level
 	for i in lamp_order.size():
 		var level := _lit(lamp_order[i])
@@ -238,7 +240,7 @@ func _build() -> void:
 			_veil_x.append((part as Node3D).position.x)
 	_vane = find_child("Vane", true, false) as Node3D
 	# Guide motes and the ember wave that carries the dawn downhill.
-	_motes = _swarm("GuideMotes", _fleck(.2, .09), Ember, MOTES * 3, false)
+	_motes = _swarm("GuideMotes", _fleck(.17, .075), Ember, MOTES * 3, false)
 	_mote_node = get_node("GuideMotes")
 	_mote_node.hide()
 	_wave = _swarm("DawnWave", _fleck(.36, .17), Ember, WAVE, false)
@@ -412,7 +414,7 @@ func _drift() -> void:
 			var at := _along(path, u) + Vector3(.25 * sin(_clock * 2.0 + i), .18 * sin(_clock * 3.1 + i * 1.3), .2 * cos(_clock * 1.7 + i))
 			var size := sin(PI * u) * strength
 			_motes.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_clock * 2.0 + i, i, _clock + i)).scaled(Vector3.ONE * size), at))
-			_motes.set_instance_color(i, Color(1.0, .5 + .16 * sin(i), .14, strength))
+			_motes.set_instance_color(i, Color(.62, .27 + .1 * sin(i), .07, strength))
 	var crest := smoothstep(0.0, .05, _dawn) * (1.0 - smoothstep(.87, .97, _dawn))
 	_wave_node.visible = crest > .01
 	_wave_light.visible = crest > .01

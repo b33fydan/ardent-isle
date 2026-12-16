@@ -313,6 +313,12 @@ def chimney(m, rng, base, height, crook=.35, tone='5d5390'):
     return top + Y * .5
 
 
+def hearth_glow(m, rng, lights, top, group=0):
+    """A relit hearth shows in the mouth of its chimney, above the trees."""
+    lights.append(dict(kind='lamp', pos=m.world(np.asarray(top, dtype=float) - Y * .03), size=.4,
+                       tint=rng.choice(WARM), group=group))
+
+
 def door(m, rng, x, z, width, height, tone, frame=CORE):
     hw = width * .5
     pts = [v(x - hw, .4, z), v(x + hw, .4, z), v(x + hw, .4 + height * .8, z), v(x + hw * .5, .4 + height, z),
@@ -354,7 +360,8 @@ def cottage(m, rng, lights, w, d, wall, rise, wall_tone, roof_tone, with_chimney
     if with_chimney:
         sx = rng.choice((-1, 1))
         zc = U(-.4, .4) * hd
-        chimney(m, rng, v(sx * hw * .46, wall + rise * .45, zc), U(2.2, 3.0), U(.2, .4) * rng.choice((-1, 1)))
+        top = chimney(m, rng, v(sx * hw * .46, wall + rise * .45, zc), U(2.2, 3.0), U(.2, .4) * rng.choice((-1, 1)))
+        hearth_glow(m, rng, lights, top)
     door_x = U(-.25, .25) * hw
     door(m, rng, door_x, hd + .04, 1.5, 2.55, rng.choice(['3b2f5e', '4a3a78', '2f3a66']))
     rows = [wall * .55] if stories == 1 else [wall * .29 + .2, wall * .76]
@@ -402,6 +409,7 @@ def home(m, rng, lights):
     ridge_f, ridge_b = roof(m, rng, hw, hd, wall, rise, roof_tone, over=.7, gable=.62, rows=5, thick=.22)
     # The crooked chimney.
     top = chimney(m, rng, v(-hw * .5, wall + rise * .46, -hd * .1), 4.3, .78, '6a5fa6')
+    hearth_glow(m, rng, lights, top, group=9)
     m.path([top - Y * .1, top + v(.12, .32, 0)], [.2, .15], ['3a3066'], 5, X)
     # Door with a small lantern beside it.
     door(m, rng, 0.0, hd + .04, 1.9, 3.1, 'f0c96a', frame=CORE)

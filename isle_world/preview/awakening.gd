@@ -42,6 +42,7 @@ func begin(new_world: Node3D, new_stage: Node3D) -> void:
 	stage.set_climb(1.0)
 	stage.set_vista(1.0)
 	stage.set_dawn(0.0)
+	stage.set_moonset(0.0)
 	_pose()
 
 
@@ -50,6 +51,8 @@ func _process(delta: float) -> void:
 	dawn = clampf((clock - HOLD) / SPREAD, 0, 1)
 	world.set_dawn(dawn)
 	stage.set_dawn(.4 * smoothstep(.45, 1.0, dawn))
+	# The moon leaves before the push-in would cut it at the top of the frame.
+	stage.set_moonset(smoothstep(.16, .5, dawn))
 	_pose()
 	while _tier < TIERS.size() and dawn >= TIERS[_tier]:
 		reached.emit(_tier)

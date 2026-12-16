@@ -51,8 +51,12 @@ void fragment() {
 		bitangent = vec3(0.0, 1.0, 0.0);
 	}
 	uv *= grain_scale;
-	// Fade the print with distance. The shared texture has no mipmaps.
-	float near = 1.0 - smoothstep(grain_near, grain_far, length(VERTEX));
+	// Fade the print with distance, and wherever a texel shrinks below a pixel:
+	// the shared texture has no mipmaps, and unfiltered relief sparkles at
+	// glancing angles under a strong rim light.
+	vec2 texel = uv * vec2(textureSize(relief, 0));
+	float footprint = max(length(dFdx(texel)), length(dFdy(texel)));
+	float near = (1.0 - smoothstep(grain_near, grain_far, length(VERTEX))) * (1.0 - smoothstep(0.8, 2.4, footprint));
 	vec3 tone = pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = tone * mix(vec3(0.72), texture(fibre, uv).rgb, near);
 	ROUGHNESS = roughness;

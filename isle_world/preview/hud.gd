@@ -55,8 +55,9 @@ func _draw() -> void:
 	if title > 0:
 		_letter("FIRST  FLAME", Vector2(middle, size.y * .17), 30, PAPER, true, title)
 	if card > 0:
-		_letter(card_title, Vector2(middle, size.y - 72), 28, PAPER, true, card)
-		_letter(card_line, Vector2(middle, size.y - 37), 17, SUN, true, card)
+		# In the clear sky above the cottage, where the title sat at the start.
+		_letter(card_title, Vector2(middle, size.y * .17), 30, PAPER, true, card)
+		_letter(card_line, Vector2(middle, size.y * .17 + 38), 17, SUN, true, card)
 	if journey.act != 0:
 		return
 	for i in 3:

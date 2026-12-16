@@ -132,7 +132,6 @@ func _begin() -> void:
 	cues = Cues.new()
 	cues.name = "Cues"
 	cues.hero = hero
-	cues.light_dir = -stage.moon.global_basis.z
 	explore.add_child(cues)
 	cues.caught.connect(_miss)
 	cues.cleared.connect(_clear)
@@ -179,7 +178,7 @@ func _begin() -> void:
 	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	curtain.add_child(_veil)
 	_fade(0.0, 1.0)
-	cues.sweep_square(.9)
+	cues.sweep_square(1.5)
 
 
 func _marker(title: String) -> Vector3:
@@ -289,6 +288,7 @@ func _explore(delta: float) -> void:
 		var u := cursor.x / frame.x * 2.0 - 1.0
 		var v := cursor.y / frame.y * 2.0 - 1.0
 		hero.peek = Vector2(signf(u) * smoothstep(.45, 1.0, absf(u)), signf(v) * smoothstep(.5, 1.0, absf(v)))
+	hero.shoulder = _shoulder_side(at)
 	_reticles()
 	_fly_shot(delta)
 	hint = _hint()
@@ -325,6 +325,39 @@ func _hint() -> String:
 
 
 ## Lanterns the hero could light from here, for the overlay.
+## Stand the camera where the cold lanterns ahead are clear of the hero's own
+## body: over the right shoulder, the left, or straight behind at the fork.
+func _shoulder_side(at: Vector3) -> float:
+	var frame := Basis(Vector3.UP, hero.steer)
+	var ahead: Array[Vector3] = []
+	for i in 3:
+		if mask & (1 << i):
+			continue
+		var local := (_lanterns[i] - at) * frame
+		if local.z < -1.5 and local.length() < 32.0:
+			ahead.append(local)
+	if ahead.is_empty():
+		return 1.0
+	# Change sides only for a clearly better view.
+	var best := hero.shoulder
+	var most := _clearance(ahead, best) + .04
+	for side: float in [1.0, 0.0, -1.0]:
+		var gap := _clearance(ahead, side)
+		if gap > most:
+			most = gap
+			best = side
+	return best
+
+
+## The smallest angle, seen from the camera, between the hero and a lantern.
+func _clearance(ahead: Array[Vector3], side: float) -> float:
+	var body := atan2(-1.49 * side, 4.9)
+	var gap := .3
+	for local in ahead:
+		gap = minf(gap, absf(atan2(local.x - 1.49 * side, 4.9 - local.z) - body))
+	return gap
+
+
 func _reticles() -> void:
 	marks.clear()
 	var eye := hero.camera

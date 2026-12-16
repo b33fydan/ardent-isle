@@ -23,6 +23,9 @@ var clock := 0.0
 var steer := 0.0
 ## Extra camera yaw on top of steer: the opening swing and the look back.
 var look := 0.0
+## Where the camera stands: 1 over the right shoulder, -1 the left, 0 straight
+## behind. The journey picks the one that keeps cold lanterns clear of the body.
+var shoulder := 1.0
 ## 0 to 1: lift and narrow the camera for the long view down the mountain.
 var gaze := 0.0
 ## Cursor offset from the middle of the screen, -1 to 1, for a gentle glance.
@@ -56,6 +59,7 @@ var _face_hold := 0.0
 var _pitch := .07
 var _depth := 1.0
 var _side := 1.0
+var _shoulder := 1.0
 var _glance := Vector2.ZERO
 var _step := 0.0
 var _probe := SphereShape3D.new()
@@ -153,6 +157,8 @@ func place(at: Vector3, heading: float = 0.0) -> void:
 	_floor_y = at.y
 	_depth = 1.0
 	_side = 1.0
+	shoulder = 1.0
+	_shoulder = 1.0
 	_face_goal = heading + PI - .56
 	body.rotation.y = _face_goal
 	_turning = false
@@ -280,7 +286,7 @@ func _arm(current: float, free: float, delta: float) -> float:
 	return minf(free, lerpf(current, free, 1 - exp(-delta * 6)))
 
 
-## Over the right shoulder at chicken height. Walls shorten the arm first and
+## Over the shoulder at chicken height. Walls shorten the arm first and
 ## slide the camera in behind the hero second, so the body never leaves view.
 func _frame(delta: float) -> void:
 	_glance = _glance.lerp(peek, 1 - exp(-delta * 3))
@@ -295,7 +301,8 @@ func _frame(delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	_depth = _arm(_depth, _reach(space, head, back), delta)
 	back = head.lerp(back, _depth)
-	var out := back + base * Vector3(lerpf(1.49, .35, gaze) - aim_zoom * .04, 0, 0)
+	_shoulder = move_toward(_shoulder, shoulder, delta * 2.4)
+	var out := back + base * Vector3((lerpf(1.49, 1.15, gaze) - aim_zoom * .04) * _shoulder, 0, 0)
 	_side = _arm(_side, _reach(space, back, out), delta)
 	var eye := back.lerp(out, _side)
 	eye.y += (1.0 - _depth) * .7
