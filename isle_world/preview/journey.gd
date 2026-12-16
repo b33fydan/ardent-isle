@@ -340,7 +340,7 @@ func _shoulder_side(at: Vector3) -> float:
 		return 1.0
 	# Change sides only for a clearly better view.
 	var best := hero.shoulder
-	var most := _clearance(ahead, best) + .04
+	var most := _clearance(ahead, best) + .02
 	for side: float in [1.0, 0.0, -1.0]:
 		var gap := _clearance(ahead, side)
 		if gap > most:
@@ -349,13 +349,28 @@ func _shoulder_side(at: Vector3) -> float:
 	return best
 
 
-## The smallest angle, seen from the camera, between the hero and a lantern.
+## How clear of the hero's shape the cold lanterns ahead are, in radians as the
+## camera on that side sees them: the least gap, below zero when a lantern is
+## behind the body or the scarf. One seen over the head, or over the scarf that
+## streams out to the left, is clear whichever side the camera stands.
 func _clearance(ahead: Array[Vector3], side: float) -> float:
-	var body := atan2(-1.49 * side, 4.9)
-	var gap := .3
+	var seat := Explorer.SEAT
+	var size := Explorer.SIZE
+	var body := atan2(-seat.x * side, seat.z)
+	var horn := atan2(Explorer.HORN_REACH * size, seat.z)
+	var neck := atan2(Explorer.NECK_REACH * size, seat.z)
+	var silk := atan2(Explorer.SILK_REACH * size, seat.z)
+	# The mark drawn round a lantern needs room of its own above the shape.
+	var head_top := atan2(Explorer.COMB * size - seat.y, seat.z) + .03
+	var silk_top := atan2(Explorer.SILK_TOP * size - seat.y, seat.z) + .03
+	var least := .3
 	for local in ahead:
-		gap = minf(gap, absf(atan2(local.x - 1.49 * side, 4.9 - local.z) - body))
-	return gap
+		var across := atan2(local.x - seat.x * side, seat.z - local.z) - body
+		var up := atan2(local.y - seat.y, seat.z - local.z)
+		var by_body := maxf(maxf(-neck - across, across - horn), up - head_top)
+		var by_scarf := maxf(maxf(-silk - across, across + neck), up - silk_top)
+		least = minf(least, minf(by_body, by_scarf))
+	return least
 
 
 func _reticles() -> void:

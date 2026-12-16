@@ -7,13 +7,45 @@ signal leapt
 signal dodged
 
 const Plumage := preload("res://plumage.gd")
-const WALK := 5.0
-const EAGER := 1.25
-const LEAP := 6.65
-const GRAVITY := 17.0
-const DODGE_TIME := .36
-const STEP_LENGTH := 2.85
-const TURN := .95
+## How Red Scarf handles. The walk reaches full speed in about a sixth of a
+## second. The leap is a quick high hop that falls faster than it rises:
+## 1.5 m up and 0.6 s in the air. The boss scene keeps its own, older numbers.
+const WALK := 6.2
+const EAGER := 1.6
+const PUSH := 40.0
+const LEAP := 9.6
+const RISE := 30.0
+const FALL := 36.0
+const DODGE_TIME := .3
+const STEP_LENGTH := 3.3
+const DODGE_REST := .5
+## Radians a second the view turns with A and D, and when holding back.
+const TURN := 2.0
+const ABOUT := 5.5
+## Walking speed kept while holding focus.
+const FOCUS_PACE := .8
+## Steps come quicker than the shared rig takes them, so the feet patter.
+const PATTER := 1.9
+## The shared hero model stands 2.8 m to the top of its comb. On the walk up
+## it is drawn smaller, so the village reads larger around it.
+const SIZE := .8
+## The hero's shape from behind, in metres at full size: the top of the comb
+## and of the scarf, and how far the horn reaches to the right, the neck to
+## the left and the scarf beyond it.
+const COMB := 2.85
+const SILK_TOP := 2.3
+const HORN_REACH := 1.1
+const NECK_REACH := .6
+const SILK_REACH := 2.0
+## The chase camera's seat behind the hero: to the side, above the feet, back.
+## It sits above the comb and looks a little down, so a lantern down the path
+## shows over the hero's head. The long look down the mountain has its own
+## seat and a narrower lens.
+const LENS := 58.0
+const SEAT := Vector3(1.9, 3.0, 6.8)
+const TILT := -.05
+const GAZE_LENS := 37.0
+const GAZE_SEAT := Vector3(1.15, 2.41, 5.81)
 
 var body: Node3D = preload("res://art/hero.glb").instantiate()
 var rig: Plumage
@@ -56,7 +88,7 @@ var _floor_y := 0.0
 var _leap_buffer := 0.0
 var _face_goal := PI - .56
 var _face_hold := 0.0
-var _pitch := .07
+var _pitch := TILT
 var _depth := 1.0
 var _side := 1.0
 var _shoulder := 1.0
@@ -68,6 +100,11 @@ var _carried := false
 var _carry := Basis.IDENTITY
 var _turning := false
 var _turn_goal := 0.0
+var _swing := 0.0
+var _airborne := false
+## Squash, positive, and stretch, negative, on a small spring.
+var _squash := 0.0
+var _squash_speed := 0.0
 
 
 func _ready() -> void:
@@ -82,13 +119,14 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = .65
 	add_child(shape)
+	body.scale = Vector3.ONE * SIZE
 	add_child(body)
 	var nobody := Node3D.new()
 	rig = Plumage.new(nobody, body)
 	nobody.free()
 	body.rotation.y = _face_goal
 	camera.top_level = true
-	camera.fov = 51.0
+	camera.fov = LENS
 	camera.near = .08
 	camera.far = 800.0
 	add_child(camera)
@@ -127,7 +165,7 @@ func sidestep() -> void:
 		axis = away * (signf(right.x) if absf(right.x) > .2 else 1.0)
 	_dash = right * signf(axis)
 	lean = signf(axis)
-	cooldown = .68
+	cooldown = DODGE_REST
 	dodge = DODGE_TIME
 	_planar = Vector3.ZERO
 	dodged.emit()
@@ -164,6 +202,11 @@ func place(at: Vector3, heading: float = 0.0) -> void:
 	_turning = false
 	_carried = false
 	_back_held = 0.0
+	_swing = 0.0
+	_airborne = false
+	_squash = 0.0
+	_squash_speed = 0.0
+	body.scale = Vector3.ONE * SIZE
 	if is_inside_tree() and not staged:
 		_frame(1.0)
 
@@ -199,7 +242,7 @@ func _physics_process(delta: float) -> void:
 	# held key keeps meaning the same way in the world.
 	if move.y > .5 and absf(move.x) < .3 and not route_lock:
 		_back_held += delta
-		if _back_held > .45 and not _carried:
+		if _back_held > .3 and not _carried:
 			_carried = true
 			_carry = Basis(Vector3.UP, steer)
 			_turn_goal = steer + PI
@@ -209,21 +252,27 @@ func _physics_process(delta: float) -> void:
 		_carried = false
 	if route_lock:
 		_turning = false
+		_swing = 0.0
 		steer = lerp_angle(steer, 0.0, 1 - exp(-delta * 3.0))
 	elif _turning:
+		_swing = 0.0
 		var gap := angle_difference(steer, _turn_goal)
-		steer += signf(gap) * minf(absf(gap), 3.4 * delta)
+		steer += signf(gap) * minf(absf(gap), ABOUT * delta)
 		_turning = absf(gap) > .01
 	elif not frozen and not _carried:
-		# A and D carry the camera round in an arc. Heading up or down the
-		# route alone eases it square again, so the way on stays in view.
-		steer -= move.x * TURN * delta
+		# A and D carry the camera round in an arc, easing in over a tenth of
+		# a second. Heading up or down the route alone eases it square again,
+		# so the way on stays in view.
+		_swing = move_toward(_swing, move.x, delta * 10)
+		steer -= _swing * TURN * delta
 		if absf(move.y) > .3 and absf(move.x) < .25:
 			var along := 0.0 if cos(steer) > -.25 else PI
 			steer = lerp_angle(steer, along, 1 - exp(-delta * .8))
+	else:
+		_swing = 0.0
 	var frame := _carry if _carried else Basis(Vector3.UP, steer)
 	var wish := frame * Vector3(move.x, 0, move.y)
-	var speed := (WALK + EAGER * clampf(-wish.z, 0, 1)) * lerpf(1.0, .6, aim_zoom)
+	var speed := (WALK + EAGER * clampf(-wish.z, 0, 1)) * lerpf(1.0, FOCUS_PACE, aim_zoom)
 	if dodge > 0:
 		var before := dodge / DODGE_TIME
 		dodge = maxf(0, dodge - delta)
@@ -233,7 +282,7 @@ func _physics_process(delta: float) -> void:
 		if _dash != Vector3.ZERO:
 			_dash = Vector3.ZERO
 			_planar = Vector3.ZERO
-		_planar = _planar.move_toward(wish * speed, delta * 26)
+		_planar = _planar.move_toward(wish * speed, delta * PUSH)
 	velocity.x = _planar.x
 	velocity.z = _planar.z
 	if is_on_floor():
@@ -241,12 +290,17 @@ func _physics_process(delta: float) -> void:
 		if _leap_buffer > 0 and hurt <= 0 and dodge <= 0 and not frozen:
 			_leap_buffer = 0
 			velocity.y = LEAP
+			_squash_speed -= 4.0
 			leapt.emit()
 		elif velocity.y < 0:
 			velocity.y = 0
 	else:
-		velocity.y -= GRAVITY * delta
+		velocity.y -= (RISE if velocity.y > 0 else FALL) * delta
+	var falling := -velocity.y
 	move_and_slide()
+	if is_on_floor() and _airborne and falling > 3.0:
+		_squash_speed += minf(falling * .5, 5.0)
+	_airborne = not is_on_floor()
 	lift = 0.0 if is_on_floor() else maxf(0, global_position.y - _ground)
 
 
@@ -259,15 +313,19 @@ func _process(delta: float) -> void:
 	if pace > .25 and is_on_floor() and hurt <= 0:
 		_step -= delta * pace
 		if _step <= 0:
-			_step = 1.12
+			_step = 1.4
 			stepped.emit()
 	_face_hold = maxf(0, _face_hold - delta)
 	if _face_hold <= 0 and pace > .5 and dodge <= 0 and hurt <= 0:
 		var local := Basis(Vector3.UP, steer).inverse() * _planar
 		_face_goal = atan2(_planar.x, _planar.z) - .56 * clampf(-local.z / pace, 0, 1)
-	body.rotation.y = lerp_angle(body.rotation.y, _face_goal, 1 - exp(-delta * 11))
+	body.rotation.y = lerp_angle(body.rotation.y, _face_goal, 1 - exp(-delta * 15))
 	var tilt := lean * sin(PI * dodge / DODGE_TIME)
-	rig.run(clock, delta, minf(pace / 4.6 + absf(tilt), 1.15), lift, cast, gust, tilt, hurt * 2)
+	rig.run(clock, delta * PATTER, minf(pace / 6.6 + absf(tilt), 1.1), lift, cast, gust, tilt, hurt * 2)
+	# A stretch as the feet leave the ground and a squash as they land.
+	_squash_speed += (-420.0 * _squash - 24.0 * _squash_speed) * delta
+	_squash = clampf(_squash + _squash_speed * delta, -.2, .2)
+	body.scale = SIZE * Vector3(1 + .55 * _squash, 1 - _squash, 1 + .55 * _squash)
 	if not staged:
 		_frame(delta)
 
@@ -289,25 +347,26 @@ func _arm(current: float, free: float, delta: float) -> float:
 ## Over the shoulder at chicken height. Walls shorten the arm first and
 ## slide the camera in behind the hero second, so the body never leaves view.
 func _frame(delta: float) -> void:
-	_glance = _glance.lerp(peek, 1 - exp(-delta * 3))
+	_glance = _glance.lerp(peek, 1 - exp(-delta * 4.5))
 	var view := steer + look - _glance.x * .34
 	var base := Basis(Vector3.UP, view)
 	_floor_y = lerpf(_floor_y, global_position.y - lift, 1 - exp(-delta * 10))
 	aim_zoom = lerpf(aim_zoom, 1.0 if focus else 0.0, 1 - exp(-delta * 8))
-	var swift := clampf(pace / 6.0, 0, 1)
+	var swift := clampf(pace / 7.0, 0, 1)
+	var seat := SEAT.lerp(GAZE_SEAT, gaze)
 	var anchor := Vector3(global_position.x, _floor_y + lift * .62, global_position.z)
 	var head := anchor + Vector3.UP * 1.15
-	var back := anchor + base * Vector3(0, 1.41 + aim_zoom * .44 + gaze, 4.91 - aim_zoom * .55 + gaze * .9 + swift * .3)
+	var back := anchor + base * Vector3(0, seat.y + aim_zoom * .44, seat.z - aim_zoom * .55 + swift * .4)
 	var space := get_world_3d().direct_space_state
 	_depth = _arm(_depth, _reach(space, head, back), delta)
 	back = head.lerp(back, _depth)
 	_shoulder = move_toward(_shoulder, shoulder, delta * 2.4)
-	var out := back + base * Vector3((lerpf(1.49, 1.15, gaze) - aim_zoom * .04) * _shoulder, 0, 0)
+	var out := back + base * Vector3((seat.x - aim_zoom * .04) * _shoulder, 0, 0)
 	_side = _arm(_side, _reach(space, back, out), delta)
 	var eye := back.lerp(out, _side)
 	eye.y += (1.0 - _depth) * .7
 	var rise := get_floor_normal().dot(base.z) if is_on_floor() else 0.0
-	_pitch = lerpf(_pitch, .07 + .5 * rise - .12 * gaze - _glance.y * .1 + aim_zoom * .04, 1 - exp(-delta * 4))
+	_pitch = lerpf(_pitch, TILT + .5 * rise - _glance.y * .1 + aim_zoom * .04, 1 - exp(-delta * 4))
 	camera.global_position = eye + Vector3.UP * (.022 * sin(clock * 1.4) + shake * cos(clock * 64) - .08 * gust)
 	camera.rotation = Vector3(_pitch + .007 * gust, view, shake * .21 * sin(clock * 45))
-	camera.fov = 51.0 - aim_zoom * 8.0 - gaze * 14.0 + swift * 1.6 + gust * 1.1
+	camera.fov = lerpf(LENS, GAZE_LENS, gaze) - aim_zoom * 8.0 + swift * 3.0 + gust * 1.1

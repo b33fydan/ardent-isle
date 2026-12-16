@@ -119,7 +119,7 @@ Everything that plays lives in `preview/`, separate from the scenery.
 | File | Job |
 | --- | --- |
 | `journey.gd` | Root of `Walkthrough.tscn`. Acts (explore, summit, awakening), casting, checkpoints, the gate at the bridge, sound, replay |
-| `explorer.gd` | Red Scarf as a `CharacterBody3D` with a chase camera at chicken height. The camera shortens its arm at walls before it moves, and stands on whichever side keeps cold lanterns clear of the body |
+| `explorer.gd` | Red Scarf as a `CharacterBody3D` with a chase camera above and behind. The camera shortens its arm at walls before it moves, and stands on whichever side keeps cold lanterns clear of the body |
 | `stage.gd`, `night.gdshader` | Preview lighting only: sky, fog, moon, a warm rim from the summit, a small fill on the hero |
 | `cues.gd`, `shadow.gdshader` | The wing shadow over the square, the ember wave to jump, the low pass to dodge |
 | `hud.gd` | Three lantern pips, one short hint at a time, the dodge lane, the closing card |
@@ -133,6 +133,25 @@ Everything that plays lives in `preview/`, separate from the scenery.
 **Summit.** At the arch the exploration scene is detached whole from the tree, then `res://clearing.tscn` is instanced untouched at identity. Only one camera, one environment and one set of inputs exist at a time. `summit.gd` reads the boss's own `lit`, `ending` and `bow`, hides the boss's "Play again" card once the third mark is lit, and catches R before the boss sees it, because the boss answers R by reloading the running scene, which would restart the whole journey. A retry gives a fresh fight instead. When the bow has been seen, the journey moves on.
 
 **Awakening.** The world comes back with a new camera at Vista looking down the mountain at the Hearth. The night silhouette holds for 1.8 s, then `set_dawn` runs from 0 to 1 over 9.8 s while the lens closes from 30° to 9.4° on the cottage. The boss fog ends at 54 m, so this shot has its own: depth fog from 70 m to 520 m and a 900 m far plane. A note is cued as the light reaches each tier, but the cascade reads with the sound off.
+
+**Handling.** After the handoff was packed, the walk up was retuned to feel lighter. Everything is a named constant at the top of `preview/explorer.gd`. The figures below were measured from key presses in a headless run, apart from the "before" column, which is worked out from the old constants.
+
+| | Before | Now |
+| --- | --- | --- |
+| Walk speed uphill | 6.25 m/s | 7.8 m/s, sideways 6.2 |
+| Time to full speed, and to stop | about 0.2 s | 0.22 s and 0.20 s |
+| View turn with A or D | 54° a second | 108° a second |
+| Turn about when holding back | after 0.45 s | after 0.3 s, and faster |
+| Leap | 1.3 m, 0.78 s in the air | 1.6 m, 0.62 s, falling faster than it rises |
+| Dodge | 2.85 m in 0.36 s | 3.3 m in 0.33 s, ready again sooner |
+| Walk speed while focusing | 60 % | 80 % |
+| Hero drawn at | full size, 2.8 m to the comb | 80 % |
+| Camera | 51° lens, 4.9 m back, 1.4 m up | 58° lens, 6.8 m back, 3.0 m up, looking a little down |
+| Hero's share of the screen height | about 58 % | 30 % |
+
+The feet step faster than the shared rig takes them, and the body stretches a little on take-off and squashes on landing. The camera now sits above the comb, so a lantern down the path shows over Red Scarf's head; `journey.gd` knows the hero's outline, scarf included, when it picks which side the camera stands. The look back down the mountain keeps its old seat and lens.
+
+The boss scene is untouched and keeps the older handling, the close camera and the full-size hero. See Known gaps.
 
 ## Notes for the visual pass
 
@@ -167,6 +186,8 @@ One Mac with an Apple M4, macOS 27.2.1, one 1920 × 1080 display at 75 Hz. Every
 | --- | --- | --- | --- |
 | 1280 × 720 window, three runs, median / lowest 5 % | 75 / 62–68 | 75 / 43–69 | 75 / 62–64 |
 | 1920 × 1080 window, final run, median / lowest 5 % | 75 / 62 | 75 / 46 | 75 / 47 |
+
+After the handling pass the same 1920 × 1080 run gave 75 / 62 exploring, 75 / 49 in the boss and 75 / 48 in the awakening. Compatibility and the browser were not run again after that pass, so the figures in the next two sections are for the earlier handling and camera.
 
 ### Native, Compatibility (OpenGL 4.1 on Metal), Godot 4.5.1
 
@@ -259,13 +280,16 @@ python3 isle_world/tools/build_world.py
 - No gamepad support. The brief asked for a keyboard route, and that is what exists.
 - The Pear lantern can sit close to Red Scarf's scarf on screen from some angles on the left path; the camera moves to the clearer side but does not guarantee a gap everywhere.
 - There is no pause menu, no settings and no saved progress.
+- The boss fight keeps its original handling, close camera and full-size hero, because its files are outside this folder. From the summit on Red Scarf looks larger and moves more slowly than on the walk up.
+- The lighter handling was set from numbers and still frames. Nobody has judged it in motion, and the faster hero makes the bridge hazards arrive a little sooner.
 - The export preset used for the browser test is not in this repository. `export_presets.cfg` and `project.godot` are unchanged.
 
 ## History
 
-Four commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code:
+Five commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. The transfer ZIP was packed at the fourth; the fifth is a first pass at lighter handling made afterwards.
 
 1. Add First Flame world and a playable walkthrough
 2. Give the First Flame world solid footing and an interface test
 3. Polish the opening, crossing and return of First Flame
 4. Finish First Flame world handoff
+5. Lighten the walk up of First Flame

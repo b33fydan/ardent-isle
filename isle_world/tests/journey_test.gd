@@ -148,11 +148,23 @@ func run() -> void:
 	await walk_to(Vector3(0, 0, -33.5))
 	await face(true)
 	await frames(45)
-	var body_on_screen: Vector2 = game.hero.camera.unproject_position(game.hero.global_position + Vector3.UP * .8)
-	var pear_gap := absf(lantern_on_screen(1).x - body_on_screen.x)
-	var plum_gap := absf(lantern_on_screen(2).x - body_on_screen.x)
-	check(game.hero.shoulder != 1.0 and pear_gap > 70.0 and plum_gap > 70.0,
-		"at the fork the camera leaves the right shoulder so both fruit lanterns stand clear of the hero (%d and %d px)" % [pear_gap, plum_gap])
+	# The hero's shape on screen: the head, the horn to the right, the neck and
+	# the scarf streaming out to the left. A lantern is clear when it shows over
+	# the head, beside the whole shape, or over the scarf.
+	var eye: Camera3D = game.hero.camera
+	var feet: Vector3 = game.hero.global_position
+	var right: Vector3 = eye.global_basis.x
+	var size: float = game.hero.SIZE
+	var head: Vector2 = eye.unproject_position(feet + Vector3.UP * 2.85 * size)
+	var horn: Vector2 = eye.unproject_position(feet + (Vector3.UP * 1.2 + right * 1.1) * size)
+	var neck: Vector2 = eye.unproject_position(feet + (Vector3.UP * 2.3 - right * .6) * size)
+	var silk: Vector2 = eye.unproject_position(feet + (Vector3.UP * 2.3 - right * 2.0) * size)
+	var hidden := 0
+	for i: int in [1, 2]:
+		var on := lantern_on_screen(i)
+		if not (on.y < head.y or on.x > horn.x or on.x < silk.x or (on.x < neck.x and on.y < silk.y)):
+			hidden += 1
+	check(hidden == 0, "at the fork both fruit lanterns stand clear of the hero's shape (Pear %s, Plum %s, head %s)" % [Vector2i(lantern_on_screen(1)), Vector2i(lantern_on_screen(2)), Vector2i(head)])
 	await walk_to(Vector3(-4.5, 0, -36))
 	check(game.checkpoint == 1, "the orchard gate is a checkpoint")
 	await walk_to(Vector3(-6.2, 0, -62))
@@ -324,7 +336,7 @@ func run() -> void:
 	Input.action_press("ui_left")
 	await wait_for(func() -> bool: return game.marks.size() == 1 and game.marks[0].index == 1, 200)
 	release()
-	check(game.marks.size() == 1 and absf(game.hero.steer) > .5, "A and D arc the view round to find a lantern")
+	check(game.marks.size() == 1 and absf(game.hero.steer) > .3, "A and D arc the view round to find a lantern")
 	key(KEY_F)
 	await frames(18)
 	if game.mask != 7:

@@ -1,5 +1,6 @@
-# Plays the walkthrough in a window and saves a frame at every beat, at chicken
-# height, the way a player sees it. Captures belong outside Git: pass a folder.
+# Plays the walkthrough in a window and saves a frame at every beat, through
+# the game's own camera, the way a player sees it. Captures belong outside Git:
+# pass a folder.
 #   "$GODOT" --path . --script res://isle_world/tests/capture.gd -- /path/to/folder
 # Add a size after the folder, such as 1920x1080, to measure at that size. The
 # window then goes borderless with only a corner of it on the screen, so the
