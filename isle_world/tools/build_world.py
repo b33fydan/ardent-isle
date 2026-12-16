@@ -730,20 +730,32 @@ def build_scene(lights, solids, counts):
     for name in ('Ground', 'Village', 'Home', 'Orchard', 'Crossing', 'Ascent', 'Skyline', 'Lanterns'):
         s.node(name, None, 'Scenery', instance=s.resource('PackedScene', 'res://isle_world/art/%s.glb' % name.lower()))
 
-    # Footing: one continuous surface, so nothing can snag between bridge and ramp.
+    # Footing: thick overlapping slabs with flush tops. A body the size of the
+    # hero dipped through a one-sided triangle floor for a frame when walking
+    # downhill; solid slabs hold it, and their seams lie inside one another.
     s.node('Collision', 'Node3D', '.')
-    rows = [(7.0, 10.0), (-70.0, 10.0), (-78.0, 5.36), (-114.0, 5.36), (-114.0, 6.2), (-120.0, 6.2), (-180.0, 6.2), (-191.0, 6.2)]
-    faces = []
-    for (z0, w0), (z1, w1) in zip(rows, rows[1:]):
-        if z0 == z1:
-            continue
-        a, b = (-w0, floor_y(z0), z0), (w0, floor_y(z0), z0)
-        c, d = (w1, floor_y(z1), z1), (-w1, floor_y(z1), z1)
-        # Godot collides with the clockwise side of a triangle: wind them to face up.
-        faces += [a, c, b, a, d, c]
     s.node('Footing', 'StaticBody3D', 'Collision')
-    s.node('Floor', 'CollisionShape3D', 'Collision/Footing',
-           shape=s.shape('ConcavePolygonShape3D', data=fold.points(faces), backface_collision='true'))
+    deep = 2.0
+
+    def slab(name, z0, z1, half, top=0.0):
+        s.node(name, 'CollisionShape3D', 'Collision/Footing',
+               transform=fold.xform(origin=(0, top - deep / 2, (z0 + z1) / 2)),
+               shape=s.shape('BoxShape3D', size=fold.v3((half * 2, deep, abs(z0 - z1)))))
+
+    slab('Village', 7.0, -70.5, 10.0)
+    funnel = [(sx * w, y, z) for z, w in ((-70.0, 10.0), (-78.5, 5.36)) for sx in (-1, 1) for y in (0.0, -deep)]
+    s.node('Funnel', 'CollisionShape3D', 'Collision/Footing',
+           shape=s.shape('ConvexPolygonShape3D', points=fold.points(funnel)))
+    slab('Deck', -78.0, -114.5, 5.36)
+    slab('Landing', -114.0, -121.0, 6.2)
+    run, rise = 60.0, 12.0
+    length = math.hypot(run, rise)
+    c, sn = run / length, rise / length
+    pitch = np.array([[1, 0, 0], [0, c, -sn], [0, sn, c]])
+    s.node('Ramp', 'CollisionShape3D', 'Collision/Footing',
+           transform='Transform3D(%s)' % ', '.join('%.7f' % n for n in list(pitch.flatten()) + [0, rise / 2 - c * deep / 2, -150.0 - sn * deep / 2]),
+           shape=s.shape('BoxShape3D', size=fold.v3((12.4, deep, length))))
+    slab('Plateau', -180.0, -191.0, 6.2, 12.0)
     # Boundaries: tall unseen walls just behind fences, rails and rock.
     s.node('Boundaries', 'StaticBody3D', 'Collision')
     count = 0

@@ -1,4 +1,4 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://isle_world/world.gd" id="1"]
 [ext_resource type="PackedScene" path="res://isle_world/art/ground.glb" id="2"]
@@ -10,24 +10,23 @@
 [ext_resource type="PackedScene" path="res://isle_world/art/skyline.glb" id="8"]
 [ext_resource type="PackedScene" path="res://isle_world/art/lanterns.glb" id="9"]
 
-[sub_resource type="ConcavePolygonShape3D" id="s1"]
-data = PackedVector3Array(-10, 0, 7, 10, 0, -70, 10, 0, 7, -10, 0, 7, -10, 0, -70, 10, 0, -70, -10, 0, -70, 5.36, 0, -78, 10, 0, -70, -10, 0, -70, -5.36, 0, -78, 5.36, 0, -78, -5.36, 0, -78, 5.36, 0, -114, 5.36, 0, -78, -5.36, 0, -78, -5.36, 0, -114, 5.36, 0, -114, -6.2, 0, -114, 6.2, 0, -120, 6.2, 0, -114, -6.2, 0, -114, -6.2, 0, -120, 6.2, 0, -120, -6.2, 0, -120, 6.2, 12, -180, 6.2, 0, -120, -6.2, 0, -120, -6.2, 12, -180, 6.2, 12, -180, -6.2, 12, -180, 6.2, 12, -191, 6.2, 12, -180, -6.2, 12, -180, -6.2, 12, -191, 6.2, 12, -191)
-backface_collision = true
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(20, 2, 77.5)
 
-[sub_resource type="BoxShape3D" id="s2"]
-size = Vector3(1, 30, 74)
+[sub_resource type="ConvexPolygonShape3D" id="s2"]
+points = PackedVector3Array(-10, 0, -70, -10, -2, -70, 10, 0, -70, 10, -2, -70, -5.36, 0, -78.5, -5.36, -2, -78.5, 5.36, 0, -78.5, 5.36, -2, -78.5)
 
 [sub_resource type="BoxShape3D" id="s3"]
-size = Vector3(1, 30, 10.7703)
+size = Vector3(10.72, 2, 36.5)
 
 [sub_resource type="BoxShape3D" id="s4"]
-size = Vector3(1, 30, 36)
+size = Vector3(12.4, 2, 7)
 
 [sub_resource type="BoxShape3D" id="s5"]
-size = Vector3(1, 30, 4.0078)
+size = Vector3(12.4, 2, 61.1882)
 
 [sub_resource type="BoxShape3D" id="s6"]
-size = Vector3(1, 30, 72)
+size = Vector3(12.4, 2, 11)
 
 [sub_resource type="BoxShape3D" id="s7"]
 size = Vector3(1, 30, 74)
@@ -45,49 +44,44 @@ size = Vector3(1, 30, 4.0078)
 size = Vector3(1, 30, 72)
 
 [sub_resource type="BoxShape3D" id="s12"]
-size = Vector3(24, 30, 1)
+size = Vector3(1, 30, 74)
 
 [sub_resource type="BoxShape3D" id="s13"]
+size = Vector3(1, 30, 10.7703)
+
+[sub_resource type="BoxShape3D" id="s14"]
+size = Vector3(1, 30, 36)
+
+[sub_resource type="BoxShape3D" id="s15"]
+size = Vector3(1, 30, 4.0078)
+
+[sub_resource type="BoxShape3D" id="s16"]
+size = Vector3(1, 30, 72)
+
+[sub_resource type="BoxShape3D" id="s17"]
 size = Vector3(24, 30, 1)
 
-[sub_resource type="CylinderShape3D" id="s14"]
+[sub_resource type="BoxShape3D" id="s18"]
+size = Vector3(24, 30, 1)
+
+[sub_resource type="CylinderShape3D" id="s19"]
 radius = 0.95
 height = 2
 
-[sub_resource type="BoxShape3D" id="s15"]
+[sub_resource type="BoxShape3D" id="s20"]
 size = Vector3(1.5, 1.4, 2.6)
 
-[sub_resource type="BoxShape3D" id="s16"]
+[sub_resource type="BoxShape3D" id="s21"]
 size = Vector3(1.1, 1, 1.1)
 
-[sub_resource type="BoxShape3D" id="s17"]
+[sub_resource type="BoxShape3D" id="s22"]
 size = Vector3(1.1, 1, 1.1)
 
-[sub_resource type="BoxShape3D" id="s18"]
+[sub_resource type="BoxShape3D" id="s23"]
 size = Vector3(1.1, 1, 1.1)
 
-[sub_resource type="BoxShape3D" id="s19"]
+[sub_resource type="BoxShape3D" id="s24"]
 size = Vector3(1.1, 1, 1.1)
-
-[sub_resource type="CylinderShape3D" id="s20"]
-radius = 0.55
-height = 3
-
-[sub_resource type="CylinderShape3D" id="s21"]
-radius = 0.55
-height = 3
-
-[sub_resource type="CylinderShape3D" id="s22"]
-radius = 0.55
-height = 3
-
-[sub_resource type="CylinderShape3D" id="s23"]
-radius = 0.55
-height = 3
-
-[sub_resource type="CylinderShape3D" id="s24"]
-radius = 0.55
-height = 3
 
 [sub_resource type="CylinderShape3D" id="s25"]
 radius = 0.55
@@ -118,18 +112,38 @@ radius = 0.55
 height = 3
 
 [sub_resource type="CylinderShape3D" id="s32"]
-radius = 0.6
-height = 0.8
+radius = 0.55
+height = 3
 
 [sub_resource type="CylinderShape3D" id="s33"]
-radius = 0.6
-height = 0.8
+radius = 0.55
+height = 3
 
 [sub_resource type="CylinderShape3D" id="s34"]
+radius = 0.55
+height = 3
+
+[sub_resource type="CylinderShape3D" id="s35"]
+radius = 0.55
+height = 3
+
+[sub_resource type="CylinderShape3D" id="s36"]
+radius = 0.55
+height = 3
+
+[sub_resource type="CylinderShape3D" id="s37"]
 radius = 0.6
 height = 0.8
 
-[sub_resource type="SphereShape3D" id="s35"]
+[sub_resource type="CylinderShape3D" id="s38"]
+radius = 0.6
+height = 0.8
+
+[sub_resource type="CylinderShape3D" id="s39"]
+radius = 0.6
+height = 0.8
+
+[sub_resource type="SphereShape3D" id="s40"]
 radius = 0.6
 
 [node name="FirstFlameWorld" type="Node3D"]
@@ -202,144 +216,164 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15, -185)
 
 [node name="Footing" type="StaticBody3D" parent="Collision"]
 
-[node name="Floor" type="CollisionShape3D" parent="Collision/Footing"]
+[node name="Village" type="CollisionShape3D" parent="Collision/Footing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, -31.75)
 shape = SubResource("s1")
+
+[node name="Funnel" type="CollisionShape3D" parent="Collision/Footing"]
+shape = SubResource("s2")
+
+[node name="Deck" type="CollisionShape3D" parent="Collision/Footing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, -96.25)
+shape = SubResource("s3")
+
+[node name="Landing" type="CollisionShape3D" parent="Collision/Footing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, -117.5)
+shape = SubResource("s4")
+
+[node name="Ramp" type="CollisionShape3D" parent="Collision/Footing"]
+transform = Transform3D(1.0000000, 0.0000000, 0.0000000, 0.0000000, 0.9805807, -0.1961161, 0.0000000, 0.1961161, 0.9805807, 0.0000000, 5.0194193, -150.1961161)
+shape = SubResource("s5")
+
+[node name="Plateau" type="CollisionShape3D" parent="Collision/Footing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11, -185.5)
+shape = SubResource("s6")
 
 [node name="Boundaries" type="StaticBody3D" parent="Collision"]
 
 [node name="Wall0" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -9.5, 10, -31)
-shape = SubResource("s2")
+shape = SubResource("s7")
 
 [node name="Wall1" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-0.9285, 0, 0.3714, 0, 1, 0, -0.3714, 0, -0.9285, -7.4642, 10, -73.1857)
-shape = SubResource("s3")
+shape = SubResource("s8")
 
 [node name="Wall2" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.5, 10, -96)
-shape = SubResource("s4")
+shape = SubResource("s9")
 
 [node name="Wall3" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-0.9981, 0, -0.0624, 0, 1, 0, 0.0624, 0, -0.9981, -5.624, 10, -115.9688)
-shape = SubResource("s5")
+shape = SubResource("s10")
 
 [node name="Wall4" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.75, 10, -154)
-shape = SubResource("s6")
+shape = SubResource("s11")
 
 [node name="Wall5" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.5, 10, -31)
-shape = SubResource("s7")
+shape = SubResource("s12")
 
 [node name="Wall6" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-0.9285, 0, -0.3714, 0, 1, 0, 0.3714, 0, -0.9285, 7.4642, 10, -73.1857)
-shape = SubResource("s8")
+shape = SubResource("s13")
 
 [node name="Wall7" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.5, 10, -96)
-shape = SubResource("s9")
+shape = SubResource("s14")
 
 [node name="Wall8" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-0.9981, 0, 0.0624, 0, 1, 0, -0.0624, 0, -0.9981, 5.624, 10, -115.9688)
-shape = SubResource("s10")
+shape = SubResource("s15")
 
 [node name="Wall9" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.75, 10, -154)
-shape = SubResource("s11")
+shape = SubResource("s16")
 
 [node name="South" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 6.5)
-shape = SubResource("s12")
+shape = SubResource("s17")
 
 [node name="North" type="CollisionShape3D" parent="Collision/Boundaries"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, -190.5)
-shape = SubResource("s13")
+shape = SubResource("s18")
 
 [node name="Obstacles" type="StaticBody3D" parent="Collision"]
 
 [node name="Solid0" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.15, 1, -5)
-shape = SubResource("s14")
+shape = SubResource("s19")
 
 [node name="Solid1" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(0.9394, 0, 0.3429, 0, 1, 0, -0.3429, 0, 0.9394, 9.1, 0.7, -12.2)
-shape = SubResource("s15")
+shape = SubResource("s20")
 
 [node name="Solid2" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.9, 0.5, -10.6)
-shape = SubResource("s16")
+shape = SubResource("s21")
 
 [node name="Solid3" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.95, 0.5, -23.4)
-shape = SubResource("s17")
+shape = SubResource("s22")
 
 [node name="Solid4" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.9, 0.5, -21)
-shape = SubResource("s18")
+shape = SubResource("s23")
 
 [node name="Solid5" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, -2.6)
-shape = SubResource("s19")
+shape = SubResource("s24")
 
 [node name="Solid6" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 1.5, -34.5)
-shape = SubResource("s20")
+shape = SubResource("s25")
 
 [node name="Solid7" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 1.5, -37)
-shape = SubResource("s21")
+shape = SubResource("s26")
 
 [node name="Solid8" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.2, 1.5, -46.6)
-shape = SubResource("s22")
+shape = SubResource("s27")
 
 [node name="Solid9" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.8, 1.5, -49.5)
-shape = SubResource("s23")
+shape = SubResource("s28")
 
 [node name="Solid10" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.9, 1.5, -57)
-shape = SubResource("s24")
+shape = SubResource("s29")
 
 [node name="Solid11" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.5, -58.6)
-shape = SubResource("s25")
+shape = SubResource("s30")
 
 [node name="Solid12" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 1.5, -66.5)
-shape = SubResource("s26")
+shape = SubResource("s31")
 
 [node name="Solid13" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.9, 1.5, -67.5)
-shape = SubResource("s27")
+shape = SubResource("s32")
 
 [node name="Solid14" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.2, 1.5, -40.5)
-shape = SubResource("s28")
+shape = SubResource("s33")
 
 [node name="Solid15" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 1.5, -43.5)
-shape = SubResource("s29")
+shape = SubResource("s34")
 
 [node name="Solid16" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 1.5, -52)
-shape = SubResource("s30")
+shape = SubResource("s35")
 
 [node name="Solid17" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.2, 1.5, -63)
-shape = SubResource("s31")
+shape = SubResource("s36")
 
 [node name="Solid18" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.7, 0.4, -44.2)
-shape = SubResource("s32")
+shape = SubResource("s37")
 
 [node name="Solid19" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.8, 0.4, -56.2)
-shape = SubResource("s33")
+shape = SubResource("s38")
 
 [node name="Solid20" type="CollisionShape3D" parent="Collision/Obstacles"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.6, 0.4, -61)
-shape = SubResource("s34")
+shape = SubResource("s39")
 
 [node name="Targets" type="Node3D" parent="."]
 
@@ -350,7 +384,7 @@ collision_mask = 0
 monitoring = false
 
 [node name="Shape" type="CollisionShape3D" parent="Targets/TargetHearth"]
-shape = SubResource("s35")
+shape = SubResource("s40")
 
 [node name="TargetPear" type="Area3D" parent="Targets"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.4, -46)
@@ -359,7 +393,7 @@ collision_mask = 0
 monitoring = false
 
 [node name="Shape" type="CollisionShape3D" parent="Targets/TargetPear"]
-shape = SubResource("s35")
+shape = SubResource("s40")
 
 [node name="TargetPlum" type="Area3D" parent="Targets"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.4, -58)
@@ -368,7 +402,7 @@ collision_mask = 0
 monitoring = false
 
 [node name="Shape" type="CollisionShape3D" parent="Targets/TargetPlum"]
-shape = SubResource("s35")
+shape = SubResource("s40")
 
 [node name="Glow" type="Node3D" parent="."]
 
