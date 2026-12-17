@@ -119,7 +119,7 @@ Everything that plays lives in `preview/`, separate from the scenery.
 | File | Job |
 | --- | --- |
 | `journey.gd` | Root of `Walkthrough.tscn`. Acts (explore, summit, awakening), casting, checkpoints, the gate at the bridge, sound, replay |
-| `explorer.gd` | Red Scarf as a `CharacterBody3D` with a chase camera above and behind. The camera shortens its arm at walls before it moves, and stands on whichever side keeps cold lanterns clear of the body |
+| `explorer.gd` | Red Scarf as a `CharacterBody3D` with a chase camera above and behind. The body and the camera are drawn part way between physics ticks. The camera shortens its arm at walls before it moves, and stands on whichever side keeps cold lanterns clear of the body |
 | `stage.gd`, `night.gdshader` | Preview lighting only: sky, fog, moon, a warm rim from the summit, a small fill on the hero |
 | `cues.gd`, `shadow.gdshader` | The wing shadow over the square, the ember wave to jump, the low pass to dodge |
 | `hud.gd` | Three lantern pips, one short hint at a time, the dodge lane, the closing card |
@@ -134,22 +134,42 @@ Everything that plays lives in `preview/`, separate from the scenery.
 
 **Awakening.** The world comes back with a new camera at Vista looking down the mountain at the Hearth. The night silhouette holds for 1.8 s, then `set_dawn` runs from 0 to 1 over 9.8 s while the lens closes from 30° to 9.4° on the cottage. The boss fog ends at 54 m, so this shot has its own: depth fog from 70 m to 520 m and a 900 m far plane. A note is cued as the light reaches each tier, but the cascade reads with the sound off.
 
-**Handling.** After the handoff was packed, the walk up was retuned to feel lighter. Everything is a named constant at the top of `preview/explorer.gd`. The figures below were measured from key presses in a headless run, apart from the "before" column, which is worked out from the old constants.
+**Handling.** After the handoff was packed, the walk up was retuned twice to feel lighter: a first pass, then a smaller second one after the owner had tried the first and found it almost there. Nearly every handling dial is a named constant at the top of `preview/explorer.gd`; the sound levels are plain numbers in `preview/journey.gd`, where the hero's signals are connected. The first column is worked out from the old constants, except the share of the screen, which was measured on a copy of that commit. The other two were measured from key presses in headless runs. `tests/handling_test.gd` checks most of the last one, though not the size, the camera's lens and seat, the share of the screen, how high the leap is shown, the pace while focusing, when and how fast the hero turns about, the squash, or any sound; the hop it holds only from above, through where the soles are as the boots sound. It holds most figures from both sides: a dial turned either way fails there until the figure is changed in the test and here. A nudge of a few per cent can still pass, as `DODGE_EARLY` at 0.14 or 0.16, `FALL` at 38 and `PATTER` at 1.8 or 2.0 do. And some of the dials it leaves free do fail it when moved far enough: the size from about 1.75, the seat from 8.6 m back or a little way over the other shoulder, and the turn about at a third of its speed or after a wait of 1.6 s.
 
-| | Before | Now |
-| --- | --- | --- |
-| Walk speed uphill | 6.25 m/s | 7.8 m/s, sideways 6.2 |
-| Time to full speed, and to stop | about 0.2 s | 0.22 s and 0.20 s |
-| View turn with A or D | 54° a second | 108° a second |
-| Turn about when holding back | after 0.45 s | after 0.3 s, and faster |
-| Leap | 1.3 m, 0.78 s in the air | 1.6 m, 0.62 s, falling faster than it rises |
-| Dodge | 2.85 m in 0.36 s | 3.3 m in 0.33 s, ready again sooner |
-| Walk speed while focusing | 60 % | 80 % |
-| Hero drawn at | full size, 2.8 m to the comb | 80 % |
-| Camera | 51° lens, 4.9 m back, 1.4 m up | 58° lens, 6.8 m back, 3.0 m up, looking a little down |
-| Hero's share of the screen height | about 58 % | 30 % |
+| | At the handoff | First pass | Second pass, now |
+| --- | --- | --- | --- |
+| Walk speed uphill | 6.25 m/s | 7.8 m/s, sideways 6.2 | the same |
+| Time to full speed | about 0.2 s | 0.20 s | the same |
+| Time and distance to stop | about 0.2 s | 0.20 s, 0.70 m | 0.15 s, 0.52 m |
+| Body starts to turn back, A to D | not measured | about 0.17 s after the key | on the next frame |
+| View turn with A or D | 54° a second | 115° a second | the same |
+| Turn about when holding back | after 0.45 s | after 0.3 s, and faster | the same, and always the same way round |
+| Leap | 1.3 m, 0.78 s in the air | 1.6 m, 0.62 s, falling faster than it rises | the same leap, shown about a sixth higher |
+| Dodge | 2.85 m in 0.36 s | 3.3 m in 0.32 s; the run stops and starts again | 3.3 m in 0.30 s; the run carries on through it |
+| Shift pressed a moment early, or Space early in a dodge | lost | lost | kept |
+| Walk speed while focusing | 60 % | 80 % | the same |
+| Hero drawn at | full size, 2.5 m to the comb | 80 % | 76 % |
+| Camera | 51° lens, 4.9 m back, 1.4 m up | 58° lens, 6.8 m back, 3.0 m up, looking a little down | the same |
+| Hero's share of the screen height, feet to comb, standing in the open (at a run) | 54 % (49 %) | 26 % (23 %) | 24.5 % (22 %) |
+| Boots heard at a run | not measured | 5.4 a second, one every 1.4 m | 8.7 a second, one as each sole comes down |
+| Frames at a run that draw no movement, at 75 Hz | one in five | one in five | none |
 
-The feet step faster than the shared rig takes them, and the body stretches a little on take-off and squashes on landing. The camera now sits above the comb, so a lantern down the path shows over Red Scarf's head; `journey.gd` knows the hero's outline, scarf included, when it picks which side the camera stands. The look back down the mountain keeps its old seat and lens.
+What the second pass changed, and the dial for each:
+
+- **Drawn between physics ticks.** Physics runs 60 times a second and this display refreshes 75 times, so one frame in five used to show the hero and the view exactly where the frame before had left them: 15 of 74 frames in a headless run at 75 frames a second. `explorer.gd` now keeps the last two tick positions and draws the body and the camera part way between them, by `Engine.get_physics_interpolation_fraction()`. `drawn_at` and `drawn_steer` are public. The fill light, the look back and the low pass's shadow follow them; the journey's frame comes before the hero's, so it calls `hero.settle()` first. At a run every frame now moves the hero the same 0.104 m, and a held A turns the view the same 1.53° a frame. The price is that the hero and the view are drawn up to one tick late: half a tick on average at 75 Hz, and a whole tick, 17 ms, on a 60 Hz screen. In a headless run at 60 frames a second the first pass already drew every frame evenly, so a 60 Hz screen gains little for that tick; at 120 frames a second the first pass moved the hero on every other frame only. The engine's own physics interpolation stays off, and `physics/common/physics_jitter_fix` stays at its default.
+- **Feet.** `res://plumage.gd` advances its stride by the time step it is given. Stepped forward, it lifts each foot as the foot swings back, which is a walk in reverse. The walk up now steps the stride backward, `rig.run(clock, -delta * PATTER, …)`, so each foot lifts on its way forward and is down while it pushes back. The rig itself is untouched. A boot sounds as each sole comes down, and on the first frame of a start, where it used to sound every 1.4 m. `HOP` lifts the whole figure about 3 cm at full stride, when the feet are furthest apart.
+- **Stopping and turning.** `BRAKE` makes letting go, or pressing the opposite key, bite 1.3 times harder than setting off. The body turns to the keys as they are pressed; it used to wait for the speed to come round. With no key held it faces the way it is going.
+- **Dodge.** `CARRY` keeps the part of the run that is not along the dodge, so with W held the hero holds 7.8 m/s up the route right through it. This is the one change of kind in the second pass: on the first a dodge stopped the run, and the hero set off again after it. `CARRY` at 0 brings that back and 0.5 is half way. `DODGE_EARLY` keeps a Shift pressed up to 0.15 s before a dodge is possible. A Space pressed during a dodge, or still waiting when one starts, leaps as the dodge ends; a Space pressed in the last tenth of a second before a landing, or before the end of a dodge, was already kept and still is. The hero still comes out of a dodge facing as it went in, until a key is held.
+- **Squash.** The stretch on take-off and the squash on landing came from a spring stepped once a frame: 7.1 % and 8.9 % at 75 frames a second, other sizes at other rates. It is now solved exactly for any frame time. Solved exactly the old spring would have shown 9.9 % and 12.3 %, so it was retuned as well, a little stiffer and less damped (`SPRING`, `SPRING_DAMP`) with a smaller kick on landing (`SPRING_LAND`, `SPRING_LAND_MOST`): about 9.5 % each way at 60 frames a second and above, followed by a swing back of 2 % where there was about 0.5 %.
+- **Size and leap.** `SIZE` is 0.76. `LEAP_FOLLOW` has the camera rise with 56 % of a leap, where it rose with 62 %.
+- **Sound.** Each boot is a little quieter and higher than it was. A leap now starts with a short tick, unless a boot has only just sounded, and its wing flutter is a little quieter and higher. A landing has a pat of its own, where it had no sound. The dodge slide is 1.5 dB quieter and a little higher, and no boot sounds during a dodge, where up to three did. None of it has been heard.
+- **Smaller things.** After a cast the body is free to turn after 0.35 s, not 0.7. Holding back and then adding A or D while the view comes round steers to that side of the view as it will be; it used to send the hero back up the route. A miss takes the keys away until the hero is put back, and a miss during a dodge now knocks the hero back like any other, where it left the hero hopping on the spot.
+
+**Tried and left out.** A camera on a short lead, which let the hero run ahead of it and settle back, made the view answer a key later (0.33 s to full speed against 0.20 s) and shrank the running hero by 10 % where 5 % was meant. A lean into the run and into turns was a new motion nobody had asked for. Both were taken out before the second pass was committed, and the camera stays fixed to the drawn hero.
+
+**Two older faults, fixed.** Since the handoff, leaving the look back down the mountain with A or D could swing the view by up to half a turn in one frame, because the short way round to the village changes side as the view passes square. The look back now keeps to the side it began on, and the largest step is about 12° in a frame at 75 frames a second, 15° at 60: the look back unwinding at its usual speed. And holding back turned the view about by whichever way rounding picked, since half a turn is as far by either: to the right from about nine headings in ten, to the left from the rest. It now always comes round to the right.
+
+The camera sits above the comb, so a lantern down the path shows over Red Scarf's head; `journey.gd` knows the hero's outline, scarf included, when it picks which side the camera stands. The look back down the mountain keeps its old seat and lens.
 
 The boss scene is untouched and keeps the older handling, the close camera and the full-size hero. See Known gaps.
 
@@ -187,7 +207,13 @@ One Mac with an Apple M4, macOS 27.2.1, one 1920 × 1080 display at 75 Hz. Every
 | 1280 × 720 window, three runs, median / lowest 5 % | 75 / 62–68 | 75 / 43–69 | 75 / 62–64 |
 | 1920 × 1080 window, final run, median / lowest 5 % | 75 / 62 | 75 / 46 | 75 / 47 |
 
-After the handling pass the same 1920 × 1080 run gave 75 / 62 exploring, 75 / 49 in the boss and 75 / 48 in the awakening. Compatibility and the browser were not run again after that pass, so the figures in the next two sections are for the earlier handling and camera.
+After the first handling pass the same 1920 × 1080 run gave 75 / 62 exploring, 75 / 49 in the boss and 75 / 48 in the awakening.
+
+After the second pass the same run, on the committed build, was made three times and finished each time with no miss, but its window was paced at 120 frames a second, not 75, most likely because the screen was locked: nobody had touched the Mac for nearly nine hours. Its figures, 120 / 95–99 exploring, 120 / 71–78 in the boss and 120 / 76–94 in the awakening, are under a different cap and do not compare with the rows above.
+
+How evenly the hero is drawn was measured in a window twice. In a window paced at 75 frames a second, with an early version of the change, 31 of 150 frames of a run drew no movement before and none did after. On the committed build, in a window paced at 120 frames a second, the physics position stood still on 76 of 150 frames of a run and the drawn body on none.
+
+Compatibility and the browser were not run again after either pass, so the figures in the next two sections are for the earlier handling and camera.
 
 ### Native, Compatibility (OpenGL 4.1 on Metal), Godot 4.5.1
 
@@ -231,22 +257,26 @@ A disposable copy of the project outside the worktree was opened with **Godot 4.
 
 ## Tests
 
-Both are plain `SceneTree` scripts, run from the repository root after an import.
+All are plain `SceneTree` scripts, run from the repository root after an import.
 
 ```sh
 "$GODOT" --headless --path . --fixed-fps 30 --script res://isle_world/tests/world_test.gd
 "$GODOT" --headless --path . --fixed-fps 30 --script res://isle_world/tests/journey_test.gd
+"$GODOT" --headless --path . --fixed-fps 75 --script res://isle_world/tests/handling_test.gd
 "$GODOT" --path . --script res://isle_world/tests/capture.gd -- /folder/outside/git [1920x1080]
 ```
 
 **Read the last line, not only the exit status.** Godot exits 0 when a test script fails to parse. A good run ends with `N checks passed` and exit 0; a failing check prints `FAIL …` and exits 1.
 
-| Test | Result on the final commit | What it covers |
+| Test | Result on the latest commit | What it covers |
 | --- | --- | --- |
 | `world_test.gd` | 36 checks passed, exit 0 | Scene shape, exact markers, forbidden node types, layer 1, at most 4 lights, lantern shapes; 2,800 floor rays after physics start (worst error 0.0000 m); clear widths by ray; boundaries; sightlines; a character body walking four lanes up and down; all 8 masks; dawn 1 and back to 0; scrubbing both ways; downhill order; round window last; 1,200 repeated calls with steady counts; free leaves nothing behind |
 | `journey_test.gd` | 61 checks passed, exit 0 | The whole route with real input: clean start in control, wing shadow, a cast into the sky, a click behind the camera, Hearth by click, shut crossing, camera side at the fork, both lantern orders (mouse, then F), bridge opening, wave jumped, pass dodged, a deliberate miss and quick return with lanterns lit, checkpoint restart, look back, single camera and environment at the handoff, boss at identity, retry caught, three marks, the bow, the reveal with its own fog and lens, lights in order, round window last, replay from the ending |
+| `handling_test.gd` | 28 checks passed, exit 0 | How Red Scarf handles, driven as a player drives it: time to full pace, time and distance to stop, a boot sounding as each sole comes down, the same step and the same turn drawn every frame, the fill light and the camera steady against the drawn hero, the leap, a leap asked for during a dodge or just before one, the dodge's length and the facing it leaves, a Shift kept through the rest and one too early dropped, the run kept through a dodge, the facing kept when a key is let go in one, a step during a cast turning the hero once the cast lets go and ending the same way with an earlier dodge as without, the body turning to a key at once, the view coming half a turn round, the same way, whenever back is held, and staying there, a side key added while turning about, leaving the look back with A or D, the low pass's shadow even against the drawn hero as it settles and as it comes, and nothing kept across a restart or a miss. Seventeen of the twenty-eight fail on the first pass |
 | `tools/playtest.gd` (existing) | 27 PASS lines, exit 0 | The original fight, unchanged |
 | `tools/lanes.gd` (existing) | `PASS 72 lane checks`, exit 0 | The original dodge lanes, unchanged |
+
+The frame rates in the commands matter. `journey_test.gd` is timed for 30 frames a second. `handling_test.gd` runs at 75 so that frames fall between the 60 physics ticks; it counts ticks against frames first and stops if the rate is wrong. A script error part way leaves a `SceneTree` test turning for ever with no last line; `handling_test.gd` counts its frames and fails after 12,000 instead; a full run is about 5,400.
 
 `journey_test.gd` ends with one engine line, `ERROR: Pages in use exist at exit in PagedAllocator`, after the pass count. It comes from quitting while sound is still playing; the original boss scene prints the same under `--quit-after`. A normal quit with Esc or the window's close button stops the voices first and exits clean.
 
@@ -272,24 +302,30 @@ python3 isle_world/tools/build_world.py
 
 ## Known gaps
 
-- Sound was never listened to, natively or in the browser, and no test checks it. The cues are wired in `journey.gd`; whether they play well, or at all, is unverified.
-- No one has played it by hand from start to finish. Every full run was driven by scripted input events, so feel, pacing and difficulty are untested by a person.
-- Frame rates are capped by a 75 Hz display, so headroom above 75 is unknown. Nothing was measured on Windows, on other Macs, or on integrated graphics.
+- Sound is not known to have been listened to, natively or in the browser, and no test checks it. The cues are wired in `journey.gd`; whether they play well, or at all, is unverified.
+- No one is known to have played it by hand from start to finish. The owner tried the first lighter pass; how far, and whether with sound, is not recorded. Every full run on record was driven by scripted input events, so pacing and difficulty are untested by a person.
+- Frame rates are capped by a 75 Hz display, or at 120 in the three runs of the second pass, so headroom above the cap is unknown. Nothing was measured on Windows, on other Macs, or on integrated graphics.
 - The browser result is local, on one machine, in one browser. Safari, Firefox, mobile browsers and threaded builds were not tried.
 - In Compatibility the boss scene is darker than in Forward+, and this folder does not correct it.
 - No gamepad support. The brief asked for a keyboard route, and that is what exists.
 - The Pear lantern can sit close to Red Scarf's scarf on screen from some angles on the left path; the camera moves to the clearer side but does not guarantee a gap everywhere.
 - There is no pause menu, no settings and no saved progress.
 - The boss fight keeps its original handling, close camera and full-size hero, because its files are outside this folder. From the summit on Red Scarf looks larger and moves more slowly than on the walk up.
-- The lighter handling was set from numbers and still frames. Nobody has judged it in motion, and the faster hero makes the bridge hazards arrive a little sooner.
+- The owner tried the first lighter pass and found it almost there. The second was set from that one remark, from numbers and from frame strips. Nobody has played the second pass, and none of its new sounds has been heard: the boots, the tick and the pat of a leap, the quieter slide.
+- The faster hero makes the bridge hazards arrive a little sooner. A hero who holds W from the gate and leaps the wave in stride is past the far end of the lanes before the wave has finished rolling, so the low pass is never armed, it never comes, and the Ascent checkpoint is not reached: R on the ascent goes back to the Bridge. This has been so since the first pass and was left alone, because it changes how the crossing is paced. Arming the pass as soon as the wave is leapt was tried in a scratch copy and brought it back, with the journey test still at 61; nobody has played that either.
+- Against a wall or the shut gate the hero runs on the spot, as before, and the boots now sound with the feet, 8.7 a second as at a run. A tap that moves the hero a centimetre also sounds one boot.
+- The even drawing puts the hero and the view up to one physics tick behind the physics. That was not judged by a person, and nothing was measured on a 60 Hz or a 120 Hz display.
+- The body faces a key at once and, with no key held, the way it is going. So at a run, with the run key let go, a tap of the opposite key shorter than about a tenth of a second swings the body out by up to about 120° and back while the hero brakes, where the first pass did not turn it at all. With the run key still held the two keys cancel and nothing shows. Filmed at 60 frames a second, a tap of four frames has the hero side-on within three and facing up the route again within twenty; in stills it reads as a glance to the side. And holding back, then adding A while the view comes round, shows the hero heading to the right of the screen for up to 0.4 s, until the view arrives behind it; with D it heads the right way from the start, because the view comes round to the right. Neither has been judged in motion. The first comes from the facing rule in `_process` in `explorer.gd`, which no test holds for a tap; the second from the side keys keeping their meaning through the turn, which the test does hold.
+- A dodge that keeps the run, the larger stretch on take-off and the 2 % swing back of the squash can all be seen, and go beyond a dial turned a little. None has been judged by a person.
 - The export preset used for the browser test is not in this repository. `export_presets.cfg` and `project.godot` are unchanged.
 
 ## History
 
-Five commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. The transfer ZIP was packed at the fourth; the fifth is a first pass at lighter handling made afterwards.
+Six commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. The transfer ZIP was packed at the fourth; the fifth and sixth are the two passes at lighter handling made afterwards, and are not in that ZIP.
 
 1. Add First Flame world and a playable walkthrough
 2. Give the First Flame world solid footing and an interface test
 3. Polish the opening, crossing and return of First Flame
 4. Finish First Flame world handoff
 5. Lighten the walk up of First Flame
+6. Lighten the walk up of First Flame a little more

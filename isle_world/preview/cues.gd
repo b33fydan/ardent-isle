@@ -264,6 +264,10 @@ func _roll(delta: float, at: Vector3) -> void:
 
 
 func _dive(delta: float, at: Vector3) -> void:
+	# The shadow is laid ahead of the hero as drawn, between physics ticks, so
+	# it keeps an even course on screen. The trigger and the catch stay on the
+	# hero's own position.
+	var seen: float = hero.drawn_at.z
 	match passing:
 		Pass.ARMED:
 			if wave == Wave.DONE and wave_cleared and at.z < PASS_TRIGGER and at.z > -114.0:
@@ -277,7 +281,7 @@ func _dive(delta: float, at: Vector3) -> void:
 		Pass.LOCK:
 			pass_time += delta
 			# The shadow settles on the deck ahead, close enough to read, then comes.
-			pass_z = lerpf(at.z - 23.0, at.z - 12.0, smoothstep(0.0, 1.0, pass_time / WARN))
+			pass_z = lerpf(seen - 23.0, seen - 12.0, smoothstep(0.0, 1.0, pass_time / WARN))
 			if pass_time >= WARN:
 				passing = Pass.SWEEP
 				pass_time = 0.0
@@ -286,7 +290,7 @@ func _dive(delta: float, at: Vector3) -> void:
 		Pass.SWEEP:
 			pass_time += delta
 			var u := minf(pass_time / CONTACT, 1.0)
-			pass_z = lerpf(_from, at.z, u * u)
+			pass_z = lerpf(_from, seen, u * u)
 			if u >= 1.0:
 				passing = Pass.GONE
 				gust = 1.35

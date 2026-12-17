@@ -74,6 +74,10 @@ var _idle := 0.0
 var _intro := 0.0
 var _last_move := -10.0
 var _nudge := 0.0
+## When a boot last sounded, on the hero's clock.
+var _pat_at := -1.0
+## The look back's turn last frame, so it can keep to one side.
+var _back := 0.0
 var _leaving := false
 
 
@@ -104,6 +108,8 @@ func _begin() -> void:
 	_intro = 0.0
 	_last_move = -10.0
 	_nudge = 0.0
+	_pat_at = -1.0
+	_back = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	get_tree().auto_accept_quit = false
 	# Everything that explores lives under one node, so it can leave the tree
@@ -126,8 +132,19 @@ func _begin() -> void:
 	hero.place(_marker("Spawn"))
 	hero.look = 2.7
 	hero.camera.make_current()
-	hero.stepped.connect(func() -> void: _sound(STEP, -14, randf_range(.9, 1.15)))
-	hero.leapt.connect(func() -> void: _sound(WING, -16, 2.25))
+	# The hero's own sounds: a light pat for each boot, a tick and a short
+	# flutter for a leap and a pat to land on. The tick is left out when a boot
+	# has only just sounded, so a running leap is not heard as a double tap.
+	hero.stepped.connect(func() -> void:
+		_pat_at = hero.clock
+		_sound(STEP, randf_range(-18, -16), randf_range(1.12, 1.44)))
+	hero.leapt.connect(func() -> void:
+		if hero.clock - _pat_at > .045:
+			_sound(STEP, -17, 1.6)
+		_sound(WING, -17.5, 2.55))
+	hero.landed.connect(func() -> void:
+		_pat_at = hero.clock
+		_sound(STEP, -16, 1.2))
 	hero.dodged.connect(_on_dodge)
 	cues = Cues.new()
 	cues.name = "Cues"
@@ -243,6 +260,9 @@ func _process(delta: float) -> void:
 
 
 func _explore(delta: float) -> void:
+	# This frame comes before the hero's own: have it say where it is drawn now,
+	# so the fill light and the look back follow this frame and not the last.
+	hero.settle()
 	var at := hero.global_position
 	# The view opens on Red Scarf's face with the cottage behind, then comes
 	# round to the square. The player has control throughout.
@@ -271,14 +291,20 @@ func _explore(delta: float) -> void:
 	var want := 1.0 if _rest > 1.1 else 0.0
 	hero.gaze = move_toward(hero.gaze, want, delta * (.8 if want > 0 else 2.8))
 	if _intro >= 3.2:
-		hero.look = angle_difference(hero.steer, PI) * smoothstep(0.0, 1.0, hero.gaze)
+		# The short way round to the village changes side as the view passes
+		# square. While the look back fades, keep to the side it began on.
+		var back := angle_difference(hero.drawn_steer, PI)
+		if hero.gaze > 0.0 and absf(back - _back) > PI:
+			back += TAU * signf(_back - back)
+		_back = back
+		hero.look = back * smoothstep(0.0, 1.0, hero.gaze)
 	if hero.gaze > .5:
 		looked_back = true
 		hero.face_point(at + Vector3(.6, 0, 10), .2)
 	stage.shade = cues.shade
 	stage.set_vista(hero.gaze * .85)
 	stage.set_climb(clampf(-at.z / 180.0, 0, 1))
-	stage.follow(at, hero.steer + hero.look)
+	stage.follow(hero.drawn_at, hero.drawn_steer + hero.look)
 	world.set_gust(cues.gust)
 	hero.gust = cues.gust
 	lane_warning = cues.in_lane()
@@ -511,7 +537,7 @@ func _kindle(index: int) -> void:
 
 
 func _on_dodge() -> void:
-	_sound(SLIDE, -6)
+	_sound(SLIDE, -7.5, 1.1)
 	_burst(hero.global_position + Vector3.UP * .16, 12, Color("#ffc163"), .68)
 
 
@@ -542,6 +568,8 @@ func _miss(_what: String) -> void:
 	_busy = true
 	misses += 1
 	hero.knock(Vector3(-signf(hero.global_position.x) * 1.4, 3.35, 9.5))
+	# No key counts until the hero is put back.
+	hero.frozen = true
 	_burst(hero.global_position + Vector3.UP, 36, Color("#ff5d19"), 2.1)
 	_sound(TUMBLE, -3)
 	_say("Caught!    Back to the crossing", 2.4)
