@@ -134,9 +134,9 @@ Everything that plays lives in `preview/`, separate from the scenery.
 
 **Awakening.** The world comes back with a new camera at Vista looking down the mountain at the Hearth. The night silhouette holds for 1.8 s, then `set_dawn` runs from 0 to 1 over 9.8 s while the lens closes from 30° to 9.4° on the cottage. The boss fog ends at 54 m, so this shot has its own: depth fog from 70 m to 520 m and a 900 m far plane. A note is cued as the light reaches each tier, but the cascade reads with the sound off.
 
-**Handling.** After the handoff was packed, the walk up was retuned twice to feel lighter: a first pass, then a smaller second one after the owner had tried the first and found it almost there. Nearly every handling dial is a named constant at the top of `preview/explorer.gd`; the sound levels are plain numbers in `preview/journey.gd`, where the hero's signals are connected. The first column is worked out from the old constants, except the share of the screen, which was measured on a copy of that commit. The other two were measured from key presses in headless runs. `tests/handling_test.gd` checks most of the last one, though not the size, the camera's lens and seat, the share of the screen, how high the leap is shown, the pace while focusing, when and how fast the hero turns about, the squash, or any sound; the hop it holds only from above, through where the soles are as the boots sound. It holds most figures from both sides: a dial turned either way fails there until the figure is changed in the test and here. A nudge of a few per cent can still pass, as `DODGE_EARLY` at 0.14 or 0.16, `FALL` at 38 and `PATTER` at 1.8 or 2.0 do. And some of the dials it leaves free do fail it when moved far enough: the size from about 1.75, the seat from 8.6 m back or a little way over the other shoulder, and the turn about at a third of its speed or after a wait of 1.6 s.
+**Handling.** After the first handoff was packed, the walk up was retuned twice to feel lighter: a first pass, then a smaller second one after the owner had tried the first and found it almost there. The owner then tried the second and liked how it feels, so it is the handling in this handoff. Nearly every handling dial is a named constant at the top of `preview/explorer.gd`; the sound levels are plain numbers in `preview/journey.gd`, where the hero's signals are connected. The first column is worked out from the old constants, except the share of the screen, which was measured on a copy of that commit. The other two were measured from key presses in headless runs. `tests/handling_test.gd` checks most of the last one, though not the size, the camera's lens and seat, the share of the screen, how high the leap is shown, the pace while focusing, when and how fast the hero turns about, the squash, or any sound; the hop it holds only from above, through where the soles are as the boots sound. It holds most figures from both sides: a dial turned either way fails there until the figure is changed in the test and here. A nudge of a few per cent can still pass, as `DODGE_EARLY` at 0.14 or 0.16, `FALL` at 38 and `PATTER` at 1.8 or 2.0 do. And some of the dials it leaves free do fail it when moved far enough: the size from about 1.75, the seat from 8.6 m back or a little way over the other shoulder, and the turn about at a third of its speed or after a wait of 1.6 s.
 
-| | At the handoff | First pass | Second pass, now |
+| | First handoff | First pass | Second pass, now |
 | --- | --- | --- | --- |
 | Walk speed uphill | 6.25 m/s | 7.8 m/s, sideways 6.2 | the same |
 | Time to full speed | about 0.2 s | 0.20 s | the same |
@@ -209,11 +209,11 @@ One Mac with an Apple M4, macOS 27.2.1, one 1920 × 1080 display at 75 Hz. Every
 
 After the first handling pass the same 1920 × 1080 run gave 75 / 62 exploring, 75 / 49 in the boss and 75 / 48 in the awakening.
 
-After the second pass the same run, on the committed build, was made three times and finished each time with no miss, but its window was paced at 120 frames a second, not 75, most likely because the screen was locked: nobody had touched the Mac for nearly nine hours. Its figures, 120 / 95–99 exploring, 120 / 71–78 in the boss and 120 / 76–94 in the awakening, are under a different cap and do not compare with the rows above.
+After the second pass, with somebody at the Mac and the window paced at 75, it gave 75 / 61 exploring, 75 / 51 in the boss and 75 / 56 in the awakening, with no miss. Three earlier runs of the same build were paced at 120 frames a second, most likely because the screen was locked. They gave 120 / 95–99, 120 / 71–78 and 120 / 76–94, under a different cap, and do not compare with the other rows.
 
 How evenly the hero is drawn was measured in a window twice. In a window paced at 75 frames a second, with an early version of the change, 31 of 150 frames of a run drew no movement before and none did after. On the committed build, in a window paced at 120 frames a second, the physics position stood still on 76 of 150 frames of a run and the drawn body on none.
 
-Compatibility and the browser were not run again after either pass, so the figures in the next two sections are for the earlier handling and camera.
+Compatibility and the browser were both run again after the second pass; the rows marked "this handoff" are from those runs. The brightness comparisons below are from the first handoff and were not measured again.
 
 ### Native, Compatibility (OpenGL 4.1 on Metal), Godot 4.5.1
 
@@ -221,7 +221,8 @@ Run in isolation with `--rendering-method gl_compatibility`; the project setting
 
 | Run | Exploring | Boss | Awakening |
 | --- | --- | --- | --- |
-| 1920 × 1080 window, final run, median / lowest 5 % | 74 / 60 | 75 / 63 | 75 / 44 |
+| 1920 × 1080 window, first handoff, median / lowest 5 % | 74 / 60 | 75 / 63 | 75 / 44 |
+| 1920 × 1080 window, this handoff, median / lowest 5 % | 75 / 61 | 75 / 64 | 75 / 46 |
 
 The whole journey plays and every beat reads. The picture is not the same as Forward+:
 
@@ -236,21 +237,22 @@ A disposable copy of the project outside the worktree was opened with **Godot 4.
 
 | Measure | Result | Aim |
 | --- | --- | --- |
-| Transferred before play, as the browser counted it, uncompressed | 47.5 MiB (wasm 35.95, pck 10.61, js 0.30, icon 0.61) | ≤ 50 MiB |
+| Transferred before play, as the browser counted it, uncompressed | 47.5 MiB (wasm 35.95, pck 10.63, js 0.30, icon 0.61) | ≤ 50 MiB |
 | The same files gzipped, not served that way here | 19.8 MiB | |
 | Engine ready after navigation, files local | 0.8 s to 1.6 s | |
 
-| Median / lowest 5 % FPS | First run | Final build | Aim |
-| --- | --- | --- | --- |
-| First 10 s | 74 / 41 | 75 / 35 | playable |
-| Exploring | 75 / 49 | 75 / 72 | ≥ 45 median |
-| Boss | 75 / 38 | 75 / 70 | ≥ 45 median |
-| Awakening | 75 / 70 | 75 / 71 | ≥ 45 median |
+| Median / lowest 5 % FPS | First run | First handoff | This handoff | Aim |
+| --- | --- | --- | --- | --- |
+| First 10 s | 74 / 41 | 75 / 35 | 75 / 67 | playable |
+| Exploring | 75 / 49 | 75 / 72 | 75 / 70 | ≥ 45 median |
+| Boss | 75 / 38 | 75 / 70 | 75 / 71 | ≥ 45 median |
+| Awakening | 75 / 70 | 75 / 71 | 75 / 69 | ≥ 45 median |
 
 - The walkthrough opened as the default scene and was in control within the first seconds, with the hint and the cold lantern on screen.
-- The frame rates come from two full journeys, each played inside the page by a scratch harness that feeds the same input events as `tests/capture.gd`. Both reached the ending card in about 96 s. The first ran the build before the Compatibility correction was settled; the second ran the final build, with Chrome's shader cache already warm from the first. The harness lived in the disposable copy only and is not in this repository.
-- Real key presses sent to the page through Chrome were checked separately: W walked Red Scarf forward and F lit the Hearth. Space, Shift and R were pressed without a check of what they did. Nobody played a whole journey in the browser by hand.
+- The frame rates come from three full journeys, each played inside the page by a scratch harness that feeds the same input events as `tests/capture.gd`. All three reached the ending card, the first two in about 96 s and the third, on this build, in about 90 s with no miss. The first ran the build before the Compatibility correction was settled; the second ran the build of the first handoff, with Chrome's shader cache already warm from the first. The harness lived in the disposable copy only and is not in this repository.
+- Real key presses sent to the page through Chrome were checked separately, on the first handoff only: W walked Red Scarf forward and F lit the Hearth. Space, Shift and R were pressed without a check of what they did. Nobody played a whole journey in the browser by hand.
 - Sound in the browser was not checked.
+- As the harness closed the game after the ending, the console showed one engine error, "Pages in use exist at exit in PagedAllocator". No other error was seen.
 - The low figures in the first seconds, and in the first run's fight, are most likely shader compilation; that was not confirmed.
 - The picture in the browser matched native Compatibility by eye: every beat read, the round window kept its cross, and the ascent walls were close to black.
 - This is a local result on one Mac. It says nothing about OpenGame, a hosted build, a download over a network, or other hardware. **Nothing here is an OpenGame validation.**
@@ -303,25 +305,25 @@ python3 isle_world/tools/build_world.py
 ## Known gaps
 
 - Sound is not known to have been listened to, natively or in the browser, and no test checks it. The cues are wired in `journey.gd`; whether they play well, or at all, is unverified.
-- No one is known to have played it by hand from start to finish. The owner tried the first lighter pass; how far, and whether with sound, is not recorded. Every full run on record was driven by scripted input events, so pacing and difficulty are untested by a person.
-- Frame rates are capped by a 75 Hz display, or at 120 in the three runs of the second pass, so headroom above the cap is unknown. Nothing was measured on Windows, on other Macs, or on integrated graphics.
+- No one is known to have played it by hand from start to finish. The owner tried both lighter passes; how far, and whether with sound, is not recorded. Every full run on record was driven by scripted input events, so pacing and difficulty are untested by a person.
+- Frame rates are capped by a 75 Hz display, or at 120 in three runs of the second pass, so headroom above the cap is unknown. Nothing was measured on Windows, on other Macs, or on integrated graphics.
 - The browser result is local, on one machine, in one browser. Safari, Firefox, mobile browsers and threaded builds were not tried.
 - In Compatibility the boss scene is darker than in Forward+, and this folder does not correct it.
 - No gamepad support. The brief asked for a keyboard route, and that is what exists.
 - The Pear lantern can sit close to Red Scarf's scarf on screen from some angles on the left path; the camera moves to the clearer side but does not guarantee a gap everywhere.
 - There is no pause menu, no settings and no saved progress.
 - The boss fight keeps its original handling, close camera and full-size hero, because its files are outside this folder. From the summit on Red Scarf looks larger and moves more slowly than on the walk up.
-- The owner tried the first lighter pass and found it almost there. The second was set from that one remark, from numbers and from frame strips. Nobody has played the second pass, and none of its new sounds has been heard: the boots, the tick and the pat of a leap, the quieter slide.
+- The owner tried the first lighter pass and found it almost there. The second was set from that one remark, from numbers and from frame strips. The owner tried it on 17 December 2026 and said only that they like how it feels. Nothing was said about its new sounds: the boots, the tick and the pat of a leap, the quieter slide.
 - The faster hero makes the bridge hazards arrive a little sooner. A hero who holds W from the gate and leaps the wave in stride is past the far end of the lanes before the wave has finished rolling, so the low pass is never armed, it never comes, and the Ascent checkpoint is not reached: R on the ascent goes back to the Bridge. This has been so since the first pass and was left alone, because it changes how the crossing is paced. Arming the pass as soon as the wave is leapt was tried in a scratch copy and brought it back, with the journey test still at 61; nobody has played that either.
 - Against a wall or the shut gate the hero runs on the spot, as before, and the boots now sound with the feet, 8.7 a second as at a run. A tap that moves the hero a centimetre also sounds one boot.
 - The even drawing puts the hero and the view up to one physics tick behind the physics. That was not judged by a person, and nothing was measured on a 60 Hz or a 120 Hz display.
 - The body faces a key at once and, with no key held, the way it is going. So at a run, with the run key let go, a tap of the opposite key shorter than about a tenth of a second swings the body out by up to about 120° and back while the hero brakes, where the first pass did not turn it at all. With the run key still held the two keys cancel and nothing shows. Filmed at 60 frames a second, a tap of four frames has the hero side-on within three and facing up the route again within twenty; in stills it reads as a glance to the side. And holding back, then adding A while the view comes round, shows the hero heading to the right of the screen for up to 0.4 s, until the view arrives behind it; with D it heads the right way from the start, because the view comes round to the right. Neither has been judged in motion. The first comes from the facing rule in `_process` in `explorer.gd`, which no test holds for a tap; the second from the side keys keeping their meaning through the turn, which the test does hold.
-- A dodge that keeps the run, the larger stretch on take-off and the 2 % swing back of the squash can all be seen, and go beyond a dial turned a little. None has been judged by a person.
+- A dodge that keeps the run, the larger stretch on take-off and the 2 % swing back of the squash can all be seen, and go beyond a dial turned a little. The owner liked the feel of the build that has all three, but did not speak of any of them.
 - The export preset used for the browser test is not in this repository. `export_presets.cfg` and `project.godot` are unchanged.
 
 ## History
 
-Six commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. The transfer ZIP was packed at the fourth; the fifth and sixth are the two passes at lighter handling made afterwards, and are not in that ZIP.
+Seven commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. A first transfer ZIP was packed at the fourth. This handoff is packed at the seventh and replaces it; the fifth and sixth are the two passes at lighter handling, and the seventh changes only these notes.
 
 1. Add First Flame world and a playable walkthrough
 2. Give the First Flame world solid footing and an interface test
@@ -329,3 +331,4 @@ Six commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac w
 4. Finish First Flame world handoff
 5. Lighten the walk up of First Flame
 6. Lighten the walk up of First Flame a little more
+7. Finish First Flame world handoff
