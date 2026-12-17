@@ -343,6 +343,30 @@ func run() -> void:
 		print("DEBUG pear: pos ", game.hero.global_position, " steer ", game.hero.steer, " on ", lantern_on_screen(1), " marks ", game.marks, " target ", game.shot_target)
 	check(game.mask == 7 and world.bridge_invitation() == 1.0, "then Pear: the other order opens the crossing too")
 	release()
+	# The crossing at a run: W held from the gate to the ascent, the wave leapt
+	# in stride and no pause for either hazard.
+	await walk_to(Vector3(0, 0, -62))
+	await face(true)
+	Input.action_press("ui_up")
+	await wait_for(func() -> bool: return game.cues.wave == 1 and game.cues.wave_z > game.hero.global_position.z - 3.0, 300)
+	key(KEY_SPACE)
+	await wait_for(func() -> bool: return game.cues.passing == 1 or game.hero.global_position.z < -124.0, 300)
+	var lock: float = game.hero.global_position.z
+	check(game.cues.wave_cleared and game.cues.passing == 1 and game.hero.lift < Cues.LEAP_CLEAR and lock > -103.0, "at a run the low pass still comes, as the hero lands from the wave (z %.1f)" % lock)
+	var stale := false
+	var caution := false
+	while game.cues.passing in [1, 2] and game.cues.time_left() > .5:
+		stale = stale or game.hint.contains("wave")
+		caution = caution or game.lane_warning
+		await process_frame
+	check(caution and not stale, "the lane is called and the wave already leapt is not")
+	key(KEY_SHIFT)
+	await wait_for(func() -> bool: return game.cues.passing >= 3 or game.misses > 0, 60)
+	var met: float = game.hero.global_position.z
+	check(game.misses == 0 and game.cues.passing == 3 and met > -118.0, "it meets the hero on the deck, and Shift dodges it at a run (z %.1f)" % met)
+	await wait_for(func() -> bool: return game.checkpoint == 3 or game.hero.global_position.z < -140.0, 300)
+	check(game.checkpoint == 3, "and the ascent is a checkpoint at a run too (z %.1f)" % game.hero.global_position.z)
+	release()
 	print("%d checks passed%s" % [passed, "" if not failed else ", with failures"])
 	if failed:
 		quit(1)

@@ -326,7 +326,7 @@ func _hint() -> String:
 	if _said_left > 0:
 		return _said
 	var z := hero.global_position.z
-	if cues.wave == Cues.Wave.ROLLING:
+	if cues.wave == Cues.Wave.ROLLING and not cues.wave_cleared:
 		return "Space    Leap over the wave"
 	if cues.passing in [Cues.Pass.LOCK, Cues.Pass.SWEEP]:
 		return "Stay clear"

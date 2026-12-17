@@ -270,7 +270,9 @@ func _dive(delta: float, at: Vector3) -> void:
 	var seen: float = hero.drawn_at.z
 	match passing:
 		Pass.ARMED:
-			if wave == Wave.DONE and wave_cleared and at.z < PASS_TRIGGER and at.z > -114.0:
+			# As soon as the wave is leapt and the hero is down again. Waiting for
+			# the wave to roll off the deck let a runner outpace the pass.
+			if wave_cleared and hero.lift < LEAP_CLEAR and at.z < PASS_TRIGGER and at.z > -114.0:
 				passing = Pass.LOCK
 				pass_time = 0.0
 				lane_x = clampf(at.x, -2.4, 2.4)
