@@ -126,7 +126,7 @@ Everything that plays lives in `preview/`, separate from the scenery.
 | `summit.gd` | Wrapper around the real boss scene |
 | `awakening.gd` | The return shot from Vista |
 
-**Journey.** Control begins at once outside the cottage while the camera comes round from Red Scarf's face and a wing shadow runs across the square toward the Hearth. One cast at the Hearth kindles it and embers lead to the orchard. The two fruit lanterns can be lit in either order. The bridge stays veiled, with the hint "Both fruit lanterns must glow", until both are lit. On the crossing one ember wave rolls down to be jumped, then a shadow settles on the deck ahead, a lane is marked and the low pass comes through it. A miss puts Red Scarf back at the start of the crossing in about a second with every lantern still lit, and a hazard already cleared stays cleared. On the ascent, standing still for a moment turns the view back to the village.
+**Journey.** Control begins at once outside the cottage while the camera comes round from Red Scarf's face and a wing shadow runs across the square toward the Hearth. One cast at the Hearth kindles it and embers lead to the orchard. The two fruit lanterns can be lit in either order. The bridge stays veiled, with the hint "Both fruit lanterns must glow", until both are lit. On the crossing one ember wave rolls down to be jumped. As the hero lands from it, or at z −97 if that comes later, a shadow settles on the deck ahead, a lane is marked and about two seconds later the low pass comes through it. A miss puts Red Scarf back at the start of the crossing in about a second with every lantern still lit, and a hazard already cleared stays cleared. On the ascent, standing still for a moment turns the view back to the village.
 
 **Checkpoints** are Spawn, Orchard, Bridge and Ascent. R returns to the last one reached.
 
@@ -169,6 +169,8 @@ What the second pass changed, and the dial for each:
 
 **Two older faults, fixed.** Since the handoff, leaving the look back down the mountain with A or D could swing the view by up to half a turn in one frame, because the short way round to the village changes side as the view passes square. The look back now keeps to the side it began on, and the largest step is about 12° in a frame at 75 frames a second, 15° at 60: the look back unwinding at its usual speed. And holding back turned the view about by whichever way rounding picked, since half a turn is as far by either: to the right from about nine headings in ten, to the left from the rest. It now always comes round to the right.
 
+**The low pass at a run.** Until this handoff the pass waited for the wave to roll right off the deck, about three seconds after it was leapt. A hero who held W and leapt in stride was past the end of the lanes by then: the pass never came and the Ascent checkpoint was not reached. `cues.gd` now sets the pass off as soon as the wave is leapt and the hero is down again. The hint to leap also stops once the wave has been leapt. The handling dials were not touched. In headless runs at 30, 60, 75 and 144 frames a second, with the leap early to late, the pass came every time, gave 1.95 s to 2.0 s of notice and met the hero between z −112.9 and −115.9, before the ramp. A dodge from the ground cleared it. Staying in the lane, or pressing Space over and over so that Shift came in the air, was a miss. The Ascent checkpoint was then reached by z −128.
+
 The camera sits above the comb, so a lantern down the path shows over Red Scarf's head; `journey.gd` knows the hero's outline, scarf included, when it picks which side the camera stands. The look back down the mountain keeps its old seat and lens.
 
 The boss scene is untouched and keeps the older handling, the close camera and the full-size hero. See Known gaps.
@@ -209,11 +211,11 @@ One Mac with an Apple M4, macOS 27.2.1, one 1920 × 1080 display at 75 Hz. Every
 
 After the first handling pass the same 1920 × 1080 run gave 75 / 62 exploring, 75 / 49 in the boss and 75 / 48 in the awakening.
 
-After the second pass, with somebody at the Mac and the window paced at 75, it gave 75 / 61 exploring, 75 / 51 in the boss and 75 / 56 in the awakening, with no miss. Three earlier runs of the same build were paced at 120 frames a second, most likely because the screen was locked. They gave 120 / 95–99, 120 / 71–78 and 120 / 76–94, under a different cap, and do not compare with the other rows.
+After the second pass, with somebody at the Mac and the window paced at 75, it gave 75 / 61 exploring, 75 / 51 in the boss and 75 / 56 in the awakening, with no miss. With the low pass changed it gave 75 / 62, 75 / 58 and 75 / 48, again with no miss. Three earlier runs of the second pass were paced at 120 frames a second, most likely because the screen was locked. They gave 120 / 95–99, 120 / 71–78 and 120 / 76–94, under a different cap, and do not compare with the other rows.
 
 How evenly the hero is drawn was measured in a window twice. In a window paced at 75 frames a second, with an early version of the change, 31 of 150 frames of a run drew no movement before and none did after. On the committed build, in a window paced at 120 frames a second, the physics position stood still on 76 of 150 frames of a run and the drawn body on none.
 
-Compatibility and the browser were both run again after the second pass; the rows marked "this handoff" are from those runs. The brightness comparisons below are from the first handoff and were not measured again.
+Compatibility and the browser were both run again after the second pass; the rows marked "second pass" are from those runs. Neither was run again after the change to the low pass, which adds nothing to draw. The brightness comparisons below are from the first handoff and were not measured again.
 
 ### Native, Compatibility (OpenGL 4.1 on Metal), Godot 4.5.1
 
@@ -222,7 +224,7 @@ Run in isolation with `--rendering-method gl_compatibility`; the project setting
 | Run | Exploring | Boss | Awakening |
 | --- | --- | --- | --- |
 | 1920 × 1080 window, first handoff, median / lowest 5 % | 74 / 60 | 75 / 63 | 75 / 44 |
-| 1920 × 1080 window, this handoff, median / lowest 5 % | 75 / 61 | 75 / 64 | 75 / 46 |
+| 1920 × 1080 window, second pass, median / lowest 5 % | 75 / 61 | 75 / 64 | 75 / 46 |
 
 The whole journey plays and every beat reads. The picture is not the same as Forward+:
 
@@ -241,7 +243,7 @@ A disposable copy of the project outside the worktree was opened with **Godot 4.
 | The same files gzipped, not served that way here | 19.8 MiB | |
 | Engine ready after navigation, files local | 0.8 s to 1.6 s | |
 
-| Median / lowest 5 % FPS | First run | First handoff | This handoff | Aim |
+| Median / lowest 5 % FPS | First run | First handoff | Second pass | Aim |
 | --- | --- | --- | --- | --- |
 | First 10 s | 74 / 41 | 75 / 35 | 75 / 67 | playable |
 | Exploring | 75 / 49 | 75 / 72 | 75 / 70 | ≥ 45 median |
@@ -249,7 +251,7 @@ A disposable copy of the project outside the worktree was opened with **Godot 4.
 | Awakening | 75 / 70 | 75 / 71 | 75 / 69 | ≥ 45 median |
 
 - The walkthrough opened as the default scene and was in control within the first seconds, with the hint and the cold lantern on screen.
-- The frame rates come from three full journeys, each played inside the page by a scratch harness that feeds the same input events as `tests/capture.gd`. All three reached the ending card, the first two in about 96 s and the third, on this build, in about 90 s with no miss. The first ran the build before the Compatibility correction was settled; the second ran the build of the first handoff, with Chrome's shader cache already warm from the first. The harness lived in the disposable copy only and is not in this repository.
+- The frame rates come from three full journeys, each played inside the page by a scratch harness that feeds the same input events as `tests/capture.gd`. All three reached the ending card, the first two in about 96 s and the third, on the second pass, in about 90 s with no miss. The first ran the build before the Compatibility correction was settled; the second ran the build of the first handoff, with Chrome's shader cache already warm from the first. The harness lived in the disposable copy only and is not in this repository.
 - Real key presses sent to the page through Chrome were checked separately, on the first handoff only: W walked Red Scarf forward and F lit the Hearth. Space, Shift and R were pressed without a check of what they did. Nobody played a whole journey in the browser by hand.
 - Sound in the browser was not checked.
 - As the harness closed the game after the ending, the console showed one engine error, "Pages in use exist at exit in PagedAllocator". No other error was seen.
@@ -273,7 +275,7 @@ All are plain `SceneTree` scripts, run from the repository root after an import.
 | Test | Result on the latest commit | What it covers |
 | --- | --- | --- |
 | `world_test.gd` | 36 checks passed, exit 0 | Scene shape, exact markers, forbidden node types, layer 1, at most 4 lights, lantern shapes; 2,800 floor rays after physics start (worst error 0.0000 m); clear widths by ray; boundaries; sightlines; a character body walking four lanes up and down; all 8 masks; dawn 1 and back to 0; scrubbing both ways; downhill order; round window last; 1,200 repeated calls with steady counts; free leaves nothing behind |
-| `journey_test.gd` | 61 checks passed, exit 0 | The whole route with real input: clean start in control, wing shadow, a cast into the sky, a click behind the camera, Hearth by click, shut crossing, camera side at the fork, both lantern orders (mouse, then F), bridge opening, wave jumped, pass dodged, a deliberate miss and quick return with lanterns lit, checkpoint restart, look back, single camera and environment at the handoff, boss at identity, retry caught, three marks, the bow, the reveal with its own fog and lens, lights in order, round window last, replay from the ending |
+| `journey_test.gd` | 65 checks passed, exit 0 | The whole route with real input: clean start in control, wing shadow, a cast into the sky, a click behind the camera, Hearth by click, shut crossing, camera side at the fork, both lantern orders (mouse, then F), bridge opening, wave jumped, pass dodged, a deliberate miss and quick return with lanterns lit, checkpoint restart, look back, single camera and environment at the handoff, boss at identity, retry caught, three marks, the bow, the reveal with its own fog and lens, lights in order, round window last, replay from the ending, and the crossing at a run: the pass comes as the hero lands from the wave, the lane is called, Shift dodges it on the deck and the Ascent checkpoint is reached. Those last four fail without the change to the low pass |
 | `handling_test.gd` | 28 checks passed, exit 0 | How Red Scarf handles, driven as a player drives it: time to full pace, time and distance to stop, a boot sounding as each sole comes down, the same step and the same turn drawn every frame, the fill light and the camera steady against the drawn hero, the leap, a leap asked for during a dodge or just before one, the dodge's length and the facing it leaves, a Shift kept through the rest and one too early dropped, the run kept through a dodge, the facing kept when a key is let go in one, a step during a cast turning the hero once the cast lets go and ending the same way with an earlier dodge as without, the body turning to a key at once, the view coming half a turn round, the same way, whenever back is held, and staying there, a side key added while turning about, leaving the look back with A or D, the low pass's shadow even against the drawn hero as it settles and as it comes, and nothing kept across a restart or a miss. Seventeen of the twenty-eight fail on the first pass |
 | `tools/playtest.gd` (existing) | 27 PASS lines, exit 0 | The original fight, unchanged |
 | `tools/lanes.gd` (existing) | `PASS 72 lane checks`, exit 0 | The original dodge lanes, unchanged |
@@ -314,7 +316,7 @@ python3 isle_world/tools/build_world.py
 - There is no pause menu, no settings and no saved progress.
 - The boss fight keeps its original handling, close camera and full-size hero, because its files are outside this folder. From the summit on Red Scarf looks larger and moves more slowly than on the walk up.
 - The owner tried the first lighter pass and found it almost there. The second was set from that one remark, from numbers and from frame strips. The owner tried it on 17 December 2026 and said only that they like how it feels. Nothing was said about its new sounds: the boots, the tick and the pat of a leap, the quieter slide.
-- The faster hero makes the bridge hazards arrive a little sooner. A hero who holds W from the gate and leaps the wave in stride is past the far end of the lanes before the wave has finished rolling, so the low pass is never armed, it never comes, and the Ascent checkpoint is not reached: R on the ascent goes back to the Bridge. This has been so since the first pass and was left alone, because it changes how the crossing is paced. Arming the pass as soon as the wave is leapt was tried in a scratch copy and brought it back, with the journey test still at 61; nobody has played that either.
+- The low pass now follows the wave closely for a hero who does not stop: see The low pass at a run. The owner asked for it but has not played it yet, so whether the two hazards sit well together is open. A hero who hugs a rail, more than about 4.3 m from the middle, is outside the marked lane and is passed without a dodge, as before.
 - Against a wall or the shut gate the hero runs on the spot, as before, and the boots now sound with the feet, 8.7 a second as at a run. A tap that moves the hero a centimetre also sounds one boot.
 - The even drawing puts the hero and the view up to one physics tick behind the physics. That was not judged by a person, and nothing was measured on a 60 Hz or a 120 Hz display.
 - The body faces a key at once and, with no key held, the way it is going. So at a run, with the run key let go, a tap of the opposite key shorter than about a tenth of a second swings the body out by up to about 120° and back while the hero brakes, where the first pass did not turn it at all. With the run key still held the two keys cancel and nothing shows. Filmed at 60 frames a second, a tap of four frames has the hero side-on within three and facing up the route again within twenty; in stills it reads as a glance to the side. And holding back, then adding A while the view comes round, shows the hero heading to the right of the screen for up to 0.4 s, until the view arrives behind it; with D it heads the right way from the start, because the view comes round to the right. Neither has been judged in motion. The first comes from the facing rule in `_process` in `explorer.gd`, which no test holds for a tap; the second from the side keys keeping their meaning through the turn, which the test does hold.
@@ -323,7 +325,7 @@ python3 isle_world/tools/build_world.py
 
 ## History
 
-Seven commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. A first transfer ZIP was packed at the fourth. This handoff is packed at the seventh and replaces it; the fifth and sixth are the two passes at lighter handling, and the seventh changes only these notes.
+Nine commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac with Claude Code. Transfer ZIPs were packed at the fourth and the seventh. This handoff is packed at the ninth and replaces both. The fifth and sixth are the two passes at lighter handling, the eighth brings the low pass to a hero who runs, and the seventh and ninth change only these notes.
 
 1. Add First Flame world and a playable walkthrough
 2. Give the First Flame world solid footing and an interface test
@@ -332,3 +334,5 @@ Seven commits on top of `b372d0a`, all inside `isle_world/`, authored on the Mac
 5. Lighten the walk up of First Flame
 6. Lighten the walk up of First Flame a little more
 7. Finish First Flame world handoff
+8. Bring the low pass to a hero who runs the crossing
+9. Finish First Flame world handoff
