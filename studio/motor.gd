@@ -172,11 +172,7 @@ func _advance_classic(dt: float, s: Dictionary, direction: Vector3, yaw: float, 
 # Use the same integrator, launch, early presses and spring as the ridge.
 func _advance_flame(dt: float, s: Dictionary, direction: Vector3, yaw: float, axis: Vector2,
 		aim: bool, jump: bool, dash: bool, grounded: bool) -> bool:
-	motion.walk_speed = s.side
-	motion.forward_speed = s.forward
-	motion.acceleration = s.accel
-	motion.braking_rate = s.brake
-	motion.focus_pace = s.aim_move
+	motion.configure(s)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	# As on the ridge, an immediately legal key press starts before the tick.
 	# A buffered request is tested again just after the cooldown expires.
@@ -208,8 +204,7 @@ func _sidestep(s: Dictionary, yaw: float, axis: Vector2, flat: Vector3) -> void:
 	var right := Basis(Vector3.UP, yaw).x
 	# Prefer the open side away from the low wall at spawn.
 	dash_side = signf(axis.x) if absf(axis.x) > .1 else (-1. if position.dot(right) >= 0 else 1.)
-	motion.begin_dodge(right * dash_side, flat, s.dodge_time, s.dodge_length,
-			s.dodge_time + s.recovery, s.carry)
+	motion.sidestep(right * dash_side, flat, s)
 	dodged.emit()
 
 func footfall(beat: int) -> void:

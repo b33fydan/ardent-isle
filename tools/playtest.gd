@@ -110,6 +110,9 @@ func run() -> void:
 	key(KEY_H)
 	check(not game.interface.visible and not game.charm.visible,"hide HUD and marker")
 	key(KEY_H)
+	if game.griffin_enabled:
+		key(KEY_TAB)
+		check(not game.shoulder_view.lock_mouse, "Tab restores free cursor aiming")
 	click(Vector2(80,80))
 	await frames(20)
 	check(game.lit==0 and game.shot==null,"a miss leaves all marks unlit")
@@ -134,6 +137,8 @@ func run() -> void:
 	check(game.lit==1 and game.pulse.visible,"wave locks casts")
 	await phase(Flight.Phase.CIRCLE)
 	check(game.wave_crossed and game.hero.position.z>.35,"missed leap pushes hero back")
+	if game.griffin_enabled:
+		check(game.quill.armor == 65 and game.quill.ammo == 4, "missed wave costs guard and blocked cast consumes no Quill")
 	key(KEY_F)
 	check(game.shot==null and not game.charm.visible,"cannot bypass a pass by casting")
 	var angle := 0.0
@@ -162,6 +167,8 @@ func run() -> void:
 	check(game.flight.hits==1 and game.lit==0 and game.hurt>0,"staying in the lane costs a mark")
 	await frames(18)
 	check(game.flight.hits==1 and game.hero.position.z>1.1,"one knockback per pass")
+	if game.griffin_enabled:
+		check(game.quill.armor == 30 and game.quill.health == 100, "one dive drains guard exactly once")
 	await replay()
 	key(KEY_F)
 	await clear_wave()
@@ -178,6 +185,8 @@ func run() -> void:
 	check(game.flight.evades==1 and game.lit==1 and game.flight.lane==line and absf(game.hero.position.x-line.x)>Flight.WIDTH,"Shift clears the committed path and preserves the mark")
 	await phase(Flight.Phase.HOVER)
 	check(game.flight.side==-1 and game.charm.visible and root.get_visible_rect().has_point(target()),"turn to opposite horizon and accept casts")
+	if game.griffin_enabled:
+		key(KEY_TAB)
 	click(target())
 	await frames(18)
 	check(game.lit==2,"first wing accepts click")

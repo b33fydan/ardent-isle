@@ -1,11 +1,8 @@
-extends RefCounted
+extends "res://quill_state.gd"
 ## Private to one High Court. No practice damage, ammunition or timers leave it.
 signal result(label: String, hurt: bool)
 
 const Motor := preload("res://studio/motor.gd")
-const CAPACITY := 6
-const RESERVE := 24
-const REFILL := 1.2
 const WINDUP := 1.45
 const NAMES := ["Sunspire", "Briar", "Cinder", "Kestrel", "Gale", "Reed", "Ash"]
 const RANKS := [3, 1, 2, 1, 2, 1, 1]
@@ -34,16 +31,10 @@ class Target:
 
 var targets: Array[Target] = []
 var impacts: Array[Dictionary] = []
-var ammo := CAPACITY
-var reserve := RESERVE
-var recharge := 0.
-var armor := 100
-var health := 100
 var pressure := false
 var attacker: Target
 var warning := 0.
 var wave := false
-var hurt := 0.
 var _rest := 0.
 var _start: Vector3
 var _side: Vector3
@@ -62,18 +53,6 @@ func reset() -> void:
 	impacts.clear()
 	for target in targets:
 		target.restore()
-
-func refill() -> void:
-	if recharge == 0. and ammo < CAPACITY:
-		recharge = REFILL
-
-func fire() -> bool:
-	if ammo <= 0 or recharge > 0:
-		return false
-	ammo -= 1
-	if ammo == 0:
-		refill()
-	return true
 
 func strike(body: StaticBody3D, point: Vector3) -> void:
 	for target in targets:
@@ -106,10 +85,7 @@ func set_pressure(enabled: bool) -> void:
 
 func _end_attack(label: String, hit: bool) -> void:
 	if hit:
-		hurt = .45
-		var absorbed := mini(armor, 35)
-		armor -= absorbed
-		health = maxi(0, health - (35 - absorbed))
+		take_hit()
 		if health <= 0:
 			label = "Drill complete    /    T to retry"
 			pressure = false
@@ -119,20 +95,11 @@ func _end_attack(label: String, hit: bool) -> void:
 	result.emit(label, hit)
 
 func tick(dt: float, motor: Motor, camera: Camera3D) -> void:
-	if recharge > 0.:
-		recharge = move_toward(recharge, 0., dt)
-		if recharge == 0.:
-			# The court supplies a fresh reserve after a full set.
-			if reserve == 0:
-				reserve = RESERVE
-			var loaded := mini(CAPACITY - ammo, reserve)
-			ammo += loaded
-			reserve -= loaded
+	advance_status(dt)
 	for i in range(impacts.size()-1,-1,-1):
 		impacts[i].age += dt
 		if impacts[i].age > .72:
 			impacts.remove_at(i)
-	hurt = move_toward(hurt, 0., dt)
 	var space := camera.get_world_3d().direct_space_state
 	var best: Target
 	var alignment := .65

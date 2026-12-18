@@ -52,6 +52,17 @@ var dodge_buffer := 0.0
 var _squash := 0.0
 var _squash_speed := 0.0
 
+func configure(settings: Dictionary = {}) -> void:
+	walk_speed = settings.get("side", WALK)
+	forward_speed = settings.get("forward", WALK + EAGER)
+	acceleration = settings.get("accel", PUSH)
+	braking_rate = settings.get("brake", PUSH * BRAKE)
+	focus_pace = settings.get("aim_move", FOCUS_PACE)
+
+func sidestep(axis: Vector3, planar: Vector3, settings: Dictionary) -> void:
+	begin_dodge(axis, planar, settings.dodge_time, settings.dodge_length,
+			settings.dodge_time + settings.recovery, settings.carry)
+
 func queue_jump(buffer := LEAP_EARLY) -> void:
 	leap_buffer = maxf(buffer, .0001) + dodge
 

@@ -32,12 +32,14 @@ func _draw() -> void:
 			_letter("The phoenix awakens", Vector2(size.x*.5,size.y-72), 28, PAPER, true)
 			_letter("R    Play again",Vector2(size.x*.5,size.y-37),17,SUN,true)
 		return
-	var x := 38.0
+	var x := 177. if world.griffin_enabled and world.setup.radar else 38.
 	for i in 3:
 		_diamond(Vector2(x+23*i,41),9,SUN if i < world.lit else DARK,PAPER)
 	var instruction := "Light the three marks"
 	var help := "WASD   Move      Click   Cast      Right click   Focus      Space   Leap      Shift   Dodge      F   Assist      B   Rain      J   Hero      H   Hide"
 	help += "      M   Movement  " + ("Light" if world.light_movement else "Classic")
+	if world.griffin_enabled:
+		help = "WASD   Move     Click   Cast     RMB   Aim     F   Assist     Space   Leap     Shift   Dodge     Q   Shoulder     X   Refill     Tab   " + ("Cursor" if world.shoulder_view.lock_mouse else "Mouse look") + "     H   HUD     F2   Studio"
 	if world.surge > 0:
 		instruction = "Space    Leap over the wave"
 	elif world.flight.phase != Flight.Phase.HOVER:
@@ -48,7 +50,7 @@ func _draw() -> void:
 		if world.flight.notice>0 and not world.flight.checked:
 			var clear_lane: bool = absf(world.hero.position.x-world.flight.lane.x)>=Flight.WIDTH
 			instruction = "Stay clear" if clear_lane else "Sidestep the dive"
-			if not clear_lane:
+			if not clear_lane and not world.griffin_enabled:
 				help = ""
 				var remaining := 1.0
 				if world.flight.phase==Flight.Phase.SWEEP:
@@ -56,7 +58,7 @@ func _draw() -> void:
 				_dodge_hint(remaining)
 		if world.flight.checked and world.flight.phase!=Flight.Phase.CIRCLE:
 			instruction = world.result if world.result_left>0 else "Find the next mark"
-	_letter(instruction,Vector2(109,48),19,PAPER)
+	_letter(instruction,Vector2(x+71,48),19,PAPER)
 	if not help.is_empty():
 		# Give the controls some contrast against the moving puddle highlights.
 		var bottom := Vector2(0,size.y)
@@ -67,14 +69,14 @@ func _draw() -> void:
 		_letter(help,Vector2(30,size.y-25),16,PAPER)
 	if world.charm.visible:
 		var mark: Vector2 = world.camera.unproject_position(world.charm.global_position)
-		var near: bool = world.using_mouse and mark.distance_to(world.cursor)<world.ASSIST
+		var near: bool = world.field.on_mark() if world.griffin_enabled else world.using_mouse and mark.distance_to(world.cursor)<world.ASSIST
 		var r := 21.0 + 2.0*sin(world.clock*4.3)
 		for i in 4:
 			var a: float = PI*.5*i + world.clock*.43
 			draw_arc(mark,r,a,a+1,14,DARK,4,true)
 			draw_arc(mark,r,a,a+1,14,PAPER if near else SUN,2,true)
 		_diamond(mark, 9, SUN, PAPER)
-	if world.using_mouse:
+	if world.using_mouse and not world.griffin_enabled:
 		for dir in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT,Vector2.DOWN]:
 			draw_line(world.cursor+dir*5,world.cursor+dir*12,DARK,4,true)
 			draw_line(world.cursor+dir*5,world.cursor+dir*12,PAPER,1.8,true)

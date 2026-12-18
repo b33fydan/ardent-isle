@@ -16,8 +16,8 @@ func run() -> void:
 	game.heading = 0.
 	game.hero.position = Vector3(0,0,3)
 	Input.action_press("ui_up")
-	step(12)
-	check(game.light_movement and is_equal_approx(game.speed.z, -7.8), "Griffin reaches full forward pace in 0.2 s")
+	step(10)
+	check(game.light_movement and is_equal_approx(game.speed.z, -6.2), "Griffin reaches the exported 6.2 m/s after ten ticks")
 	key(KEY_SHIFT)
 	key(KEY_SPACE)
 	var start_z: float = game.hero.position.z
@@ -25,7 +25,7 @@ func run() -> void:
 	check(game.hero.position.y == 0 and game.dodge > 0, "early jump waits while dodging")
 	step(1)
 	check(is_equal_approx(game.hero.position.x, 3.3) and game.dodge == 0, "dodge covers 3.3 m in 0.30 s")
-	check(is_equal_approx(start_z - game.hero.position.z, 2.34), "dodge carries the full forward run")
+	check(is_equal_approx(start_z - game.hero.position.z, 1.86), "dodge carries the full forward run")
 	check(game.hero.position.y > 0 and game.air_speed > 0, "buffered jump takes off on the last dodge tick")
 	Input.action_release("ui_up")
 	key(KEY_M)

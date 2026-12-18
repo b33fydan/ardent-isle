@@ -254,6 +254,9 @@ func run() -> void:
 	check(boss.scene_file_path == "res://clearing.tscn" and boss.transform == Transform3D.IDENTITY and boss.get_parent().get_class() == "Node", "the real boss scene runs in its own local coordinates")
 	check(count("Camera3D") == 1 and root.get_camera_3d() == boss.camera and count("WorldEnvironment") == 1 and count("CharacterBody3D") == 0, "one camera, one environment and no second player during the boss")
 	check(boss.griffin_enabled == with_griffin and boss.light_movement, "the summit keeps the hero and the light movement")
+	if with_griffin:
+		check(boss.field.is_visible_in_tree() and boss.field.status == boss.quill
+			and is_equal_approx(boss.motion.forward_speed, 6.2), "summit loads the Griffin's storm HUD and Studio run speed")
 	check(boss.hero.is_inside_tree() and boss.hero != game.hero.body and boss.hero.position == Vector3.ZERO, "the boss brings its own hero")
 	await frames(20)
 	check(boss.lit == 0 and boss.charm.visible, "the boss is ready to cast at")

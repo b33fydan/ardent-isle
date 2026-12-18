@@ -18,7 +18,7 @@ godot res://isle_world/preview/Walkthrough.tscn -- --gi --shafts --contact --rai
 
 Cast at the Hearth with **F** or a click, then light both orchard lanterns to open the bridge. Hold **W** to run, use **A/D** to steer, and hold **S** to turn back. Jump the ember wave with **Space**, then tap **Shift** to dodge the low pass. You can keep **W** held through both moves. **R** returns to the last checkpoint or retries the summit fight. **J** swaps heroes.
 
-The walk and the fight share [Light movement](isle_world/preview/handling.gd). The Griffin reaches 7.8 m/s forward in 0.20 seconds and carries forward speed through a sidestep. Press Space during a dodge to jump as it ends. On the ridge, **M** switches between Light and Classic once you’re grounded and out of a dodge. The choice lasts through retries. Movement Studio keeps its own tuning and saved profiles.
+The walk and the fight share [Light movement](isle_world/preview/handling.gd). On the approach, the Griffin reaches 7.8 m/s forward in 0.20 seconds. At the summit he uses the [Griffin Studio export](storm/griffin_flame.json) and runs at 6.2 m/s both forward and sideways. Both setups carry forward speed through a sidestep. Press Space during a dodge to jump as it ends. On the ridge, **M** switches between Light and Classic once you’re grounded and out of a dodge. The choice lasts through retries. Movement Studio keeps its own tuning and saved profiles.
 
 ### Standalone ridge encounter
 
@@ -35,6 +35,9 @@ godot
 | Left click | Cast a star |
 | Hold right click | Zoom in and slow your steps |
 | F | Cast at the active mark automatically |
+| Q | Switch the Griffin's camera shoulder |
+| Tab | Switch between Griffin mouse look and a free aiming cursor |
+| X | Refill the Crystal Quill |
 | Space | Jump the wave |
 | Shift | Dodge toward the side with more room |
 | A or D with Shift | Choose which way to dodge |
@@ -59,7 +62,11 @@ godot -- --gi --shafts --contact --rain --griffin
 godot -- --griffin
 ```
 
-Hold right-click for a closer view over the Griffin's shoulder. His near wing folds away as he raises the Crystal Quill. Click a mark or press **F** to send a star from the tip. Jump to open both wings, then use **Shift** to dodge the dive. The camera follows the phoenix through the turn. The two heroes share the same movement, jump timing and hit detection.
+When the phoenix hovers, use the mouse to line up the reticle with a gold mark. Hold right-click to tighten the view from 59 to 42 degrees. The camera rises to keep the wing marks in reach. Click when the sight turns teal or press **F** for an assisted cast. **Tab** switches to point-and-click aiming.
+
+The floating card shows Quill charges, reserve, five armor segments, health, leap readiness and dodge recovery. **X** refills early. An empty Quill refills automatically in 1.2 seconds. The radar follows the phoenix and the three gold segments above it show the marks you have lit. The timing ring prompts you to leap the ember wave and sidestep the dive. The camera widens to show the lane, then returns to your shoulder on the opposite side of the ridge.
+
+The Griffin accelerates at 40 m/s² and brakes at 52 m/s². A jump starts at 9.6 m/s. A dodge travels 3.3 m in 0.30 seconds with 0.20 seconds of recovery. Getting hit drains 35 points from armor first, then health. If health reaches zero, both refill at the next hover. The original encounter rule still applies. A dive can extinguish a mark and lighting all three wins.
 
 **J** changes heroes without losing progress. **R** keeps the selected hero and weather. **F2** suspends the fight and **F1** returns from the Studio. The encounter uses the [Studio rig](studio/griffin.gd) with [animations and lights for the ridge](ridge_griffin.gd). Hero selection in First Flame never edits a Studio profile.
 
@@ -122,7 +129,7 @@ On Windows, double-click [Movement Studio.cmd](Movement%20Studio.cmd) to start i
 - **Dodge** controls distance, duration, recovery, momentum and the input buffer. The default sidestep moves 3.3 m in 0.30 seconds with 0.20 seconds of recovery. Hold W, tap Shift and press Space during the sidestep to jump on exit. Changes to a sidestep apply to the next one.
 - **HUD** controls the floating card’s scale, side and vertical offsets, smoothing, glass opacity, idle fade and armor segmentation. Target plates and the Play radar have separate switches. Press **I** for the live guide.
 
-The Studio uses [First Flame handling](isle_world/preview/handling.gd) with camera-relative steering, the court’s collisions and a separate set of tuning values. The journey and the ridge keep their original settings.
+The Studio uses [First Flame handling](isle_world/preview/handling.gd) with camera-relative steering, the court’s collisions and a separate set of tuning values. The standalone fight and the summit share a fixed [profile snapshot](storm/griffin_flame.json). Editing the Studio profile leaves the active fight and the approach unchanged.
 
 ### Try a setup
 
