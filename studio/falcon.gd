@@ -36,7 +36,7 @@ func pose(t: float, delta: float, local_velocity: Vector3, lift: float, lean: fl
 	var walk := smoothstep(0.0, 1.6, _pace) * (1.0 - air) * (1.0 - dodge)
 	var run := smoothstep(3.6, 8.0, _pace)
 	var strafe := absf(_heading.x)
-	var rate := .96 + _pace * .222 + .35 * strafe
+	var rate := _stride_rate(strafe)
 	_phase = fposmod(_phase + delta * rate * walk, 1.0)
 	_wind = fposmod(_wind + delta * (5.0 + run), TAU)
 	var sway := sin(_phase * TAU) * walk
@@ -80,6 +80,9 @@ func pose(t: float, delta: float, local_velocity: Vector3, lift: float, lean: fl
 		_leg(tag, side, ankle, sole)
 
 		_upper_body(i, side, tag, walk, run, step, aim, air, cast, dodge, land, breath, lean)
+
+func _stride_rate(strafe: float) -> float:
+	return .96 + _pace * .222 + .35 * strafe
 
 func _upper_body(i: int, side: float, tag: String, walk: float, run: float,
 		step: float, aim: float, air: float, cast: float, dodge: float,

@@ -8,6 +8,20 @@ A little paper chicken, a red scarf, and a phoenix big enough to blot out the sk
 
 ## Play
 
+### The Griffin’s journey
+
+On Windows, double-click [First Flame - Journey.cmd](First%20Flame%20-%20Journey.cmd) to take the Griffin from the cottage to the storm on the ridge. To go straight to the phoenix, use [First Flame - Rain.cmd](First%20Flame%20-%20Rain.cmd). Both launchers look for the local Godot 4.5.1 build in `.qa/godot` and then for `godot.exe` on PATH.
+
+```sh
+godot res://isle_world/preview/Walkthrough.tscn -- --gi --shafts --contact --rain --griffin
+```
+
+Cast at the Hearth with **F** or a click, then light both orchard lanterns to open the bridge. Hold **W** to run, use **A/D** to steer, and hold **S** to turn back. Jump the ember wave with **Space**, then tap **Shift** to dodge the low pass. You can keep **W** held through both moves. **R** returns to the last checkpoint or retries the summit fight. **J** swaps heroes.
+
+The walk and the fight share [Light movement](isle_world/preview/handling.gd). The Griffin reaches 7.8 m/s forward in 0.20 seconds and carries forward speed through a sidestep. Press Space during a dodge to jump as it ends. On the ridge, **M** switches between Light and Classic once you’re grounded and out of a dodge. The choice lasts through retries. Movement Studio keeps its own tuning and saved profiles.
+
+### Standalone ridge encounter
+
 Open `project.godot` in **Godot 4.5.1** and press **F5**. The models, textures, and sounds are included. To run from a terminal with Godot on your path, use the following commands from the repository root.
 
 ```sh
@@ -30,6 +44,7 @@ godot
 | O | Toggle screen-space ambient occlusion (SSAO) |
 | B | Toggle the storm without restarting the encounter |
 | J | Switch between the Griffin and the chicken in place |
+| M | Switch between Light and Classic movement on the ridge |
 | F2 | Suspend the encounter and enter the Movement Studio |
 | H | Hide or show the interface |
 | R | Restart |
@@ -130,7 +145,7 @@ The [studio scene](studio/studio.tscn) uses a separate viewport and physics worl
 
 - **Wingbeats.** In [plumage.gd](plumage.gd), the shoulder drives the outer wing, followed by 16 individually pivoted feathers on each side. About a quarter of a second after the first rustle, a low thump lands, the camera dips, the scarf lifts, and [paper scraps scatter](downdraft.gd).
 - **Aiming.** Each mark rides a point on the chest or a wing joint. [The game](clearing.gd) projects it onto the screen when you click. A star cast within 64 logical pixels follows that point through the flap.
-- **The dive.** At the warning, [flight.gd](flight.gd) records the chicken’s position. The path stays fixed. When the talons reach the chicken’s depth, the game checks the sideways distance once. A full sidestep moves 2.85 units in 0.36 seconds, enough to clear the 1.95 units from the center to the edge of the lane.
+- **The dive.** At the warning, [flight.gd](flight.gd) records the hero’s position. The path stays fixed. When the talons reach the hero’s depth, the game checks the sideways distance once. A full sidestep moves 3.3 units in 0.30 seconds with Light movement or 2.85 units in 0.36 seconds with Classic. Both clear the 1.95 units from the center to the edge of the lane.
 
 ## Test and build
 

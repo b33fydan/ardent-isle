@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## Red Scarf on foot for the walkthrough: movement, leap, dodge and the chase camera.
+## Player on foot for the walkthrough: movement, leap, dodge and the chase camera.
 ## The world scene never refers to this. The journey script owns and places it.
 
 ## A boot touches down.
@@ -9,47 +9,19 @@ signal landed
 signal dodged
 
 const Plumage := preload("res://plumage.gd")
-## How Red Scarf handles. The walk reaches full speed in a fifth of a second
-## and stops in a seventh. The leap is a quick high hop that falls faster than
-## it rises: 1.6 m up and 0.6 s in the air. The boss scene keeps its own, older
-## numbers.
-const WALK := 6.2
-const EAGER := 1.6
-const PUSH := 40.0
-## Stopping and turning back bite this much harder than setting off. 1 for
-## no harder.
-const BRAKE := 1.3
-const LEAP := 9.6
-const RISE := 30.0
-const FALL := 36.0
-const DODGE_TIME := .3
-const STEP_LENGTH := 3.3
-const DODGE_REST := .5
-## How much of the run carries on across a dodge. At 0 a dodge stops the run.
-const CARRY := 1.0
-## A Shift pressed this long before a dodge can start still counts.
-const DODGE_EARLY := .15
+const Handling := preload("res://isle_world/preview/handling.gd")
+const Griffin := preload("res://ridge_griffin.gd")
 ## Radians a second the view turns with A and D, and when holding back.
 const TURN := 2.0
 const ABOUT := 5.5
-## Walking speed kept while holding focus.
-const FOCUS_PACE := .8
 ## Steps come quicker than the shared rig takes them, so the feet patter.
-const PATTER := 1.9
+const PATTER := Handling.PATTER
 ## After a landing or a start from rest the next boot stays quiet this long,
 ## so neither is heard twice.
 const STEP_GAP := .09
 ## Each step lifts the whole figure this far, in metres at the rig's full pace:
 ## most when the feet are furthest apart, nothing as they pass.
 const HOP := .03
-## The squash spring: how fast it rings, in radians a second, and how soon it
-## dies out, which must stay below 1. Then the kick it gets on take-off, and on
-## landing for each metre a second of fall, up to a most.
-const SPRING := 24.0
-const SPRING_DAMP := .45
-const SPRING_LEAP := 4.0
-const SPRING_LAND := .4
-const SPRING_LAND_MOST := 4.0
 ## The shared hero model stands 2.5 m to the top of its comb. On the walk up
 ## it is drawn smaller, so the village reads larger around it.
 const SIZE := .76
@@ -73,9 +45,12 @@ const GAZE_LENS := 37.0
 const GAZE_SEAT := Vector3(1.15, 2.41, 5.81)
 ## How much of a leap's height the camera rises with. The less it follows,
 ## the higher the leap shows on screen.
-const LEAP_FOLLOW := .56
+const LEAP_FOLLOW := Handling.LEAP_FOLLOW
 
-var body: Node3D = preload("res://art/hero.glb").instantiate()
+var body := Node3D.new()
+var chicken: Node3D = preload("res://art/hero.glb").instantiate()
+var griffin: Griffin
+var griffin_enabled := false
 var rig: Plumage
 var camera := Camera3D.new()
 var clock := 0.0
@@ -101,8 +76,11 @@ var drawn_steer := 0.0
 var cast := 0.0
 var gust := 0.0
 var hurt := 0.0
-var dodge := 0.0
-var cooldown := 0.0
+var motion := Handling.new()
+var dodge: float:
+	get: return motion.dodge
+var cooldown: float:
+	get: return motion.cooldown
 var lean := 0.0
 var shake := 0.0
 var focus := false
@@ -115,11 +93,9 @@ var route_lock := false
 ## Which way a bare Shift should go along world X when a lane is marked.
 var dodge_bias := 0.0
 var pace := 0.0
-var _dash := Vector3.ZERO
 var _planar := Vector3.ZERO
 var _ground := 0.0
 var _floor_y := 0.0
-var _leap_buffer := 0.0
 var _face_goal := PI - .56
 var _face_hold := 0.0
 var _pitch := TILT
@@ -142,19 +118,12 @@ var _turning := false
 var _turn_goal := 0.0
 var _swing := 0.0
 var _airborne := false
-## Squash, positive, and stretch, negative, on a small spring.
-var _squash := 0.0
-var _squash_speed := 0.0
 ## Movement runs on physics ticks and frames are drawn between them. These hold
 ## where the hero stood, how high and which way the view faced one tick ago.
 var _was_at := Vector3.ZERO
 var _was_lift := 0.0
 var _was_steer := 0.0
 var _drawn_lift := 0.0
-## How much longer a Shift that came too soon is kept.
-var _dodge_buffer := 0.0
-## The part of the run that carries on across a dodge.
-var _keep := Vector3.ZERO
 ## Where the keys point, in the world. The body faces it at once.
 var _wish := Vector3.ZERO
 ## A dodge has been made and no key has been held since it ended. What is left
@@ -177,7 +146,9 @@ func _ready() -> void:
 	body.scale = Vector3.ONE * SIZE
 	add_child(body)
 	var nobody := Node3D.new()
-	rig = Plumage.new(nobody, body)
+	body.add_child(chicken)
+	rig = Plumage.new(nobody, chicken)
+	set_griffin(get_tree().get_meta("first_flame_griffin", "--griffin" in OS.get_cmdline_user_args()))
 	nobody.free()
 	body.rotation.y = _face_goal
 	camera.top_level = true
@@ -188,6 +159,16 @@ func _ready() -> void:
 	_probe.radius = .24
 	_floor_y = position.y
 	_ground = position.y
+
+
+func set_griffin(enabled: bool) -> void:
+	griffin_enabled = enabled
+	if enabled and not griffin:
+		griffin = Griffin.new()
+		body.add_child(griffin)
+	if griffin:
+		griffin.visible = enabled
+	chicken.visible = not enabled
 
 
 func movement() -> Vector2:
@@ -203,17 +184,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match key.keycode:
 		KEY_SPACE:
-			# Kept through a dodge that is under way, then a moment more.
-			_leap_buffer = .14 + dodge
+			motion.queue_jump()
 		KEY_SHIFT:
-			_dodge_buffer = DODGE_EARLY
+			motion.dodge_buffer = Handling.DODGE_EARLY
 			sidestep()
 
 
 func sidestep() -> void:
 	if frozen or cooldown > 0 or hurt > 0 or not is_on_floor():
 		return
-	_dodge_buffer = 0.0
 	var right := Basis(Vector3.UP, steer).x
 	var axis := movement().x
 	if absf(axis) < .1:
@@ -221,16 +200,8 @@ func sidestep() -> void:
 		if away == 0.0:
 			away = -1.0 if global_position.x > 0 else 1.0
 		axis = away * (signf(right.x) if absf(right.x) > .2 else 1.0)
-	_dash = right * signf(axis)
 	lean = signf(axis)
-	cooldown = DODGE_REST
-	dodge = DODGE_TIME
-	# A Space already waiting is kept through the dodge, as one pressed during
-	# it is.
-	if _leap_buffer > 0:
-		_leap_buffer += DODGE_TIME
-	# Only the part of the run along the dodge is replaced.
-	_keep = (_planar - _dash * _dash.dot(_planar)) * CARRY
+	motion.begin_dodge(right * lean, _planar)
 	_coasting = true
 	dodged.emit()
 
@@ -238,7 +209,7 @@ func sidestep() -> void:
 ## Knocked off balance by a miss.
 func knock(push: Vector3) -> void:
 	hurt = .55
-	dodge = 0.0
+	motion = Handling.new()
 	_planar = Vector3(push.x, 0, push.z)
 	velocity.y = push.y
 	shake = .16
@@ -252,8 +223,7 @@ func place(at: Vector3, heading: float = 0.0) -> void:
 	look = 0.0
 	gaze = 0.0
 	hurt = 0.0
-	dodge = 0.0
-	cooldown = 0.0
+	motion = Handling.new()
 	lift = 0.0
 	_ground = at.y
 	_floor_y = at.y
@@ -263,19 +233,15 @@ func place(at: Vector3, heading: float = 0.0) -> void:
 	_shoulder = 1.0
 	_face_goal = heading + PI - .56
 	body.rotation.y = _face_goal
-	_leap_buffer = 0.0
-	_dodge_buffer = 0.0
-	_dash = Vector3.ZERO
-	_keep = Vector3.ZERO
 	_wish = Vector3.ZERO
+	_face_hold = 0.
+	_resting = true
 	_coasting = false
 	_turning = false
 	_carried = false
 	_back_held = 0.0
 	_swing = 0.0
 	_airborne = false
-	_squash = 0.0
-	_squash_speed = 0.0
 	body.scale = Vector3.ONE * SIZE
 	body.position = Vector3.ZERO
 	_was_at = at
@@ -304,15 +270,10 @@ func face_point(at: Vector3, hold: float = .35) -> void:
 	_face_hold = hold
 
 
-func horn() -> Vector3:
+func cast_origin() -> Vector3:
+	if griffin_enabled:
+		return griffin.tip()
 	return (rig.clothes.Horn as Node3D).to_global(Vector3(.145, .414, .932))
-
-
-## Count a timer down. The last sliver counts as nothing: eighteen sixtieths
-## do not quite add up to .3, which left one still tick at the end of a dodge.
-func _spend(left: float, delta: float) -> float:
-	left -= delta
-	return left if left > 1e-6 else 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -321,11 +282,9 @@ func _physics_process(delta: float) -> void:
 	_was_steer = steer
 	if staged:
 		return
-	cooldown = _spend(cooldown, delta)
-	hurt = _spend(hurt, delta)
-	_leap_buffer = maxf(_leap_buffer - delta, 0)
-	_dodge_buffer = maxf(_dodge_buffer - delta, 0)
-	if _dodge_buffer > 0:
+	motion.tick(delta)
+	hurt = Handling.spend(hurt, delta)
+	if motion.dodge_buffer > 0:
 		sidestep()
 	var move := Vector2.ZERO if frozen or hurt > 0 else movement()
 	# Holding back turns Red Scarf round. The camera swings in behind while the
@@ -370,41 +329,22 @@ func _physics_process(delta: float) -> void:
 		# right of the view as it will be once it has come round.
 		wish = (_carry.z * move.y - _carry.x * move.x).limit_length()
 	_wish = wish
-	var speed := (WALK + EAGER * clampf(-wish.z, 0, 1)) * lerpf(1.0, FOCUS_PACE, aim_zoom)
-	var goal := wish * speed
-	if dodge > 0:
-		var left := dodge / DODGE_TIME
-		dodge = _spend(dodge, delta)
-		var after := dodge / DODGE_TIME
-		# The run carries on across the dodge, and a key held along it takes
-		# over as the dodge slows, so the hero comes out of it at a walk.
-		_keep = _keep.move_toward((goal - _dash * _dash.dot(goal)) * CARRY, delta * PUSH)
-		var along := maxf(STEP_LENGTH * (left * left - after * after) / delta, _dash.dot(goal) * CARRY)
-		_planar = _dash * along + _keep
-	else:
-		_dash = Vector3.ZERO
-		# Only the player's own stop and turn back bite harder. A knock and a
-		# hero held still for a scene slow down as they always did.
-		var braking := not frozen and hurt <= 0 and (goal == Vector3.ZERO or _planar.dot(goal) < 0)
-		_planar = _planar.move_toward(goal, delta * PUSH * (BRAKE if braking else 1.0))
+	_planar = motion.move(delta, _planar, wish, -wish.z, aim_zoom, not frozen and hurt <= 0)
 	velocity.x = _planar.x
 	velocity.z = _planar.z
 	if is_on_floor():
 		_ground = global_position.y
-		if _leap_buffer > 0 and hurt <= 0 and dodge <= 0 and not frozen:
-			_leap_buffer = 0
-			velocity.y = LEAP
-			# A leap straight off a landing still shows its stretch.
-			_squash_speed = minf(_squash_speed, 0.0) - SPRING_LEAP
+		if motion.takeoff(true, hurt <= 0 and not frozen):
+			velocity.y = Handling.LEAP
 			leapt.emit()
 		elif velocity.y < 0:
 			velocity.y = 0
 	else:
-		velocity.y -= (RISE if velocity.y > 0 else FALL) * delta
+		velocity.y = Handling.fall(velocity.y, delta)
 	var falling := -velocity.y
 	move_and_slide()
 	if is_on_floor() and _airborne and falling > 3.0:
-		_squash_speed = maxf(_squash_speed, 0.0) + minf(falling * SPRING_LAND, SPRING_LAND_MOST)
+		motion.touch_down(falling)
 		if hurt <= 0:
 			# The clock moves once a frame, after the ticks: stamp the frame to come.
 			_arrived = clock + delta
@@ -443,21 +383,23 @@ func _process(delta: float) -> void:
 	var toward := _wish if keyed else _planar
 	# A key held once the dodge is over ends the coasting, even while a cast
 	# or the look back is holding the facing.
-	if keyed and dodge <= 0 and _dash == Vector3.ZERO:
+	if keyed and dodge <= 0 and motion.dash == Vector3.ZERO:
 		_coasting = false
-	if _face_hold <= 0 and (keyed or (pace > .5 and not _coasting)) and dodge <= 0 and _dash == Vector3.ZERO and hurt <= 0:
+	if _face_hold <= 0 and (keyed or (pace > .5 and not _coasting)) and dodge <= 0 and motion.dash == Vector3.ZERO and hurt <= 0:
 		var local := Basis(Vector3.UP, steer).inverse() * toward
-		_face_goal = atan2(toward.x, toward.z) - .56 * clampf(-local.z / toward.length(), 0, 1)
+		var angle := .12 if griffin_enabled else .56
+		_face_goal = atan2(toward.x, toward.z) - angle * clampf(-local.z / toward.length(), 0, 1)
 	body.rotation.y = lerp_angle(body.rotation.y, _face_goal, 1 - exp(-delta * 15))
-	var tilt := lean * sin(PI * dodge / DODGE_TIME)
+	var tilt := lean * sin(PI * dodge / Handling.DODGE_TIME)
 	var gait := minf(pace / 6.6 + absf(tilt), 1.1)
-	# The stride is stepped backward: that way round each foot lifts as it
-	# swings forward and is down as it pushes back.
-	rig.run(clock, -delta * PATTER, gait, _drawn_lift, cast, gust, tilt, hurt * 2)
-	# A foot sounds as each sole comes down to the ground, which is where the
-	# stride passes a whole half turn, and at once on a start from rest, so the
-	# ear hears the steps the eye sees.
-	var beat := floori(rig.stride / PI)
+	var beat: int
+	if griffin_enabled:
+		griffin.animate(clock, delta, _planar, _drawn_lift, aim_zoom, tilt, cast, gust, hurt*2)
+		beat = griffin.foot_beat()
+	else:
+		# Run the original chicken rig backwards so the planted foot pushes back.
+		rig.run(clock, -delta * PATTER, gait, _drawn_lift, cast, gust, tilt, hurt * 2)
+		beat = floori(rig.stride / PI)
 	var afoot := pace > .25 and is_on_floor() and hurt <= 0 and dodge <= 0
 	if afoot and clock - _arrived >= STEP_GAP and (beat != _beat or (_resting and clock - _patted >= STEP_GAP)):
 		if _resting:
@@ -467,20 +409,10 @@ func _process(delta: float) -> void:
 	_beat = beat
 	if is_on_floor():
 		_resting = pace <= .25
-	# A stretch as the feet leave the ground and a squash as they land. The
-	# spring is stepped exactly, so it reads the same at any frame rate.
-	var decay := SPRING_DAMP * SPRING
-	var ring := SPRING * sqrt(1.0 - SPRING_DAMP * SPRING_DAMP)
-	var fade := exp(-decay * delta)
-	var turn := Vector2.from_angle(ring * delta)
-	var was := _squash
-	_squash = fade * (was * turn.x + (_squash_speed + decay * was) / ring * turn.y)
-	_squash_speed = fade * (_squash_speed * turn.x - (SPRING * SPRING * was + decay * _squash_speed) / ring * turn.y)
-	var press := clampf(_squash, -.2, .2)
-	body.scale = SIZE * Vector3(1 + .55 * press, 1 - press, 1 + .55 * press)
+	body.scale = SIZE * motion.spring(delta)
 	# Each step lifts the whole figure a little, in time with the rig's own bounce.
 	# Off the ground it stands down, so a leap keeps its arc.
-	var hop := HOP * gait * absf(sin(rig.stride)) * maxf(0.0, 1.0 - 4.0 * _drawn_lift)
+	var hop := 0.0 if griffin_enabled else HOP * gait * absf(sin(rig.stride)) * maxf(0.0, 1.0 - 4.0 * _drawn_lift)
 	body.position = drawn_at - global_position + Vector3.UP * hop
 	if not staged:
 		_frame(delta)

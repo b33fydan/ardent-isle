@@ -142,6 +142,7 @@ func run() -> void:
 		key(KEY_SHIFT)
 		await wait_for(func() -> bool: return boss.flight.checked, 400)
 	await wait_for(func() -> bool: return boss.bow > .95, 600)
+	var hits: int = boss.flight.hits
 	await snap("17_boss_bow")
 	report("boss")
 	await wait_for(func() -> bool: return game.act == 2 and game.awakening != null and game.awakening.clock > 1.3, 600)
@@ -151,8 +152,8 @@ func run() -> void:
 	await wait_for(func() -> bool: return game.awakening.done and game.hud.card > .95, 1500)
 	await snap("20_vista_dawn_1")
 	report("awakening")
-	print("misses ", game.misses, ", boss hits ", boss.flight.hits if is_instance_valid(boss) else -1)
+	print("misses ", game.misses, ", boss hits ", hits)
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-	for i in 6:
-		OS.delay_msec(50)
-		await process_frame
+	# Let this coroutine and its captured Nodes go before the quit timer fires.
+	# The Windows mixer also needs real time when test frames are accelerated.
+	OS.delay_msec(170)

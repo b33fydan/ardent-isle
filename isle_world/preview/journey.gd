@@ -61,6 +61,8 @@ var _shot_time := 0.0
 var _shot_origin := Vector3.ZERO
 var _shot_end := Vector3.ZERO
 var _trail: Array[MeshInstance3D] = []
+var _teal := Sparks.glow(Color("#50efff"), 2.35)
+var _gold := Sparks.glow(Color("#ffcd42"), 3.2)
 var _lanterns: Array[Vector3] = []
 var _gate: CollisionShape3D
 var _veil: ColorRect
@@ -126,7 +128,7 @@ func _begin() -> void:
 	for title in LANTERNS:
 		_lanterns.append(_marker(title))
 	hero = Explorer.new()
-	hero.name = "RedScarf"
+	hero.name = "Explorer"
 	explore.add_child(hero)
 	hero.look = 2.7
 	hero.place(_marker("Spawn"))
@@ -211,6 +213,8 @@ func _fade(to: float, seconds: float, tint: Variant = null) -> Signal:
 
 
 func _sound(stream: AudioStream, db: float, pitch: float = 1.0) -> void:
+	if _leaving:
+		return
 	var voice := AudioStreamPlayer.new()
 	voice.stream = stream
 	voice.volume_db = db
@@ -383,8 +387,8 @@ func _clearance(ahead: Array[Vector3], side: float) -> float:
 	var seat := Explorer.SEAT
 	var size := Explorer.SIZE
 	var body := atan2(-seat.x * side, seat.z)
-	var horn := atan2(Explorer.HORN_REACH * size, seat.z)
-	var neck := atan2(Explorer.NECK_REACH * size, seat.z)
+	var horn := atan2((2.25 if hero.griffin_enabled else Explorer.HORN_REACH) * size, seat.z)
+	var neck := atan2((1.2 if hero.griffin_enabled else Explorer.NECK_REACH) * size, seat.z)
 	var silk := atan2(Explorer.SILK_REACH * size, seat.z)
 	# The mark drawn round a lantern needs room of its own above the shape.
 	var head_top := atan2(Explorer.COMB * size - seat.y, seat.z) + .03
@@ -438,6 +442,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					restart_from_checkpoint()
 				else:
 					replay()
+			KEY_J:
+				if act == Act.EXPLORE:
+					hero.set_griffin(not hero.griffin_enabled)
+					get_tree().set_meta("first_flame_griffin", hero.griffin_enabled)
 			KEY_H:
 				hud.visible = not hud.visible
 			KEY_ESCAPE:
@@ -468,7 +476,7 @@ func _launch(point: Vector2, assisted: bool) -> void:
 			best = score
 			pick = i
 	shot_target = pick
-	_shot_origin = hero.horn()
+	_shot_origin = hero.cast_origin()
 	if pick >= 0:
 		_shot_end = _lanterns[pick]
 	elif assisted:
@@ -476,7 +484,10 @@ func _launch(point: Vector2, assisted: bool) -> void:
 	else:
 		_shot_end = eye.project_position(point, 12.0)
 	hero.face_point(_shot_end)
-	shot = Sparks.chip(Color("#fff1a4"), 5.6)
+	var ink := Color("#99ffff") if hero.griffin_enabled else Color("#fff1a4")
+	for star in _trail:
+		star.material_override = _teal if hero.griffin_enabled else _gold
+	shot = Sparks.chip(ink, 5.6)
 	shot.position = _shot_origin
 	shot.scale = Vector3(.135, .135, .38)
 	explore.add_child(shot)
@@ -485,7 +496,7 @@ func _launch(point: Vector2, assisted: bool) -> void:
 	hero.cast = 1.0
 	hero.shake = .031
 	_sound(SPARK, -6)
-	_burst(_shot_origin, 10, Color("#ffc258"), .4)
+	_burst(_shot_origin, 10, ink if hero.griffin_enabled else Color("#ffc258"), .4)
 
 
 func _fly_shot(delta: float) -> void:
@@ -630,6 +641,7 @@ func _enter_summit() -> void:
 func _enter_awakening() -> void:
 	_busy = true
 	await _fade(1.0, .55, Color("#ffe9b8"))
+	summit.remember_choices()
 	remove_child(summit)
 	summit.queue_free()
 	summit = null
@@ -638,7 +650,8 @@ func _enter_awakening() -> void:
 	add_child(explore)
 	move_child(explore, 0)
 	cues.finish()
-	# Red Scarf stands under the last arch, looking down at the dark village.
+	hero.set_griffin(get_tree().get_meta("first_flame_griffin", hero.griffin_enabled))
+	# The player stands under the last arch, looking down at the dark village.
 	hero.stage_at(Vector3(-1.7, 10.32, -171.6), .22)
 	awakening = Awakening.new()
 	awakening.name = "Awakening"
@@ -681,6 +694,8 @@ func _leave() -> void:
 	_leaving = true
 	set_process(false)
 	set_process_unhandled_input(false)
+	# No new footsteps or hazard cues once the mixer starts shutting down.
+	explore.process_mode = Node.PROCESS_MODE_DISABLED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for voice in _audio.get_children():
 		(voice as AudioStreamPlayer).stop()

@@ -33,6 +33,17 @@ const CRY := preload("res://audio/cry.wav")
 const RUSH := preload("res://audio/rush.wav")
 const TUMBLE := preload("res://audio/tumble.wav")
 const SLIDE := preload("res://audio/slide.wav")
+const Handling := preload("res://isle_world/preview/handling.gd")
+# M can compare the original ridge timing without changing heroes or restarting.
+var motion := Handling.new()
+var light_movement := true
+var _want_light := true
+var _previous_position := Vector3.ZERO
+var _drawn := Vector3.ZERO
+var _step_beat := 0
+var _last_pat := -1.
+var _resting := true
+var _wave_push := 0.
 const DODGE_TIME := .36
 const STEP_LENGTH := 2.85
 var flight := Flight.new()
@@ -40,8 +51,12 @@ var air := Air.new()
 var gust := 0.0
 var impact_age := 10.0
 var force := 0.0
-var dodge := 0.0
-var cooldown := 0.0
+var dodge: float:
+	get: return motion.dodge
+	set(value): motion.dodge = value
+var cooldown: float:
+	get: return motion.cooldown
+	set(value): motion.cooldown = value
 var dash_axis := Vector3.ZERO
 var shift_down := false
 var lean := 0.0
@@ -120,6 +135,8 @@ func _ready() -> void:
 	add_child(contact)
 	contact.setup(ridge, rig.clothes.BootL, rig.clothes.BootR)
 	var args := OS.get_cmdline_user_args()
+	light_movement = get_tree().get_meta("first_flame_light", true)
+	_want_light = light_movement
 	set_griffin(get_tree().get_meta("first_flame_griffin","--griffin" in args and "--studio" not in args))
 	griffin_view = float(griffin_enabled)
 	set_rain(get_tree().get_meta("first_flame_rain", "--rain" in OS.get_cmdline_user_args()))
@@ -231,8 +248,13 @@ func _movement() -> Vector2:
 	move.y += int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
 	return move.limit_length()
 
+func _request_dodge() -> void:
+	if light_movement and hurt <= 0:
+		motion.dodge_buffer = Handling.DODGE_EARLY
+	_sidestep()
+
 func _sidestep() -> void:
-	if cooldown>0 or hurt>0 or hero.position.y>.04:
+	if cooldown>0 or hurt>0 or hero.position.y > (0. if light_movement else .04):
 		return
 	var axis := _movement().x
 	var right := Basis(Vector3.UP,heading).x
@@ -244,25 +266,73 @@ func _sidestep() -> void:
 		axis = -1 if hero.position.dot(right)>0 else 1
 	dash_axis = right*signf(axis)
 	lean = signf(axis)
-	cooldown = .68
-	dodge = DODGE_TIME
-	speed = Vector3.ZERO
-	_sound(SLIDE,-6)
+	if light_movement:
+		motion.begin_dodge(dash_axis,speed)
+		_sound(SLIDE,-7.5,1.1)
+	else:
+		cooldown = .68
+		dodge = DODGE_TIME
+		speed = Vector3.ZERO
+		_sound(SLIDE,-6)
 	sparks.burst(hero.position+Vector3.UP*.16,16,Color("#ffc163"),.68)
 
 func _physics_process(delta: float) -> void:
+	_previous_position = hero.position
+	if _want_light != light_movement and dodge <= 0 and hero.position.y == 0:
+		light_movement = _want_light
+		motion.dodge_buffer = 0.
+		motion.leap_buffer = 0.
+		_wave_push = 0.
 	var move := _movement()
 	var shift := Input.is_key_pressed(KEY_SHIFT)
 	if shift and not shift_down:
-		_sidestep()
+		_request_dodge()
 	shift_down = shift
 	var walk := Basis(Vector3.UP,heading)*Vector3(move.x,0,move.y)
 	if flight.phase in [Flight.Phase.LOCK,Flight.Phase.SWEEP] and not flight.checked:
 		# Keep forward parallel to the ground markings during the camera turn.
 		walk = Vector3(move.x,0,move.y)*flight.side
+	hurt = Handling.spend(hurt,delta)
+	if light_movement:
+		_advance_light(delta,walk,-move.y)
+	else:
+		_advance_classic(delta,walk)
+	hero.position.x = clampf(hero.position.x,-4.25,4.25)
+	hero.position.z = clampf(hero.position.z,-1.92,3.0)
+
+func _advance_light(delta: float, walk: Vector3, forward: float) -> void:
+	motion.tick(delta)
+	if motion.dodge_buffer > 0:
+		_sidestep()
+	# On both passes, forward is toward the phoenix, not world -Z.
+	if hurt > 0:
+		speed = speed.move_toward(Vector3.ZERO,delta*22.)
+	else:
+		speed = motion.move(delta,speed,walk,forward,aim_zoom,true)
+	hero.position += speed*delta
+	# The ember knockback is an external impulse, independent of the faster brakes.
+	_wave_push = move_toward(_wave_push,0.,delta*22.)
+	hero.position.z += _wave_push*delta
+	var grounded := hero.position.y == 0
+	if motion.takeoff(grounded,hurt <= 0):
+		air_speed = Handling.LEAP
+		if clock - _last_pat > .045:
+			_sound(STEP,-17,1.6)
+		_sound(WING,-17.5,2.55)
+	elif not grounded or air_speed > 0:
+		air_speed = Handling.fall(air_speed,delta)
+	hero.position.y = maxf(0.,hero.position.y+air_speed*delta)
+	if hero.position.y == 0:
+		if not grounded and air_speed < -3.:
+			motion.touch_down(-air_speed)
+			if hurt <= 0:
+				_last_pat = clock
+				_sound(STEP,-16,1.2)
+		air_speed = 0.
+
+func _advance_classic(delta: float, walk: Vector3) -> void:
 	var desired := walk*lerpf(4.1,2.4,aim_zoom)
 	cooldown = maxf(cooldown-delta,0)
-	hurt = maxf(hurt-delta,0)
 	if dodge>0:
 		var before := dodge/DODGE_TIME
 		dodge = maxf(0,dodge-delta)
@@ -271,8 +341,6 @@ func _physics_process(delta: float) -> void:
 	else:
 		speed = speed.move_toward(desired if hurt<=0 else Vector3.ZERO,delta*22)
 		hero.position += speed*delta
-	hero.position.x = clampf(hero.position.x,-4.25,4.25)
-	hero.position.z = clampf(hero.position.z,-1.92,3.0)
 	air_speed -= 17.0*delta
 	hero.position.y = maxf(0,hero.position.y+air_speed*delta)
 	if hero.position.y == 0:
@@ -282,7 +350,10 @@ func _process(delta: float) -> void:
 	delta = minf(.06,delta)
 	clock += delta
 	result_left = maxf(0,result_left-delta)
-	if speed.length()>.25 and hero.position.y==0 and hurt<=0:
+	# The camera, rig and its light follow the interpolated pose. Hits and
+	# boundary checks always use the current physics position.
+	_drawn = _previous_position.lerp(hero.position,Engine.get_physics_interpolation_fraction()) if light_movement else hero.position
+	if not light_movement and speed.length()>.25 and hero.position.y==0 and hurt<=0:
 		step_clock -= delta*speed.length()
 		if step_clock<=0:
 			_sound(STEP,-14,randf_range(.9,1.15))
@@ -305,13 +376,27 @@ func _process(delta: float) -> void:
 	interface.queue_redraw()
 
 func _pose_hero(delta: float) -> void:
-	var tilt := lean*sin(PI*dodge/DODGE_TIME)
+	var tilt := lean*sin(PI*dodge/(Handling.DODGE_TIME if light_movement else DODGE_TIME))
+	var beat: int
 	if griffin_enabled:
 		hero.rotation.y = heading + 2.69 + .1*aim_zoom
-		griffin.animate(clock,delta,speed,hero.position.y,aim_zoom,tilt,cast,gust,hurt*2)
+		griffin.animate(clock,delta,speed,_drawn.y,aim_zoom,tilt,cast,gust,hurt*2)
+		beat = griffin.foot_beat()
 	else:
 		hero.rotation.y = heading + 2.58 + .046*speed.z - .047*speed.x
-		rig.run(clock,delta,minf(speed.length()/4+absf(tilt),1),hero.position.y,cast,gust,tilt,hurt*2)
+		var gait := minf(speed.length()/6.6+absf(tilt),1.1) if light_movement else minf(speed.length()/4+absf(tilt),1.)
+		rig.run(clock,-delta*Handling.PATTER if light_movement else delta,gait,_drawn.y,cast,gust,tilt,hurt*2)
+		beat = floori(rig.stride/PI)
+	var model: Node3D = griffin if griffin_enabled else chicken
+	model.position = hero.basis.inverse() * (_drawn-hero.position)
+	model.scale = motion.spring(delta) if light_movement else Vector3.ONE
+	if light_movement and delta>0:
+		var walking := speed.length()>.25 and hero.position.y==0 and hurt<=0 and dodge<=0
+		if walking and (beat != _step_beat or _resting) and clock-_last_pat >= .09:
+			_sound(STEP,randf_range(-18,-16),randf_range(1.12,1.44))
+			_last_pat = clock
+		_resting = not walking
+		_step_beat = beat
 
 func _flight(delta: float) -> void:
 	var old := flight.phase
@@ -346,7 +431,7 @@ func _flight(delta: float) -> void:
 	backlight.position = bird.position - bird.basis.z*4.3 + Vector3.UP*1.2
 	var facing_camera := (camera.position-bird.position).normalized().dot(bird.basis.z)
 	backlight.light_energy = lerpf(3.7,22.0,smoothstep(-.64,.75,facing_camera))*(1-.63*flight.near_pass)
-	fill.position = hero.position + Basis(Vector3.UP,heading)*Vector3(1,3.4,2)
+	fill.position = _drawn + Basis(Vector3.UP,heading)*Vector3(1,3.4,2)
 	sparks.drift(clock,gust,bird.position,camera.position)
 
 func _push_air(strength: float) -> void:
@@ -378,7 +463,8 @@ func _cross() -> void:
 		result = "Caught!    A mark went dark" if lit>0 else "Caught!    Dodge to the side"
 		lit = maxi(0,lit-1)
 		hurt = .53
-		dodge = 0
+		motion = Handling.new()
+		_wave_push = 0.
 		shake = .16
 		speed = Vector3(-signf(hero.position.x)*1.4,0,flight.side*9.5)
 		air_speed = 3.35
@@ -386,7 +472,7 @@ func _cross() -> void:
 		_sound(TUMBLE,-3)
 
 func _frame(delta: float) -> void:
-	var follow := Vector3(hero.position.x,0,hero.position.z)
+	var follow := Vector3(_drawn.x,0,_drawn.z)
 	var offset := bird.position-follow
 	var wide := flight.wide
 	var yaw := lerpf(.39,.31,wide)-atan2(offset.x,-offset.z)
@@ -407,12 +493,12 @@ func _frame(delta: float) -> void:
 	var track := clampf((offset.length()-12.5)*.013,-.05,.055)
 	var close := flight.near_pass
 	camera.fov = 51.0-aim_zoom*8.0+bow*4.0+wide*10+close*9+gust*1.1
-	camera.position = follow+base*Vector3(1.49-aim_zoom*.04-.32*wide-.44*close,1.41+hero.position.y*.62+aim_zoom*.44+wide*.92,4.91-aim_zoom*.55+wide*1.85+close*2.25)
+	camera.position = follow+base*Vector3(1.49-aim_zoom*.04-.32*wide-.44*close,1.41+_drawn.y*(Handling.LEAP_FOLLOW if light_movement else .62)+aim_zoom*.44+wide*.92,4.91-aim_zoom*.55+wide*1.85+close*2.25)
 	# Pull back to keep the outer primaries in frame on a jump. Focus tightens
 	# over the casting shoulder while the dive keeps the original lane camera.
 	griffin_view = lerpf(griffin_view,float(griffin_enabled),1.-exp(-delta*10.))
 	var shoulder := griffin_view*(1.-wide)
-	var spread := smoothstep(0.,.78,hero.position.y)*(1.-aim_zoom)
+	var spread := smoothstep(0.,.78,_drawn.y)*(1.-aim_zoom)
 	camera.position += base*Vector3(.18-.23*aim_zoom,.15-.47*aim_zoom,.40-.8*aim_zoom+spread*.6)*shoulder
 	camera.fov += shoulder*(spread*4.-aim_zoom*1.5)
 	var rumble := .043*force*sin(impact_age*48)
@@ -469,12 +555,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				_launch(camera.unproject_position(charm.global_position))
 			KEY_SHIFT:
-				_sidestep()
+				shift_down = true
+				_request_dodge()
+			KEY_M:
+				_want_light = not _want_light
+				get_tree().set_meta("first_flame_light",_want_light)
 			KEY_SPACE:
-				if hero.position.y == 0 and hurt<=0 and dodge<=0:
+				if light_movement and hurt<=0:
+					motion.queue_jump()
+				elif hero.position.y == 0 and hurt<=0 and dodge<=0:
 					air_speed = 6.65
 					_sound(WING,-16,2.25)
 			KEY_R:
+				stop_audio()
 				get_tree().set_meta("first_flame_rain",rain_enabled)
 				get_tree().set_meta("first_flame_griffin",griffin_enabled)
 				get_tree().reload_current_scene()
@@ -560,7 +653,10 @@ func _wave(delta: float) -> void:
 	if not wave_crossed and z >= hero.position.z*flight.side:
 		wave_crossed = true
 		if hero.position.y < .32:
-			speed.z = 6*flight.side
+			if light_movement:
+				_wave_push = 6*flight.side
+			else:
+				speed.z = 6*flight.side
 			shake = .09
 			sparks.burst(hero.position+Vector3.UP*.36,14,Color("#ff941f"),.82)
 	if z > 4.0:
@@ -645,8 +741,11 @@ func _leave() -> void:
 	set_physics_process(false)
 	set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	stop_audio()
+	await get_tree().create_timer(.1).timeout
+	get_tree().quit()
+
+func stop_audio() -> void:
 	for child in get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.stop()
-	await get_tree().create_timer(.1).timeout
-	get_tree().quit()

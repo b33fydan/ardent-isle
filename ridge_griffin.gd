@@ -31,6 +31,14 @@ func _ready() -> void:
 	glow.light_bake_mode = Light3D.BAKE_DISABLED
 	quill.add_child(glow)
 
+# The Mac run tops out at 8.65 footfalls/s. Sound the talons when each
+# alternating stance begins, without changing the Studio's tunable gait.
+func _stride_rate(strafe: float) -> float:
+	return minf(4.325, super._stride_rate(strafe) + .21 * _pace)
+
+func foot_beat() -> int:
+	return floori(_phase * 2.)
+
 func tip() -> Vector3:
 	return quill.to_global(TIP)
 

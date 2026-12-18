@@ -37,6 +37,7 @@ func _draw() -> void:
 		_diamond(Vector2(x+23*i,41),9,SUN if i < world.lit else DARK,PAPER)
 	var instruction := "Light the three marks"
 	var help := "WASD   Move      Click   Cast      Right click   Focus      Space   Leap      Shift   Dodge      F   Assist      B   Rain      J   Hero      H   Hide"
+	help += "      M   Movement  " + ("Light" if world.light_movement else "Classic")
 	if world.surge > 0:
 		instruction = "Space    Leap over the wave"
 	elif world.flight.phase != Flight.Phase.HOVER:

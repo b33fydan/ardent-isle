@@ -31,22 +31,29 @@ func _raise() -> void:
 ## and give the player a fresh fight with the journey intact.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and key.keycode == KEY_R:
+	if boss and not boss.studio_active and key and key.pressed and not key.echo and key.keycode == KEY_R:
 		get_viewport().set_input_as_handled()
 		if not finished:
 			retry.call_deferred()
 
 
+func remember_choices() -> void:
+	get_tree().set_meta("first_flame_griffin", boss.griffin_enabled)
+	get_tree().set_meta("first_flame_rain", boss.rain_enabled)
+	boss.stop_audio()
+
+
 func retry() -> void:
-	if finished or boss == null:
+	if finished or boss == null or boss.studio_active:
 		return
+	remember_choices()
 	remove_child(boss)
 	boss.queue_free()
 	_raise()
 
 
 func _process(_delta: float) -> void:
-	if finished or boss == null:
+	if finished or boss == null or boss.studio_active:
 		return
 	if boss.lit == 3:
 		# The journey carries on, so the boss's own "Play again" card stays away.

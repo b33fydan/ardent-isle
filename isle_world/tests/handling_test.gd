@@ -78,6 +78,9 @@ func after_frame() -> Node:
 ## How far the middle of a boot's sole is above the ground the hero stands on.
 ## A boot that cannot be found is nowhere near the ground.
 func sole(title: String) -> float:
+	if hero.griffin_enabled:
+		var ankle: Node3D = hero.griffin.left_foot if title == "BootL" else hero.griffin.right_foot
+		return ankle.to_global(Vector3.DOWN * .1).y - hero.global_position.y
 	var boot := hero.rig.clothes.get(title) as Node3D
 	if boot == null:
 		return INF
@@ -515,6 +518,6 @@ func run() -> void:
 		return
 	# Leave the way a player does: the journey stops its voices and quits.
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-	for i in 6:
-		OS.delay_msec(50)
-		await process_frame
+	# Let this coroutine and its captured Nodes go before the quit timer fires.
+	# The Windows mixer also needs real time when test frames are accelerated.
+	OS.delay_msec(170)

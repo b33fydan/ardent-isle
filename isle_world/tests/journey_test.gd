@@ -122,6 +122,8 @@ func start() -> void:
 
 func run() -> void:
 	await start()
+	var with_griffin := "--griffin" in OS.get_cmdline_user_args()
+	check(game.hero.griffin_enabled == with_griffin and game.hero.chicken.visible != with_griffin, "the requested hero starts outside the cottage")
 	var first_id := game.get_instance_id()
 	var world: Node3D = game.world
 	check(ProjectSettings.get_setting("application/run/main_scene") == "res://clearing.tscn", "project default scene is still the boss")
@@ -142,6 +144,8 @@ func run() -> void:
 	check(game.mask == 0 and game.shot == null, "a cast into the sky lights nothing")
 	check(game.marks.size() == 1 and game.marks[0].index == 0, "the Hearth is in reach and marked from the first step")
 	click(lantern_on_screen(0))
+	if with_griffin:
+		check(game.hero.griffin.visible and game._shot_origin.is_equal_approx(game.hero.griffin.tip()), "the Hearth cast leaves the tip of the Crystal Quill")
 	await frames(18)
 	check(game.mask == 1 and world.get_lantern_mask() == 1 and world.lantern_level(1) == 1.0, "a click on the Hearth kindles it")
 	# With the Hearth alone the crossing stays shut.
@@ -249,6 +253,7 @@ func run() -> void:
 	check(game.act == 1 and not game.explore.is_inside_tree() and not game.hero.is_inside_tree(), "the exploration scene leaves the tree for the boss")
 	check(boss.scene_file_path == "res://clearing.tscn" and boss.transform == Transform3D.IDENTITY and boss.get_parent().get_class() == "Node", "the real boss scene runs in its own local coordinates")
 	check(count("Camera3D") == 1 and root.get_camera_3d() == boss.camera and count("WorldEnvironment") == 1 and count("CharacterBody3D") == 0, "one camera, one environment and no second player during the boss")
+	check(boss.griffin_enabled == with_griffin and boss.light_movement, "the summit keeps the hero and the light movement")
 	check(boss.hero.is_inside_tree() and boss.hero != game.hero.body and boss.hero.position == Vector3.ZERO, "the boss brings its own hero")
 	await frames(20)
 	check(boss.lit == 0 and boss.charm.visible, "the boss is ready to cast at")
@@ -261,6 +266,7 @@ func run() -> void:
 	check(current_scene == game and game.get_instance_id() == first_id and game.act == 1 and game.mask == 7, "R in the boss keeps the journey")
 	check(game.summit.boss != boss and game.summit.tries == 2 and game.summit.boss.lit == 0 and count("Camera3D") == 1, "and gives a fresh fight")
 	boss = game.summit.boss
+	check(boss.griffin_enabled == with_griffin and boss.rain_enabled == ("--rain" in OS.get_cmdline_user_args()), "summit retry keeps hero and weather")
 	await frames(20)
 	# Earn the three marks.
 	var guard := 0
@@ -317,6 +323,7 @@ func run() -> void:
 	await wait_for(func() -> bool: return game.act == 0 and game.clock < 1.0, 120)
 	await frames(32)
 	check(current_scene == game and game.act == 0 and game.mask == 0 and game.world != world and game.world.get_dawn() == 0.0 and game.world.get_lantern_mask() == 0, "replay starts a clean journey")
+	check(game.hero.griffin_enabled == with_griffin, "replay keeps the chosen hero")
 	check(game.hero.global_position.distance_to(Vector3.ZERO) < .3 and game.checkpoint == 0 and game.misses == 0 and game.cues.wave == 0, "hero, checkpoint and hazards reset")
 	var replay_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	check(replay_nodes == settled_nodes and int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0, "replay leaves nothing behind (%d nodes, was %d)" % [replay_nodes, settled_nodes])
@@ -373,6 +380,6 @@ func run() -> void:
 		return
 	# Leave the way a player does: the journey stops its voices and quits.
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-	for i in 6:
-		OS.delay_msec(50)
-		await process_frame
+	# Let this coroutine and its captured Nodes go before the quit timer fires.
+	# The Windows mixer also needs real time when test frames are accelerated.
+	OS.delay_msec(170)
