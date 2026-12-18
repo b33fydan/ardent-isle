@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Handling := preload("res://isle_world/preview/handling.gd")
+
 # key, label, lower bound, upper bound, step, initial value, unit
 const CAMERA := [
 	["distance", "Camera distance", 1.8, 9.0, .05, 4.25, " m"],
@@ -44,24 +46,66 @@ const AIM := [
 	["transition", "Blend time", .03, .6, .01, .2, " s"],
 ]
 
+# Only new controls live here. Shared keys keep the legacy slots' ranges.
+const FLAME := [
+	["forward", "Forward speed", 1., 16., .1, Handling.WALK + Handling.EAGER, " m/s"],
+	["side", "Strafe & reverse", 1., 12., .1, Handling.WALK, " m/s"],
+]
+const LEAP := [
+	["launch", "Takeoff speed", 3., 15., .1, Handling.LEAP, " m/s"],
+	["fall", "Fall gravity", 6., 70., .5, Handling.FALL, " m/s²"],
+]
+const DODGE := [
+	["recovery", "Recovery after dodge", 0., 1.5, .01, Handling.DODGE_REST - Handling.DODGE_TIME, " s"],
+	["carry", "Momentum retained", 0., 1., .05, Handling.CARRY, "×"],
+	["early", "Dodge buffer", 0., .3, .01, Handling.DODGE_EARLY, " s"],
+]
+const HUD := [
+	["card_scale", "Card size", .65, 1.4, .05, 1., "×"],
+	["card_x", "Side offset", -80., 170., 1., 0., " px"],
+	["card_y", "Vertical offset", -65., 105., 1., 0., " px"],
+	["card_lag", "Follow smoothing", 0., .45, .01, .09, " s"],
+	["card_glass", "Glass opacity", .0, 1., .05, .7, ""],
+	["card_idle", "Idle opacity", 0., 1., .05, .35, ""],
+	["pips", "Armor segments", 3., 12., 1., 6., ""],
+]
 const HEROES := ["Griffin", "Falcon-Man", "Chicken"]
 
 static func defaults() -> Dictionary:
-	var settings := {"hero": "Griffin", "explore": false, "invert_y": false}
-	for row in CAMERA + EXPLORE + MOTION + JUMP + AIM:
+	var settings := {"hero": "Griffin", "explore": false, "invert_y": false, "light": false, "plates": true, "radar": true}
+	for row in CAMERA + EXPLORE + MOTION + JUMP + AIM + FLAME + LEAP + DODGE + HUD:
 		settings[row[0]] = row[5]
 	return settings
 
+static func flame() -> Dictionary:
+	var setup := defaults()
+	setup.merge({
+		"light": true, "accel": Handling.PUSH, "brake": Handling.PUSH * Handling.BRAKE,
+		"dodge_time": Handling.DODGE_TIME, "dodge_length": Handling.STEP_LENGTH,
+		"buffer": Handling.LEAP_EARLY, "gravity": Handling.RISE, "air": 1.,
+		"grace": 0., "aim_move": Handling.FOCUS_PACE,
+		"distance": 4.9, "offset": 1.12, "height": 1.56, "pitch": -4.,
+		"aim_distance": 3.25, "aim_offset": .98, "aim_height": 1.84
+	}, true)
+	return setup
+
 static func ranges() -> Dictionary:
 	var limits := {}
-	for row in CAMERA + EXPLORE + MOTION + JUMP + AIM:
+	for row in CAMERA + EXPLORE + MOTION + JUMP + AIM + FLAME + LEAP + DODGE + HUD:
 		limits[row[0]] = Vector2(row[2], row[3])
 	return limits
 
-static func rows(tab: String, explore: bool) -> Array:
+static func rows(tab: String, explore: bool, light := false) -> Array:
 	match tab:
-		"Motion": return MOTION
-		"Jump": return JUMP
+		"Motion": return FLAME + MOTION.slice(2,6) if light else MOTION.slice(0,6)
+		"Jump":
+			if light:
+				var rise: Array = JUMP[1].duplicate()
+				rise[1] = "Rise gravity"
+				return [LEAP[0], rise, LEAP[1]] + JUMP.slice(2)
+			return JUMP
+		"Dodge": return MOTION.slice(6) + DODGE if light else MOTION.slice(6)
+		"HUD": return HUD
 		"Aim": return AIM
 	return EXPLORE + CAMERA.slice(4) if explore else CAMERA
 

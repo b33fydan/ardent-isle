@@ -3,6 +3,8 @@ extends Control
 const UI := preload("res://studio/ui.gd")
 const INK := Color("#100e21de")
 var host
+var field := preload("res://studio/field_hud.gd").new()
+var show_details := true
 var message := ""
 var until := 0
 var modes := {}
@@ -12,6 +14,8 @@ var spawn: Button
 func setup(parent) -> void:
 	host = parent
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(field)
+	field.setup(host)
 	var names := ["Explore","Combat","Aim"]
 	for i in 3:
 		var key: String = names[i]
@@ -25,6 +29,14 @@ func refresh() -> void:
 		UI.style(modes[key], key == host.mode())
 	phoenix.visible = host.editing
 	spawn.visible = host.editing
+
+func toggle() -> void:
+	show_details = not show_details
+	field.visible = show_details
+
+func feedback(value: String) -> void:
+	message = value
+	until = Time.get_ticks_msec() + 900
 
 func notice(value: String) -> void:
 	message = value
@@ -60,35 +72,28 @@ func _draw() -> void:
 		return
 	var scene = host.course
 	var middle := (size * .5).round()
-	var accent := UI.JADE if scene.on_target else UI.LIGHT
-	if host.mode() != "Explore":
-		for d in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
-			var radius := 5 if scene.lens.focus > .8 else 8
-			draw_line(middle+d*radius,middle+d*(radius+7),INK,4,true)
-			draw_line(middle+d*radius,middle+d*(radius+7),accent,2,true)
-			if scene.hit_flash > 0:
-				var diag: Vector2 = d.rotated(PI/4)
-				draw_line(middle+diag*12,middle+diag*20,UI.GOLD,2,true)
-		draw_circle(middle,3,INK)
-		draw_circle(middle,1.8,accent)
+	if not show_details:
+		return
+	var dodge := "Shift" if host.s.light else "Ctrl"
 	if host.editing:
-		_guide([["WASD","Move"],["Shift","Sprint"],["Space","Jump"],["Ctrl","Dodge"],["Drag","Frame hero"],["RMB","Orbit"],["Wheel","Dolly"]], 744)
+		_guide([["WASD","Move"],["Space","Leap"],[dodge,"Dodge"],["F","Cast"],["T","Drill"],["RMB","Orbit"],["I","Guide"],["H","HUD"]], 744)
 	else:
-		_guide([["F2","Tune"],["Shift","Sprint"],["Space","Jump"],["Ctrl","Dodge"],["RMB","Aim"],["LMB","Cast"],["Q","Shoulder"],["E","Mode"],["1 / 2","A / B"]], 744)
-		_plate(Rect2(24,22,288,40))
-		_text(host.mode() + "     /     Setup " + host.active_slot + "     /     " + host.s.hero,Vector2(39,48),14)
+		var keys := [["F2","Tune"],["Space","Leap"],[dodge,"Dodge"],["RMB","Aim"],["LMB","Cast"],["X","Refill"],["T","Drill"],["Q","Swap"],["I","Guide"],["H","HUD"]]
+		if not host.s.light:
+			keys.insert(1,["Shift","Sprint"])
+		_guide(keys,744)
 	# Live telemetry sits just above the guide and stays out of the sight line.
 	_plate(Rect2(24,678,234,42))
 	draw_circle(Vector2(42,699),4,UI.JADE)
 	_text(scene.motor.state, Vector2(55,704),15)
 	_text("%.1f m/s" % scene.motor.speed,Vector2(145,704),15,UI.GOLD)
-	var meter := clampf(scene.motor.speed/maxf(host.s.walk,host.s.sprint),0.,1.)
+	var meter := clampf(scene.motor.speed / (host.s.forward if host.s.light else maxf(host.s.walk,host.s.sprint)),0.,1.)
 	draw_rect(Rect2(40,714,199,2),UI.BORDER)
 	draw_rect(Rect2(40,714,199*meter,2),UI.JADE)
 	_plate(Rect2(size.x-161,678,137,42))
 	for radius in [4,8,12]:
 		draw_arc(Vector2(size.x-135,699),radius,0,TAU,24,UI.GOLD,1.6,true)
-	_text("%02d hits" % scene.hits,Vector2(size.x-108,704),15)
+	_text(("%02d hit" if scene.hits == 1 else "%02d hits") % scene.hits,Vector2(size.x-108,704),15)
 	if Time.get_ticks_msec() < until:
 		var width := ThemeDB.fallback_font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 		_plate(Rect2(middle.x - width*.5-20,94,width+40,42))

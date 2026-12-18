@@ -3,7 +3,8 @@ extends Control
 const UI := preload("res://studio/ui.gd")
 const Tuning := preload("res://studio/tuning.gd")
 const WIDTH := 426
-const TABS := ["Camera", "Motion", "Jump", "Aim"]
+const TABS := ["Camera", "Motion", "Jump", "Dodge", "Aim", "HUD"]
+const TAB_X := [0, 72, 142, 201, 269, 320, 378]
 var host
 var tab := "Camera"
 var sliders := {}
@@ -19,6 +20,9 @@ var _heroes := {}
 var _presets: Button
 var _save: Button
 var _invert: Button
+var _detail: Label
+var _plates: Button
+var _radar: Button
 var _marker: ColorRect
 var _context: Label
 var _thumb: Texture2D
@@ -33,14 +37,15 @@ func setup(parent) -> void:
 	var play := UI.button(self, "Play    F2", Rect2(289,22,113,44), host.play, "Hide the desk and capture the mouse", 16)
 	UI.style(play, false, true)
 	UI.line(self, Rect2(24,85,378,1))
-	slots.A = UI.button(self, "Setup A", Rect2(24,102,82,36), host.switch_slot.bind("A"), "Live setup A   [1]")
-	slots.B = UI.button(self, "Setup B", Rect2(110,102,82,36), host.switch_slot.bind("B"), "Live setup B   [2]")
-	_clone = UI.button(self, "A → B", Rect2(197,102,62,36), host.clone_slot, "Copy the active setup into the other slot")
+	slots.Flame = UI.button(self, "Flame", Rect2(24,102,76,36), host.switch_slot.bind("Flame"), "First Flame movement   [3]")
+	slots.A = UI.button(self, "A", Rect2(105,102,43,36), host.switch_slot.bind("A"), "Live setup A   [1]")
+	slots.B = UI.button(self, "B", Rect2(153,102,43,36), host.switch_slot.bind("B"), "Live setup B   [2]")
+	_clone = UI.button(self, "→ B", Rect2(201,102,60,36), host.clone_slot, "Copy the active setup into the other slot")
 	_presets = UI.button(self, "Presets", Rect2(272,102,76,36), show_presets, "Save, load or manage named presets")
 	_save = UI.button(self, "+", Rect2(352,102,50,36), new_preset, "Save as a named preset", 20)
 	for i in TABS.size():
 		var label: String = TABS[i]
-		var btn := UI.button(self, label, Rect2(24+i*95,155,93,43), select_tab.bind(label), "", 15)
+		var btn := UI.button(self, label, Rect2(24+TAB_X[i],155,TAB_X[i+1]-TAB_X[i]-2,43), select_tab.bind(label), "", 14)
 		btn.add_theme_stylebox_override("normal", UI.box(UI.CLEAR))
 		tabs[label] = btn
 	UI.line(self, Rect2(24,198,378,1))
@@ -72,7 +77,11 @@ func _make_thumb() -> ImageTexture:
 func refresh() -> void:
 	for key in slots:
 		UI.style(slots[key], host.active_slot == key)
-	_clone.text = "A → B" if host.active_slot == "A" else "B → A"
+	_clone.text = "→ A" if host.active_slot == "B" else "→ B"
+	_info()
+	if tab == "HUD":
+		UI.style(_plates, host.s.plates)
+		UI.style(_radar, host.s.radar)
 	for hero in _heroes:
 		UI.style(_heroes[hero], host.s.hero == hero)
 	UI.style(_presets, tab == "Presets")
@@ -83,12 +92,12 @@ func refresh() -> void:
 		sliders[key].set_value_no_signal(host.s[key])
 		_update_number(key)
 	var count: int = host.profiles.presets.size()
-	_context.text = "Editing %s    /    %s    /    %d saved preset%s" % [host.active_slot, host.mode(), count, "" if count == 1 else "s"]
+	_context.text = "%s    /    %s    /    %d saved preset%s" % ["First Flame" if host.s.light else "Classic", host.mode(), count, "" if count == 1 else "s"]
 
 func _update_number(key: String) -> void:
 	var entry: LineEdit = fields[key]
 	if not entry.has_focus():
-		entry.text = String.num(host.s[key], 2) + entry.get_meta("unit")
+		entry.text = str(int(host.s[key])) if key == "pips" else String.num(host.s[key], 2) + entry.get_meta("unit")
 
 func select_tab(which: String) -> void:
 	tab = which
@@ -106,14 +115,21 @@ func rebuild() -> void:
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
+	var active := "HUD" if tab == "Guide" else tab
 	for key in tabs:
-		tabs[key].add_theme_color_override("font_color", UI.GOLD if tab == key else UI.MUTED)
+		tabs[key].add_theme_color_override("font_color", UI.GOLD if active == key else UI.MUTED)
 	_marker.visible = tab != "Presets"
-	_marker.position.x = 24 + 95 * TABS.find(tab)
+	_detail = null
+	if _marker.visible:
+		var index := TABS.find(active)
+		_marker.position.x = 24 + TAB_X[index]
+		_marker.size.x = TAB_X[index+1] - TAB_X[index] - 2
 	if tab == "Presets":
 		_preset_page()
+	elif tab == "Guide":
+		_guide_page()
 	else:
-		var rows := Tuning.rows(tab, host.s.explore)
+		var rows := Tuning.rows(tab, host.s.explore, host.s.light)
 		for i in rows.size():
 			_add_slider(rows[i], i * (47 if tab == "Camera" else 53))
 		match tab:
@@ -123,10 +139,65 @@ func rebuild() -> void:
 			"Aim":
 				UI.button(_content, "Toggle aim preview", Rect2(0,382,189,38), host.toggle_preview)
 				UI.button(_content, "Swap shoulder    Q", Rect2(197,382,181,38), host.swap)
-			"Jump":
-				UI.label(_content, "Try the stepping stones on the left", Rect2(1,282,370,26), 16,UI.GOLD,true)
-				UI.label(_content, "Ledge grace lets you jump just after stepping\noff a platform.\n\nJump buffer remembers an early press of\nSpace just before you land.", Rect2(1,313,370,117), 15,UI.MUTED)
+			"Motion", "Jump", "Dodge":
+				var y := rows.size() * 53 + 8
+				UI.line(_content, Rect2(0,y,378,1))
+				_detail = UI.label(_content, "", Rect2(1,y+8,378,32),15,UI.JADE,true)
+				var tip := "Hold W to run. Tap Shift for a sidestep." if host.s.light else "Hold Shift to sprint. Press Ctrl to dodge."
+				if tab == "Jump":
+					tip = "Press Space during a dodge to jump on exit." if host.s.light else "Try the stepping stones on the left."
+				if tab == "Dodge":
+					tip = "Hold W through Shift to keep moving forward.\nUse A or D to choose a side." if host.s.light else "Use Ctrl to dash in your movement direction."
+				UI.label(_content, tip, Rect2(1,y+38,378,52),15,UI.MUTED)
+			"HUD":
+				_plates = UI.button(_content, "Target plates", Rect2(0,380,133,38), _toggle.bind("plates"))
+				_radar = UI.button(_content, "Radar in Play", Rect2(140,380,130,38), _toggle.bind("radar"))
+				UI.button(_content, "Guide   I", Rect2(277,380,101,38), host.guide)
 	refresh()
+
+func _guide_page() -> void:
+	UI.label(_content, "Reading the HUD", Rect2(0,0,230,36), 19,UI.LIGHT,true)
+	UI.button(_content, "HUD settings", Rect2(242,0,136,36), select_tab.bind("HUD"))
+	var notes := [
+		["Armor and health", "White segments absorb hits first. The teal bar\nshows health. Exact values sit at top right.", UI.JADE],
+		["Quill charges", "The upper number counts casts left. The lower\none is your reserve. X refills from it.", UI.GOLD],
+		["Reticle and abilities", "Amber shows charges. White tracks the refill.\nLeap and Dodge brighten when ready.", UI.LIGHT],
+		["Practice targets", "Break white armor, then hit the center for 50.\nThe radar in Play shows direction and range.", Color("#d8a8ff")],
+		["T   Timing drill", "Leap or move sideways before the ring fills.\nR resets the drill, all targets and your armor.", Color("#ff9982")],
+	]
+	for i in notes.size():
+		var y := 51 + i * 77
+		UI.line(_content, Rect2(0,y+3,3,15), notes[i][2])
+		UI.label(_content, notes[i][0], Rect2(12,y,360,21),15,notes[i][2],true)
+		UI.label(_content, notes[i][1], Rect2(12,y+21,365,45),15,UI.LIGHT)
+
+func _toggle(key: String) -> void:
+	host.adjust(key, not host.s[key])
+	refresh()
+
+func _info() -> void:
+	if not _detail:
+		return
+	var s: Dictionary = host.s
+	match tab:
+		"Motion":
+			var pace: float = s.forward if s.light else s.walk
+			_detail.text = "Full speed in %.2f s    /    Stop in %.2f s" % [pace / s.accel, pace / s.brake]
+		"Jump":
+			# Integrate using the same fixed step as the character on a flat floor.
+			var dt := 1. / Engine.physics_ticks_per_second
+			var up: float = s.launch if s.light else sqrt(2. * s.jump * s.gravity) - .5 * s.gravity * dt
+			var ticks := 0
+			var height := 0.
+			var apex := 0.
+			while ticks == 0 or height > 0.:
+				ticks += 1
+				height += up * dt
+				apex = maxf(apex, height)
+				up = Tuning.Handling.fall(up, dt, s.gravity, s.fall if s.light else s.gravity)
+			_detail.text = "Apex %.2f m    /    Air time %.2f s" % [apex, ticks * dt]
+		"Dodge":
+			_detail.text = "Ready again in %.2f s" % [s.dodge_time + (s.recovery if s.light else .24)]
 
 func _add_slider(row: Array, y: int) -> void:
 	var key: String = row[0]
@@ -155,8 +226,12 @@ func _add_slider(row: Array, y: int) -> void:
 		bar.add_theme_stylebox_override(part, style)
 	UI.place(_content, bar, Rect2(0,y+25,378,22))
 	sliders[key] = bar
+	if key == "card_idle":
+		bar.drag_started.connect(func(): host.hud.field.preview_idle = true)
+		bar.drag_ended.connect(func(_changed): host.hud.field.preview_idle = false)
 	bar.value_changed.connect(func(value):
 		host.adjust(key, value)
+		_info()
 		_update_number(key))
 	number.focus_entered.connect(func():
 		number.text = String.num(host.s[key], 2)

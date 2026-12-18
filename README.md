@@ -114,28 +114,51 @@ Press **F2** in First Flame to enter the High Court. **F1** returns to the same 
 
 On Windows, double-click [Movement Studio.cmd](Movement%20Studio.cmd) to start in the studio. The launcher looks for Godot in `.qa/godot` and then on the PATH. It enables GI, shafts and contact shadows for First Flame. From a terminal, use `godot -- --studio` or append those lighting options yourself.
 
+### Tune the Griffin
+
+**Flame** opens on the Motion panel the first time you use this version. Hold W while you drag Forward speed or Acceleration. Watch the speedometer in the court and the predicted time to full speed and to stop. The default run reaches 7.8 m/s in 0.20 seconds.
+
+- **Jump** controls takeoff speed, rise and fall gravity, air steering, ledge grace and the input buffer. The panel estimates maximum height and time in the air on level ground.
+- **Dodge** controls distance, duration, recovery, momentum and the input buffer. The default sidestep moves 3.3 m in 0.30 seconds with 0.20 seconds of recovery. Hold W, tap Shift and press Space during the sidestep to jump on exit. Changes to a sidestep apply to the next one.
+- **HUD** controls the floating card’s scale, side and vertical offsets, smoothing, glass opacity, idle fade and armor segmentation. Target plates and the Play radar have separate switches. Press **I** for the live guide.
+
+The Studio uses [First Flame handling](isle_world/preview/handling.gd) with camera-relative steering, the court’s collisions and a separate set of tuning values. The journey and the ridge keep their original settings.
+
 ### Try a setup
 
 1. With the panel open, **drag the scene** to frame the hero, **right-drag** to orbit, and scroll to change camera distance. Move with **WASD** or the arrow keys while tuning. Click a number to enter an exact value. Starting pitch applies immediately and on respawn.
 2. Select **Explore** to look around freely and turn toward movement. Select **Combat** for camera-relative strafing or **Aim** to preview the close shoulder view. Each view has its own framing. For a front view, select Explore and orbit around the hero.
 3. Choose **Griffin**, **Falcon-Man**, or **Chicken** in the Hero row. All three share one movement capsule. Try the ramp straight ahead, stairs beside it, stepping stones to the left, and narrow passage to the right. The stairs have a continuous collision slope to keep movement smooth.
-4. Press **F2** to play with the mouse captured. Hold the right mouse button to aim. Click to cast a folded star at one of the seven practice targets. The reticle turns green when you have a clear hit. Press **F2** or **Esc** to release the mouse.
+4. Press **F2** to play with the mouse captured. Hold the right mouse button to aim. Click to cast a folded star at one of the seven practice targets. The reticle turns teal when you have a clear hit. Press **F2** or **Esc** to release the mouse.
 
-**Griffin and the Crystal Quill.** Run `godot -- --studio --griffin` for a one-time start in Play with your current camera. Opening this preview leaves saved setups intact. Edits still autosave as usual. New setups default to Griffin. Older setups retain their original hero. For a full view, try Explore at 4.5 m distance, 1.45 m pivot height, zero offset and 52° FOV. Jump to open the wings, then aim to tuck them. The Quill moves with the casting hand and lights up on a practice cast. The wings and sword are visual and do not change jump physics, collision or damage.
+**Griffin and the Crystal Quill.** Run `godot -- --studio --griffin` for a one-time start in Play with your current camera. Opening this preview leaves saved setups intact. Edits still autosave as usual. New setups default to Griffin. Older setups retain their original hero. For a full view, try Explore at 4.5 m distance, 1.45 m pivot height, zero offset and 52° FOV. Jump to open the wings, then aim to tuck them. The Quill moves with the casting hand and lights up on a practice cast. The star leaves the tip of the Quill. Both characters and targets use the same collision rules across camera modes.
 
 | Studio control | Action |
 | --- | --- |
-| WASD or arrows, Shift | Move, hold to sprint |
-| Space, Ctrl | Jump, dodge |
+| WASD or arrows | Move. Flame runs forward at full speed. Classic uses Shift to sprint. |
+| Space | Jump |
+| Shift or Ctrl in Flame, Ctrl in Classic | Dodge. Add A or D to choose a side in Flame. |
+| F or left click in Play | Cast at the reticle. F also works while tuning. |
+| X | Refill Quill charges from reserve |
+| T | Start or stop the timing drill |
+| H, I | Hide or show the overlay, open the HUD guide |
 | Q, E | Swap the current shoulder, switch Explore and Combat |
-| R | Return to the start and reset the hit counter |
-| 1, 2 | Switch between live setups A and B |
+| R | Return to the start and reset the drill, armor, health, charges, targets and hits |
+| 1, 2, 3 | Switch to A, B or Flame |
 | F2 or Tab | Toggle the panel and mouse capture |
 | F1 or Esc with the panel open | Return to First Flame |
 
+### Reading the court
+
+The floating card follows the open side of the reticle. The top number shows available casts and the lower number shows the reserve. The amber arc tracks remaining charges and turns white while refilling. The court supplies a fresh reserve when the last set runs out. White segments show armor above a teal health strip. Top-right numbers give exact values. The jump and dodge icons brighten when ready.
+
+Target plates follow the discs. White pips break before health. A hit removes one 20-point pip, then exposed targets take 25 damage or 50 at the center. Targets regenerate after a break. The radar shows bearing relative to the camera and estimated range. A red arc marks an incoming attack.
+
+Press **T** to practice. The warning ring alternates between a wave and a lane attack. Be at least 0.32 m in the air when the wave lands or 1.95 m to either side of the starting line when the lane attack lands. Breaking the attacking target interrupts the warning. A miss costs 35 points, taken from armor first. These are Studio drills only.
+
 ### Compare and save
 
-Both live setups save automatically. To start from the same values, use **A → B** and confirm, then edit B. Switch with **1** and **2** on the same stretch of the course. **Defaults** resets the active setup. **Presets** and **+** let you save a named copy, load it into either setup, update it, or delete it. Updates and deletions require a second click.
+A, B and Flame save automatically. Older A and B setups keep their original values and controls. To compare two versions of Flame, save the current setup as a preset, then use **→ B** and confirm to overwrite B. Switch with **3** and **2** on the same stretch of the course. **Defaults** restores the active slot to its initial configuration. **Presets** and **+** let you save named copies, load them into any setup, update or delete them. Updates and deletions require a second click.
 
 **Copy JSON** puts the active settings on the clipboard for a prompt. **Export file** creates a new JSON file in `user://movement_exports/` and opens its folder. The live setups and named presets live in `user://movement_studio.json` (on Windows, under `%APPDATA%\Godot\app_userdata\Ardent Isle`). The studio saves tuning values and hero choice. Temporary aim preview, position and mouse look reset between sessions.
 
@@ -163,6 +186,7 @@ These studio tests use isolated settings files. The last script also runs in a r
 ```sh
 godot --headless --script tools/studio_profiles_test.gd
 godot --headless --fixed-fps 60 --script tools/studio_motion_test.gd
+godot --headless --fixed-fps 60 --script tools/studio_flame_test.gd
 godot --headless --fixed-fps 60 --script tools/studio_test.gd -- --gi --shafts --contact
 ```
 

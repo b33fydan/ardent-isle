@@ -1,6 +1,7 @@
 extends Node3D
 
 const Sparks := preload("res://sparks.gd")
+var practice := preload("res://studio/practice.gd").new()
 var motor := preload("res://studio/motor.gd").new()
 var lens := preload("res://studio/orbit_camera.gd").new()
 var avatar := preload("res://studio/avatar.gd").new()
@@ -18,7 +19,15 @@ var _casts: Array[Tween] = []
 
 func _ready() -> void:
 	_light_court()
-	add_child(preload("res://studio/training_ground.gd").new())
+	var ground := preload("res://studio/training_ground.gd").new()
+	add_child(ground)
+	practice.setup(ground)
+	practice.result.connect(func(_label, hurt):
+		if hurt:
+			lens.trauma = .9
+			_sound(preload("res://audio/tumble.wav"), -11)
+		else:
+			_sound(preload("res://audio/chord.wav"), -14, 1.3))
 	add_child(motor)
 	motor.add_child(avatar)
 	add_child(lens)
@@ -92,6 +101,7 @@ func reset() -> void:
 	for target in get_tree().get_nodes_in_group("studio_target"):
 		if is_ancestor_of(target):
 			target.get_node("Face").scale = Vector3.ONE
+	practice.reset()
 	motor.reset()
 	lens.reset(motor.position)
 	hits = 0
@@ -105,8 +115,12 @@ func advance(dt: float, settings: Dictionary, movement: Vector2, aiming: bool, s
 	if motor.position.y < -4.0:
 		reset()
 		lens.pitch = deg_to_rad(settings.pitch)
-	lens.update_view(dt, time, motor.position, settings, aiming)
-	avatar.select(settings.hero)
+	var follow := motor.position
+	if motor.light:
+		follow.y -= (1. - motor.Handling.LEAP_FOLLOW) * motor.jump_height
+	lens.update_view(dt, time, follow, settings, aiming)
+	practice.tick(dt, motor, lens)
+	avatar.select(settings.hero, settings.light)
 	if avatar.model.has_method("frame_wings"):
 		avatar.model.frame_wings(dt, settings, lens.focus)
 	_cast = move_toward(_cast, 0, dt * 4.)
@@ -137,8 +151,9 @@ func advance(dt: float, settings: Dictionary, movement: Vector2, aiming: bool, s
 	if not obstacle.is_empty():
 		hit = obstacle
 	on_target = not hit.is_empty() and hit.collider.is_in_group("studio_target")
-	if shoot and _cast <= 0:
-		_cast_star(from, hit, far_end)
+	if shoot and _cast <= 0 and practice.fire():
+		var tip: Vector3 = avatar.model.tip() if avatar.model.has_method("tip") else from
+		_cast_star(tip, hit, far_end)
 
 func _process(_dt: float) -> void:
 	# Render smoothly between fixed movement ticks on high-refresh displays.
@@ -152,7 +167,7 @@ func _cast_star(from: Vector3, hit: Dictionary, far_end: Vector3) -> void:
 	_cast = 1.
 	lens.trauma = .3
 	_sound(preload("res://audio/spark.wav"), -10)
-	var star := Sparks.chip(Color("#ffe98e"), 5.)
+	var star := Sparks.chip(Color("#84fafa") if avatar.model.has_method("tip") else Color("#ffe98e"), 5.)
 	star.scale = Vector3(.13, .13, .32)
 	star.position = from
 	var goal: Vector3 = hit.get("position", far_end)
@@ -168,6 +183,7 @@ func _cast_star(from: Vector3, hit: Dictionary, far_end: Vector3) -> void:
 	if on_target:
 		var target: MeshInstance3D = hit.collider.get_node("Face")
 		path.tween_callback(func():
+			practice.strike(hit.collider, goal)
 			hits += 1
 			hit_flash = 1.
 			_sound(preload("res://audio/chord.wav"), -12, 1.25))

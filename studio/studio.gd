@@ -32,8 +32,9 @@ var _leaving := false
 func _ready() -> void:
 	profiles = Profiles.new(Tuning.defaults(), Tuning.ranges(), profile_path)
 	s = profiles.current.duplicate()
-	if s == profiles.slots.B and s != profiles.slots.A:
-		active_slot = "B"
+	active_slot = profiles.active_slot
+	if active_slot == "Flame":
+		desk.tab = "Motion"
 	# A one-time launch preview. Merely opening it doesn't write either setup.
 	var args := OS.get_cmdline_user_args()
 	var preview_griffin := "--griffin" in args and ("--studio" in args or self == get_tree().current_scene) and not get_tree().has_meta("griffin_started")
@@ -57,6 +58,7 @@ func _ready() -> void:
 	course.lens.pitch = deg_to_rad(s.pitch)
 	add_child(hud)
 	hud.setup(self)
+	course.practice.result.connect(func(label: String, _hurt: bool): hud.feedback(label))
 	add_child(desk)
 	desk.setup(self)
 	_layout()
@@ -113,6 +115,7 @@ func set_hero(hero: String) -> void:
 	desk.refresh()
 
 func _changed() -> void:
+	profiles.active_slot = active_slot
 	profiles.current = s
 	profiles.slots[active_slot] = s.duplicate()
 	_dirty = true
@@ -135,14 +138,15 @@ func apply_setup(values: Dictionary) -> void:
 	hud.refresh()
 
 func switch_slot(letter: String) -> void:
-	if letter == active_slot:
+	if letter == active_slot or not profiles.slots.has(letter):
 		return
+	get_viewport().gui_release_focus()
 	active_slot = letter
 	apply_setup(profiles.slots[letter])
 	notice("Setup " + letter)
 
 func clone_slot() -> void:
-	var other := "B" if active_slot == "A" else "A"
+	var other := "A" if active_slot == "B" else "B"
 	if _swap_confirm < Time.get_ticks_msec():
 		notice("Press again to replace setup " + other)
 		_swap_confirm = Time.get_ticks_msec() + 3000
@@ -154,11 +158,11 @@ func clone_slot() -> void:
 		notice(profiles.problem)
 
 func restore_defaults() -> void:
-	apply_setup(Tuning.defaults())
+	apply_setup(Tuning.flame() if active_slot == "Flame" else Tuning.defaults())
 	course.lens.reset(course.motor.position)
 	course.lens.pitch = deg_to_rad(s.pitch)
 	preview = false
-	desk.select_tab("Camera")
+	desk.select_tab("Motion" if active_slot == "Flame" else "Camera")
 	notice("Studio defaults restored in " + active_slot)
 
 func copy_setup() -> void:
@@ -184,9 +188,21 @@ func notice(text: String) -> void:
 	hud.notice(text)
 
 func respawn() -> void:
+	_jump = false
+	_dash = false
+	_cast = false
 	course.reset()
 	course.lens.pitch = deg_to_rad(s.pitch)
 	notice("Back at the start line")
+
+func guide() -> void:
+	if not hud.show_details:
+		hud.toggle()
+	if not editing:
+		_panel(true)
+		if desk.tab == "Guide":
+			return
+	desk.select_tab("HUD" if desk.tab == "Guide" else "Guide")
 
 func play() -> void:
 	_panel(false)
@@ -271,6 +287,20 @@ func _input(event: InputEvent) -> void:
 				else: _panel(true)
 			KEY_SPACE: _jump = true
 			KEY_CTRL: _dash = true
+			KEY_SHIFT:
+				if s.light:
+					_dash = true
+			KEY_F: _cast = true
+			KEY_X: course.practice.refill()
+			KEY_I: guide()
+			KEY_H: hud.toggle()
+			KEY_T:
+				var drill = course.practice
+				drill.set_pressure(not drill.pressure)
+				if not hud.show_details:
+					hud.toggle()
+				hud.feedback("Timing drill    /    Watch the ring" if drill.pressure else "Free practice")
+			KEY_3: switch_slot("Flame")
 			KEY_Q: swap()
 			KEY_R: respawn()
 			KEY_E: choose_mode("Combat" if s.explore else "Explore")

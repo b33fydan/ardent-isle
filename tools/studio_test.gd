@@ -73,6 +73,11 @@ func run() -> void:
 	check(studio.s.hero == "Griffin" and griffin.has_method("frame_wings"), "Griffin starts on court")
 	var blade = griffin.find_child("CrystalQuill",true,false)
 	check(blade.get_parent().name == "WristR" and blade.get_node("Vane").material_override is ShaderMaterial, "Crystal Quill follows the right hand")
+	check(studio.active_slot == "Flame" and studio.desk.tab == "Motion" and studio.s.light, "new profiles open on Flame movement")
+	# Exercise legacy controls in A, leaving the new slot intact.
+	key(KEY_1)
+	studio.desk.select_tab("Camera")
+	await frames(3)
 	# Exercise the GUI at logical coordinates, including real keyboard and pointer routing.
 	var distance: float = studio.s.distance
 	drag(Vector2(1170,250),Vector2(90,0),MOUSE_BUTTON_LEFT)

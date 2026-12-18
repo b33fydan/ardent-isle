@@ -6,6 +6,7 @@ const MAX_NAME := 48
 var presets := {}
 var slots := {}
 var current := {}
+var active_slot := "A"
 var problem := ""
 var _defaults: Dictionary
 var _ranges: Dictionary
@@ -19,6 +20,11 @@ func _init(defaults: Dictionary, ranges: Dictionary, path: String = "user://move
 	_path = ProjectSettings.globalize_path(path)
 	current = _defaults.duplicate()
 	slots = {"A": _defaults.duplicate(), "B": _defaults.duplicate()}
+	if defaults.has("light"):
+		# A separate slot leaves even a pair of heavily edited legacy setups intact.
+		active_slot = "Flame"
+		slots.Flame = preload("res://studio/tuning.gd").flame()
+		current = slots.Flame.duplicate()
 	if FileAccess.file_exists(_path):
 		_loaded_hash = FileAccess.get_sha256(_path)
 		if _loaded_hash.is_empty() or not _load():
@@ -43,11 +49,18 @@ func _load() -> bool:
 			return false
 		names[label.to_lower()] = true
 	for key in slots:
+		if key == "Flame" and not data.slots.has(key):
+			continue
 		if not data.slots.get(key) is Dictionary:
 			return false
-	current = _clean(data.current)
-	for key in slots:
 		slots[key] = _clean(data.slots[key])
+	if not slots.has("Flame") or data.slots.has("Flame"):
+		current = _clean(data.current)
+		var selected: Variant = data.get("active_slot")
+		if selected is String and slots.has(selected):
+			active_slot = selected
+		else:
+			active_slot = "B" if current == slots.B and current != slots.A else "A"
 	for key in data.presets:
 		presets[key.strip_edges()] = _clean(data.presets[key])
 	return true
@@ -125,7 +138,7 @@ func _commit(named: Dictionary, snapshots: Dictionary) -> bool:
 	if hash_now != _loaded_hash:
 		problem = "Studio file changed elsewhere. Export your settings and reopen the studio."
 		return false
-	var data := {"version": VERSION, "current": _clean(current), "presets": named, "slots": snapshots}
+	var data := {"version": VERSION, "active_slot": active_slot, "current": _clean(current), "presets": named, "slots": snapshots}
 	var text := JSON.stringify(data, "  ", false)
 	if not _write(_path, text):
 		return false
