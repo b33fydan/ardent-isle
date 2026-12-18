@@ -9,6 +9,8 @@ The project's default scene is still `res://clearing.tscn`, and the Phoenix figh
 
 ## Run it
 
+The Windows [Griffin journey](../README.md#the-griffins-journey) uses the shared Studio profile and floating HUD from the cottage through the summit. It runs at 6.2 m/s forward and sideways. The controls and historical movement figures below describe the original Red Scarf route. Press **Tab** as the Griffin to use its keyboard steering with Griffin speeds.
+
 Godot 4.5.1, from the repository root:
 
 ```sh

@@ -51,6 +51,13 @@ func click(p: Vector2) -> void:
 		root.push_input(event, true)
 
 
+func focus(down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = down
+	root.push_input(event, true)
+
+
 func release() -> void:
 	for action in MOVES:
 		Input.action_release(action)
@@ -139,11 +146,42 @@ func run() -> void:
 	check(game.cues._wings.visible and absf(game.hero.look) < .5 and game.stage.shade < .6, "the shadow runs on ahead toward the Hearth as the camera comes round")
 	await wait_for(func() -> bool: return game.cues._square > Cues.SQUARE, 300)
 	check(absf(game.hero.look) < .01 and not game.cues._wings.visible and game.clock < 6.5, "the shadow passes and the camera sits behind the hero")
+	if with_griffin:
+		check(game.hero.mouse_look and game.hud.field.is_visible_in_tree()
+			and game.hud.field.status == game.quill and game.hero.camera.fov == 59., "the cottage opens with the live Quill and shoulder camera")
+		key(KEY_TAB)
 	click(Vector2(60, 60))
 	await frames(20)
 	check(game.mask == 0 and game.shot == null, "a cast into the sky lights nothing")
 	check(game.marks.size() == 1 and game.marks[0].index == 0, "the Hearth is in reach and marked from the first step")
-	click(lantern_on_screen(0))
+	if with_griffin:
+		key(KEY_TAB)
+		key(KEY_H)
+		check(not game.hud.field.is_visible_in_tree(), "H hides the full journey HUD")
+		key(KEY_H)
+		key(KEY_J)
+		check(not game.hud.field.is_visible_in_tree() and not game.hero.mouse_look, "J restores the original chicken controls")
+		key(KEY_J)
+		key(KEY_Q)
+		focus(true)
+		await frames(12)
+		check(game.hero.camera.fov == 42. and game.hero.view.side == -1. and game.hud.field.side == -1.,
+			"the aim lens and card cross shoulders together")
+		key(KEY_Q)
+		await frames(12)
+		var centre := root.get_visible_rect().size * .5
+		for i in 3:
+			var mouse := InputEventMouseMotion.new()
+			mouse.screen_relative = (lantern_on_screen(0) - centre) * .8
+			root.push_input(mouse, true)
+			await frames(2)
+		check(game.hero.mouse_look and game.marks[0].near and game.aim_point() == centre
+			and absf(game.hero.steer) > .02, "mouse look aims the fixed reticle at the Hearth")
+		click(centre)
+		focus(false)
+		key(KEY_TAB)
+	else:
+		click(lantern_on_screen(0))
 	if with_griffin:
 		check(game.hero.griffin.visible and game._shot_origin.is_equal_approx(game.hero.griffin.tip()), "the Hearth cast leaves the tip of the Crystal Quill")
 	await frames(18)
@@ -205,6 +243,10 @@ func run() -> void:
 	var began: float = game.clock
 	await wait_for(func() -> bool: return not game._busy, 120)
 	check(game.clock - began < 1.3 and game.hero.global_position.distance_to(Vector3(0, 0, -76)) < 1.0 and game.mask == 7 and world.get_lantern_mask() == 7 and game.cues.wave == 0, "a miss returns to the crossing in about a second with lanterns still lit")
+	if with_griffin:
+		check(game.quill.armor == 65 and game.quill.ammo == 1, "wave damage and five casts survive the checkpoint")
+		key(KEY_TAB)
+		check(game.hero.mouse_look, "return to shoulder controls before the crossing")
 	# Leap the wave.
 	await walk_to(Vector3(0, 0, -86))
 	await wait_for(func() -> bool: return game.cues.wave == 1 and game.cues.wave_z > game.hero.global_position.z - 2.0, 200)
@@ -255,6 +297,8 @@ func run() -> void:
 	check(count("Camera3D") == 1 and root.get_camera_3d() == boss.camera and count("WorldEnvironment") == 1 and count("CharacterBody3D") == 0, "one camera, one environment and no second player during the boss")
 	check(boss.griffin_enabled == with_griffin and boss.light_movement, "the summit keeps the hero and the light movement")
 	if with_griffin:
+		check(boss.quill == game.quill and boss.quill.armor == 30 and boss.quill.ammo == 1
+			and not game.hud.field.is_visible_in_tree(), "only the summit card remains with the actual journey armor and Quill")
 		check(boss.field.is_visible_in_tree() and boss.field.status == boss.quill
 			and is_equal_approx(boss.motion.forward_speed, 6.2), "summit loads the Griffin's storm HUD and Studio run speed")
 	check(boss.hero.is_inside_tree() and boss.hero != game.hero.body and boss.hero.position == Vector3.ZERO, "the boss brings its own hero")
@@ -330,12 +374,22 @@ func run() -> void:
 	check(game.hero.global_position.distance_to(Vector3.ZERO) < .3 and game.checkpoint == 0 and game.misses == 0 and game.cues.wave == 0, "hero, checkpoint and hazards reset")
 	var replay_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	check(replay_nodes == settled_nodes and int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0, "replay leaves nothing behind (%d nodes, was %d)" % [replay_nodes, settled_nodes])
+	if with_griffin:
+		check(game.quill.armor == 100 and game.quill.ammo == 6 and game.hud.field.is_visible_in_tree(),
+			"replay restores the full card at the cottage")
+		key(KEY_TAB)
 	# Order two: Plum, then Pear, with the keyboard alone.
 	world = game.world
 	await wait_for(func() -> bool: return game._intro > 3.2, 200)
 	key(KEY_F)
 	await frames(18)
 	check(game.mask == 1, "F lights the Hearth without a mouse")
+	if with_griffin:
+		key(KEY_X)
+		key(KEY_F)
+		check(game.quill.recharge > 0. and not game.shot and game.quill.ammo == 5, "X refills and prevents casts while charging")
+		await frames(38)
+		check(game.quill.reserve == 23 and game.quill.ammo == 6, "the journey reloads one spent charge")
 	await walk_to(Vector3(4.5, 0, -36))
 	await walk_to(Vector3(5.5, 0, -47))
 	await frames(6)

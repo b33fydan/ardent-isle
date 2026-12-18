@@ -132,17 +132,24 @@ func run() -> void:
 	hero.dodged.connect(func() -> void: dodges.append(now))
 	var tick := 1.0 / Engine.physics_ticks_per_second
 
+	# The journey keeps the original keyboard controller for the chicken.
+	# With the Griffin, verify the saved Studio values against actual travel.
+	var griffin := hero.griffin_enabled
+	var full_speed := 6.2 if griffin else 7.8
+	var ramp_ticks := 9 if griffin else 12
+	var brake_ticks := 8 if griffin else 9
+	var stop_distance := .32 if griffin else .52
 	# Setting off and stopping.
 	await stand(DECK)
 	hold("ui_up", true)
 	var to_pace := 0
 	for i in 90:
 		await ticks(1)
-		if to_pace == 0 and speed() >= 7.8 * .95:
+		if to_pace == 0 and speed() >= full_speed * .95:
 			to_pace = i + 1
 	var top := speed()
 	var when := "%.2f s after the key" % (to_pace * tick) if to_pace > 0 else "never"
-	check(absf(top - 7.8) < .05 and to_pace >= 11 and to_pace <= 13, "full pace uphill is %.2f m/s, within 5 %% of it %s" % [top, when])
+	check(absf(top - full_speed) < .05 and absi(to_pace - ramp_ticks) <= 1, "full pace uphill is %.2f m/s, within 5 %% of it %s" % [top, when])
 	var from := hero.global_position
 	hold("ui_up", false)
 	var to_rest := 0
@@ -150,7 +157,7 @@ func run() -> void:
 		await ticks(1)
 		to_rest += 1
 	var slid := hero.global_position.distance_to(from)
-	check(to_rest >= 8 and to_rest <= 10 and absf(slid - .52) < .015, "letting go stops the hero in %.2f s and %.2f m" % [to_rest * tick, slid])
+	check(absi(to_rest - brake_ticks) <= 1 and absf(slid - stop_distance) < .015, "letting go stops the hero in %.2f s and %.2f m" % [to_rest * tick, slid])
 
 	# A boot sounds as its sole comes down, from the first frame of a start.
 	await stand(DECK)
@@ -198,13 +205,16 @@ func run() -> void:
 			seat_high = maxf(seat_high, seat)
 		was = at
 	hold("ui_up", false)
-	check(least > .09 and most - least < .001, "at a run every frame draws the hero %.4f to %.4f m further on: none stands still" % [least, most])
+	check(absf(least - full_speed/75.) < .001 and most - least < .001, "at a run every frame draws the hero %.4f to %.4f m further on: none stands still" % [least, most])
 	check(strayed < .001, "the fill light keeps its place against the drawn hero from a standing start, within %.4f m" % strayed)
-	# Up the route only one of the camera's two axes moves. Setting off across
-	# it moves the other; the view eases square as the hero goes, so the run
-	# bends up the route and covers about 2 m across.
-	await stand(LANE, PI / 2)
-	hold("ui_up", true)
+	# Check the other camera axis while strafing with the Griffin or
+	# following a bend with the original keyboard steering.
+	if griffin:
+		await stand(LANE + Vector3.LEFT * 4.)
+	else:
+		await stand(LANE, PI / 2)
+	var across_key := "ui_right" if griffin else "ui_up"
+	hold(across_key, true)
 	await ticks(60)
 	var side_from := Vector2.ZERO
 	var side_strayed := 0.0
@@ -223,9 +233,22 @@ func run() -> void:
 		side_strayed = maxf(side_strayed, seat.distance_to(side_from))
 		crossed += absf(at.x - was.x)
 		was = at
-	hold("ui_up", false)
+	hold(across_key, false)
 	check(seat_high - seat_low < .001 and side_strayed < .001 and crossed > 1.5, "the camera keeps its place behind the drawn hero at a run: within %.4f m up the route, and within %.4f m over %.1f m across it" % [seat_high - seat_low, side_strayed, crossed])
 
+	if griffin:
+		check(hero.mouse_look and absf(hero.steer) < .01 and absf(hero.velocity.x - full_speed) < .01,
+			"Griffin strafes at 6.2 m/s without turning the camera")
+		await stand(LANE)
+		focus(true)
+		hold("ui_up", true)
+		await ticks(30)
+		check(absf(speed() - 4.96) < .01 and hero.camera.fov == 42., "aim keeps 80 percent speed at 42 degrees")
+		hold("ui_up", false)
+		focus(false)
+		# Exercise the alternate cursor and keyboard steering as well.
+		key(KEY_TAB)
+		check(not hero.mouse_look, "Tab restores keyboard steering")
 	# The view turns evenly too.
 	await stand(LANE)
 	hold("ui_left", true)
@@ -306,7 +329,10 @@ func run() -> void:
 		await ticks(1)
 		slowest = minf(slowest, -hero.velocity.z)
 	hold("ui_up", false)
-	check(slowest > 7.7 and absf(absf(across() - side) - 3.3) < .05, "a dodge at a run keeps the run: never under %.2f m/s up the route while %.2f m across" % [slowest, absf(across() - side)])
+	if griffin:
+		check(absf(hero.camera.global_position.x) <= Explorer.BRIDGE_EYE_LIMIT + .001,
+			"the shoulder camera stays inside the bridge lanterns during a running dodge")
+	check(slowest > full_speed - .1 and absf(absf(across() - side) - 3.3) < .05, "a dodge at a run keeps the run: never under %.2f m/s up the route while %.2f m across" % [slowest, absf(across() - side)])
 	await stand(DECK)
 	hold("ui_up", true)
 	await ticks(40)

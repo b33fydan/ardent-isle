@@ -10,6 +10,7 @@ signal dodged
 
 const Plumage := preload("res://plumage.gd")
 const Handling := preload("res://isle_world/preview/handling.gd")
+const GriffinView := preload("res://storm/griffin_view.gd")
 const Griffin := preload("res://ridge_griffin.gd")
 ## Radians a second the view turns with A and D, and when holding back.
 const TURN := 2.0
@@ -46,11 +47,17 @@ const GAZE_SEAT := Vector3(1.15, 2.41, 5.81)
 ## How much of a leap's height the camera rises with. The less it follows,
 ## the higher the leap shows on screen.
 const LEAP_FOLLOW := Handling.LEAP_FOLLOW
+# The narrow deck has decorative lantern posts at x = +/-5.16 m.
+const BRIDGE_EYE_LIMIT := 3.9
 
 var body := Node3D.new()
 var chicken: Node3D = preload("res://art/hero.glb").instantiate()
 var griffin: Griffin
 var griffin_enabled := false
+var setup := GriffinView.profile()
+var view := GriffinView.new()
+var mouse_look: bool:
+	get: return griffin_enabled and view.lock_mouse
 var rig: Plumage
 var camera := Camera3D.new()
 var clock := 0.0
@@ -61,6 +68,8 @@ var look := 0.0
 ## Where the camera stands: 1 over the right shoulder, -1 the left, 0 straight
 ## behind. The journey picks the one that keeps cold lanterns clear of the body.
 var shoulder := 1.0
+var lantern_lift := 0.
+var _lift_boom := 0.
 ## 0 to 1: lift and narrow the camera for the long view down the mountain.
 var gaze := 0.0
 ## Cursor offset from the middle of the screen, -1 to 1, for a gentle glance.
@@ -163,12 +172,26 @@ func _ready() -> void:
 
 func set_griffin(enabled: bool) -> void:
 	griffin_enabled = enabled
+	motion.configure(setup if enabled else {})
+	view.reset(global_position)
+	focus = false
+	aim_zoom = 0.
 	if enabled and not griffin:
 		griffin = Griffin.new()
 		body.add_child(griffin)
 	if griffin:
 		griffin.visible = enabled
 	chicken.visible = not enabled
+
+
+func orbit(pixels: Vector2) -> void:
+	if route_lock or staged or frozen:
+		return
+	view.orbit(pixels, setup, aim_zoom, true)
+	# Apply mouse yaw immediately, including between physics ticks.
+	steer = wrapf(steer + view.look.x, -PI, PI)
+	_was_steer = wrapf(_was_steer + view.look.x, -PI, PI)
+	view.look.x = 0.
 
 
 func movement() -> Vector2:
@@ -184,9 +207,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match key.keycode:
 		KEY_SPACE:
-			motion.queue_jump()
+			motion.queue_jump(setup.buffer if griffin_enabled else Handling.LEAP_EARLY)
 		KEY_SHIFT:
-			motion.dodge_buffer = Handling.DODGE_EARLY
+			motion.dodge_buffer = setup.early if griffin_enabled else Handling.DODGE_EARLY
 			sidestep()
 
 
@@ -201,7 +224,10 @@ func sidestep() -> void:
 			away = -1.0 if global_position.x > 0 else 1.0
 		axis = away * (signf(right.x) if absf(right.x) > .2 else 1.0)
 	lean = signf(axis)
-	motion.begin_dodge(right * lean, _planar)
+	if griffin_enabled:
+		motion.sidestep(right * lean, _planar, setup)
+	else:
+		motion.begin_dodge(right * lean, _planar)
 	_coasting = true
 	dodged.emit()
 
@@ -210,6 +236,8 @@ func sidestep() -> void:
 func knock(push: Vector3) -> void:
 	hurt = .55
 	motion = Handling.new()
+	if griffin_enabled:
+		motion.configure(setup)
 	_planar = Vector3(push.x, 0, push.z)
 	velocity.y = push.y
 	shake = .16
@@ -221,9 +249,15 @@ func place(at: Vector3, heading: float = 0.0) -> void:
 	_planar = Vector3.ZERO
 	steer = heading
 	look = 0.0
+	view.reset(at)
+	lantern_lift = 0.
+	_lift_boom = 0.
+	aim_zoom = 0.
 	gaze = 0.0
 	hurt = 0.0
 	motion = Handling.new()
+	if griffin_enabled:
+		motion.configure(setup)
 	lift = 0.0
 	_ground = at.y
 	_floor_y = at.y
@@ -231,7 +265,7 @@ func place(at: Vector3, heading: float = 0.0) -> void:
 	_side = 1.0
 	shoulder = 1.0
 	_shoulder = 1.0
-	_face_goal = heading + PI - .56
+	_face_goal = heading + PI - (0. if mouse_look else .56)
 	body.rotation.y = _face_goal
 	_wish = Vector3.ZERO
 	_face_hold = 0.
@@ -289,7 +323,7 @@ func _physics_process(delta: float) -> void:
 	var move := Vector2.ZERO if frozen or hurt > 0 else movement()
 	# Holding back turns Red Scarf round. The camera swings in behind while the
 	# held key keeps meaning the same way in the world.
-	if move.y > .5 and (_carried or absf(move.x) < .3) and not route_lock:
+	if not mouse_look and move.y > .5 and (_carried or absf(move.x) < .3) and not route_lock:
 		_back_held += delta
 		if _back_held > .3 and not _carried:
 			_carried = true
@@ -303,6 +337,10 @@ func _physics_process(delta: float) -> void:
 		_turning = false
 		_swing = 0.0
 		steer = lerp_angle(steer, 0.0, 1 - exp(-delta * 3.0))
+	elif mouse_look:
+		# The mouse steers. A/D strafe, S backs up, as on the ridge.
+		_turning = false
+		_swing = 0.
 	elif _turning:
 		_swing = 0.0
 		# Half a turn is as far one way as the other. The view always comes
@@ -329,18 +367,22 @@ func _physics_process(delta: float) -> void:
 		# right of the view as it will be once it has come round.
 		wish = (_carry.z * move.y - _carry.x * move.x).limit_length()
 	_wish = wish
-	_planar = motion.move(delta, _planar, wish, -wish.z, aim_zoom, not frozen and hurt <= 0)
+	var control: float = setup.air if griffin_enabled and not is_on_floor() else 1.
+	var forward := -move.y if griffin_enabled else -wish.z
+	_planar = motion.move(delta, _planar, wish, forward, aim_zoom, not frozen and hurt <= 0, control)
+	if griffin_enabled:
+		view.bank = lerpf(view.bank, -move.x * setup.lean * minf(1., _planar.length()/4.), 1.-exp(-delta*11.))
 	velocity.x = _planar.x
 	velocity.z = _planar.z
 	if is_on_floor():
 		_ground = global_position.y
 		if motion.takeoff(true, hurt <= 0 and not frozen):
-			velocity.y = Handling.LEAP
+			velocity.y = setup.launch if griffin_enabled else Handling.LEAP
 			leapt.emit()
 		elif velocity.y < 0:
 			velocity.y = 0
 	else:
-		velocity.y = Handling.fall(velocity.y, delta)
+		velocity.y = Handling.fall(velocity.y, delta, setup.gravity, setup.fall) if griffin_enabled else Handling.fall(velocity.y, delta)
 	var falling := -velocity.y
 	move_and_slide()
 	if is_on_floor() and _airborne and falling > 3.0:
@@ -385,16 +427,21 @@ func _process(delta: float) -> void:
 	# or the look back is holding the facing.
 	if keyed and dodge <= 0 and motion.dash == Vector3.ZERO:
 		_coasting = false
-	if _face_hold <= 0 and (keyed or (pace > .5 and not _coasting)) and dodge <= 0 and motion.dash == Vector3.ZERO and hurt <= 0:
+	if mouse_look and not staged and _face_hold <= 0:
+		_face_goal = drawn_steer + PI
+	elif _face_hold <= 0 and (keyed or (pace > .5 and not _coasting)) and dodge <= 0 and motion.dash == Vector3.ZERO and hurt <= 0:
 		var local := Basis(Vector3.UP, steer).inverse() * toward
 		var angle := .12 if griffin_enabled else .56
 		_face_goal = atan2(toward.x, toward.z) - angle * clampf(-local.z / toward.length(), 0, 1)
-	body.rotation.y = lerp_angle(body.rotation.y, _face_goal, 1 - exp(-delta * 15))
-	var tilt := lean * sin(PI * dodge / Handling.DODGE_TIME)
+	if griffin_enabled:
+		body.rotation.y = rotate_toward(body.rotation.y, _face_goal, deg_to_rad(setup.turn) * delta)
+	else:
+		body.rotation.y = lerp_angle(body.rotation.y, _face_goal, 1 - exp(-delta * 15))
+	var tilt := lean * sin(PI * dodge / motion.duration)
 	var gait := minf(pace / 6.6 + absf(tilt), 1.1)
 	var beat: int
 	if griffin_enabled:
-		griffin.animate(clock, delta, _planar, _drawn_lift, aim_zoom, tilt, cast, gust, hurt*2)
+		griffin.animate(clock, delta, _planar, _drawn_lift, aim_zoom, tilt, cast, gust, hurt*2, view)
 		beat = griffin.foot_beat()
 	else:
 		# Run the original chicken rig backwards so the planted foot pushes back.
@@ -436,8 +483,11 @@ func _arm(current: float, free: float, delta: float) -> float:
 ## slide the camera in behind the hero second, so the body never leaves view.
 func _frame(delta: float) -> void:
 	_glance = _glance.lerp(peek, 1 - exp(-delta * 4.5))
-	var view := drawn_steer + look - _glance.x * .34
-	var base := Basis(Vector3.UP, view)
+	var yaw := drawn_steer + look - _glance.x * .34
+	if griffin_enabled:
+		_griffin_frame(delta, yaw)
+		return
+	var base := Basis(Vector3.UP, yaw)
 	_floor_y = lerpf(_floor_y, drawn_at.y - _drawn_lift, 1 - exp(-delta * 10))
 	aim_zoom = lerpf(aim_zoom, 1.0 if focus else 0.0, 1 - exp(-delta * 8))
 	var swift := clampf(pace / 7.0, 0, 1)
@@ -456,5 +506,36 @@ func _frame(delta: float) -> void:
 	var rise := get_floor_normal().dot(base.z) if is_on_floor() else 0.0
 	_pitch = lerpf(_pitch, TILT + .5 * rise - _glance.y * .1 + aim_zoom * .04, 1 - exp(-delta * 4))
 	camera.global_position = eye + Vector3.UP * (.022 * sin(clock * 1.4) + shake * cos(clock * 64) - .08 * gust)
-	camera.rotation = Vector3(_pitch + .007 * gust, view, shake * .21 * sin(clock * 45))
+	camera.rotation = Vector3(_pitch + .007 * gust, yaw, shake * .21 * sin(clock * 45))
 	camera.fov = lerpf(LENS, GAZE_LENS, gaze) - aim_zoom * 8.0 + swift * 3.0 + gust * 1.1
+
+
+## Use the same boom as the summit. The village still needs wall probes,
+## a slope adjustment and its own long view back down the climb.
+func _griffin_frame(delta: float, yaw: float) -> void:
+	aim_zoom = view.advance(delta, setup, focus and not route_lock)
+	var seat := view.mount(setup, aim_zoom).lerp(GAZE_SEAT, gaze)
+	_lift_boom = lerpf(_lift_boom, lantern_lift, 1. - exp(-delta * 6.))
+	seat.y += _lift_boom * (1. - aim_zoom)
+	var anchor := drawn_at - Vector3.UP * _drawn_lift * (1. - LEAP_FOLLOW)
+	var pivot := view.follow_target(anchor, delta, setup, aim_zoom, seat.z)
+	var rise := get_floor_normal().dot(Basis(Vector3.UP, yaw).z) if is_on_floor() else 0.
+	_pitch = lerpf(_pitch, deg_to_rad(setup.pitch) + .5 * rise, 1. - exp(-delta * 5.))
+	if route_lock:
+		view.look.y = move_toward(view.look.y, 0., delta*2.)
+	var pitch := _pitch + (view.look.y - _glance.y*.1) * (1. - gaze)
+	var boom := Basis.from_euler(Vector3(pitch * (1. - gaze), yaw, 0))
+	var head := anchor + Vector3.UP * 1.15
+	var back := pivot + Vector3.UP * seat.y + boom.z * seat.z
+	var space := get_world_3d().direct_space_state
+	_depth = _arm(_depth, _reach(space, head, back), delta)
+	back = head.lerp(back, _depth)
+	var out := back + boom.x * seat.x
+	_side = _arm(_side, _reach(space, back, out), delta)
+	var eye := back.lerp(out, _side) + Vector3.UP * ((1. - _depth) * .7)
+	# Only the outer part of a sidestep needs a shorter shoulder offset.
+	var deck := smoothstep(73., 78., -eye.z) * (1. - smoothstep(114., 119., -eye.z))
+	eye.x = lerpf(eye.x, clampf(eye.x, -BRIDGE_EYE_LIMIT, BRIDGE_EYE_LIMIT), deck)
+	camera.global_position = eye
+	camera.rotation = view.rotation(pitch, yaw, clock, setup.shake * (shake * 9. + gust * .5))
+	camera.fov = lerpf(lerpf(setup.fov, setup.aim_fov, aim_zoom), GAZE_LENS, gaze)

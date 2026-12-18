@@ -77,11 +77,7 @@ func _warning() -> void:
 		cue = "Stay clear" if clear else "SHIFT    Dodge"
 	else:
 		return
-	draw_warning(size*.5, clampf(pct,0.,1.), clear)
-	# The phoenix dives through the space above the sight.
-	var prompt := Rect2(size*.5 + Vector2(-72,48),Vector2(144,29))
-	_pane(prompt,.84)
-	_text(prompt.position+Vector2(17,20),cue,15,TEAL if clear else AMBER,true)
+	draw_cue(cue, pct, clear)
 
 func _draw() -> void:
 	if not game or _snap or game.lit >= 3:

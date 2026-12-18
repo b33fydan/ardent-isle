@@ -1,7 +1,6 @@
 extends Node
-## Hosts the original boss scene, untouched and in its own local coordinates,
-## and keeps the journey around it. The boss brings its own camera, environment,
-## hero, sound and limits; this wrapper only watches and catches one key.
+## Host the original boss in its own local coordinates, carry equipment
+## across the fade and keep the journey intact when the player retries.
 
 signal won
 
@@ -10,6 +9,12 @@ const BOSS := "res://clearing.tscn"
 ## its deepest from 2.4 to 4.2.
 const LEAVE_AT := 4.3
 
+# Carry equipment into the first attempt only. R still starts a fresh fight.
+const Quill := preload("res://quill_state.gd")
+const GriffinView := preload("res://storm/griffin_view.gd")
+var approach_quill: Quill
+var view: GriffinView
+var show_hud := true
 var boss: Node3D
 var tries := 0
 var bowed := false
@@ -22,6 +27,11 @@ func _ready() -> void:
 
 func _raise() -> void:
 	boss = (load(BOSS) as PackedScene).instantiate()
+	if tries == 0 and approach_quill:
+		boss.quill = approach_quill
+	if view:
+		boss.shoulder_view = view
+	boss.interface.visible = show_hud
 	add_child(boss)
 	tries += 1
 	bowed = false
@@ -47,6 +57,7 @@ func retry() -> void:
 	if finished or boss == null or boss.studio_active:
 		return
 	remember_choices()
+	show_hud = boss.interface.visible
 	remove_child(boss)
 	boss.queue_free()
 	_raise()

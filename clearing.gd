@@ -6,10 +6,11 @@ var chicken: Node3D = preload("res://art/hero.glb").instantiate()
 const Griffin := preload("res://ridge_griffin.gd")
 var griffin: Griffin
 # A pinned Studio export. Experiments in F2 never overwrite the live ridge.
-var setup: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://storm/griffin_flame.json"))
+const GriffinView := preload("res://storm/griffin_view.gd")
+var setup := GriffinView.profile()
 var quill := preload("res://quill_state.gd").new()
 var field := preload("res://storm/phoenix_hud.gd").new()
-var shoulder_view := preload("res://storm/griffin_view.gd").new()
+var shoulder_view := GriffinView.new()
 var griffin_enabled := false
 var quill_trail := Sparks.glow(Color("#50efff"),2.35)
 var star_trail := Sparks.glow(Color("#ffcd42"),3.2)

@@ -16,9 +16,13 @@ On Windows, double-click [First Flame - Journey.cmd](First%20Flame%20-%20Journey
 godot res://isle_world/preview/Walkthrough.tscn -- --gi --shafts --contact --rain --griffin
 ```
 
-Cast at the Hearth with **F** or a click, then light both orchard lanterns to open the bridge. Hold **W** to run, use **A/D** to steer, and hold **S** to turn back. Jump the ember wave with **Space**, then tap **Shift** to dodge the low pass. You can keep **W** held through both moves. **R** returns to the last checkpoint or retries the summit fight. **J** swaps heroes.
+Use the mouse to look around, **W/S** to move forward or back and **A/D** to strafe. Hold right-click to aim and press **Q** to switch shoulders. **Tab** restores the free cursor and the keyboard steering used by the chicken. In that mode **A/D** turn the view and holding **S** turns the hero around.
 
-The walk and the fight share [Light movement](isle_world/preview/handling.gd). On the approach, the Griffin reaches 7.8 m/s forward in 0.20 seconds. At the summit he uses the [Griffin Studio export](storm/griffin_flame.json) and runs at 6.2 m/s both forward and sideways. Both setups carry forward speed through a sidestep. Press Space during a dodge to jump as it ends. On the ridge, **M** switches between Light and Classic once you’re grounded and out of a dodge. The choice lasts through retries. Movement Studio keeps its own tuning and saved profiles.
+Light the Hearth and both fruit lanterns by clicking with the reticle over each mark or pressing **F** for assistance. The radar shows unlit lanterns and then the way onward. At the bridge the camera aligns with the lane. Keep running, use **Space** to leap the wave, then **Shift** to dodge the low pass. Stand still on the climb to look back at the village.
+
+The walk and the fight share [Light movement](isle_world/preview/handling.gd) and the [Griffin Studio export](storm/griffin_flame.json). Forward and sideways speed are both 6.2 m/s, or 4.96 m/s when aiming. The dodge carries forward speed. Press Space during a dodge to jump as it ends. On the ridge, **M** switches between Light and Classic once you're grounded and out of a dodge.
+
+The floating card carries Quill charges, reserve, armor and health into the summit. **X** refills, **H** hides the HUD, and **J** swaps heroes. **R** returns to the last checkpoint on the approach, starts a fresh fight at the summit, or replays the journey after the ending.
 
 ### Standalone ridge encounter
 
@@ -79,6 +83,8 @@ The rain uses [Lantern Hollow's particle shader](storm/rain.gdshader) and a [rid
 To test the switch and time the same camera path four times per setting, run the following commands. The timing CSV goes in `.qa/rain/`. Add `--capture-off` or `--capture-on` after `--compare-rain` to save matched stills instead.
 
 ```sh
+godot --headless --fixed-fps 30 --script isle_world/tests/journey_test.gd -- --gi --shafts --contact --rain --griffin
+godot --headless --fixed-fps 75 --script isle_world/tests/handling_test.gd -- --griffin
 godot --headless --fixed-fps 60 --script tools/griffin_encounter_test.gd -- --gi --shafts --contact --rain --griffin
 godot --headless --fixed-fps 60 --script tools/phoenix_rain_test.gd -- --gi --shafts --contact --rain
 godot --headless --fixed-fps 30 --script tools/playtest.gd -- --gi --shafts --contact --rain
@@ -129,7 +135,7 @@ On Windows, double-click [Movement Studio.cmd](Movement%20Studio.cmd) to start i
 - **Dodge** controls distance, duration, recovery, momentum and the input buffer. The default sidestep moves 3.3 m in 0.30 seconds with 0.20 seconds of recovery. Hold W, tap Shift and press Space during the sidestep to jump on exit. Changes to a sidestep apply to the next one.
 - **HUD** controls the floating card’s scale, side and vertical offsets, smoothing, glass opacity, idle fade and armor segmentation. Target plates and the Play radar have separate switches. Press **I** for the live guide.
 
-The Studio uses [First Flame handling](isle_world/preview/handling.gd) with camera-relative steering, the court’s collisions and a separate set of tuning values. The standalone fight and the summit share a fixed [profile snapshot](storm/griffin_flame.json). Editing the Studio profile leaves the active fight and the approach unchanged.
+The Studio uses [First Flame handling](isle_world/preview/handling.gd) with camera-relative steering, the court’s collisions and a separate set of tuning values. The full journey and the standalone fight share a fixed [profile snapshot](storm/griffin_flame.json). Editing the Studio profile leaves the active fight and the approach unchanged.
 
 ### Try a setup
 

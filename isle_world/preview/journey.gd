@@ -10,6 +10,7 @@ const World := preload("res://isle_world/FirstFlameWorld.tscn")
 const Explorer := preload("res://isle_world/preview/explorer.gd")
 const Stage := preload("res://isle_world/preview/stage.gd")
 const Cues := preload("res://isle_world/preview/cues.gd")
+const Quill := preload("res://quill_state.gd")
 const Hud := preload("res://isle_world/preview/hud.gd")
 const Summit := preload("res://isle_world/preview/summit.gd")
 const Awakening := preload("res://isle_world/preview/awakening.gd")
@@ -53,6 +54,8 @@ var stage: Stage
 var hero: Explorer
 var cues: Cues
 var hud: Hud
+var quill: Quill
+var hit_flash := 0.
 var summit: Summit
 var awakening: Awakening
 var shot: MeshInstance3D
@@ -91,6 +94,8 @@ func _begin() -> void:
 	act = Act.EXPLORE
 	mask = 0
 	checkpoint = 0
+	quill = Quill.new()
+	hit_flash = 0.
 	clock = 0.0
 	hint = ""
 	marks.clear()
@@ -188,6 +193,7 @@ func _begin() -> void:
 	hud = Hud.new()
 	hud.journey = self
 	canvas.add_child(hud)
+	_sync_controls()
 	var curtain := CanvasLayer.new()
 	curtain.layer = 20
 	add_child(curtain)
@@ -248,10 +254,12 @@ func _process(delta: float) -> void:
 	delta = minf(delta, .06)
 	clock += delta
 	_said_left = maxf(0, _said_left - delta)
-	if clock - _last_move > 2.8:
+	if act == Act.EXPLORE and not hero.griffin_enabled and clock - _last_move > 2.8:
 		using_mouse = false
 	match act:
 		Act.EXPLORE:
+			quill.advance_status(delta)
+			hit_flash = move_toward(hit_flash, 0., 1.9 * delta)
 			_explore(delta)
 		Act.AWAKENING:
 			marks.clear()
@@ -291,6 +299,9 @@ func _explore(delta: float) -> void:
 	# On the climb, standing still turns the camera back to the village.
 	var still := hero.pace < .2 and hero.movement().length() < .1 and not _busy and shot == null
 	_idle = _idle + delta if still else 0.0
+	if hero.griffin_enabled and (hero.focus or clock - _last_move < .35):
+		_idle = 0.
+		still = false
 	_rest = _rest + delta if still and at.z < -126.0 and at.z > -170.0 else 0.0
 	var want := 1.0 if _rest > 1.1 else 0.0
 	hero.gaze = move_toward(hero.gaze, want, delta * (.8 if want > 0 else 2.8))
@@ -318,8 +329,7 @@ func _explore(delta: float) -> void:
 		var u := cursor.x / frame.x * 2.0 - 1.0
 		var v := cursor.y / frame.y * 2.0 - 1.0
 		hero.peek = Vector2(signf(u) * smoothstep(.45, 1.0, absf(u)), signf(v) * smoothstep(.5, 1.0, absf(v)))
-	hero.shoulder = _shoulder_side(at)
-	_reticles()
+	_frame_lanterns(at)
 	_fly_shot(delta)
 	hint = _hint()
 	if at.z < SUMMIT_GATE and not _busy:
@@ -333,7 +343,7 @@ func _hint() -> String:
 	if cues.wave == Cues.Wave.ROLLING and not cues.wave_cleared:
 		return "Space    Leap over the wave"
 	if cues.passing in [Cues.Pass.LOCK, Cues.Pass.SWEEP]:
-		return "Stay clear"
+		return "Sidestep the dive" if lane_warning else "Stay clear"
 	if _nudge > 0:
 		return "Both fruit lanterns must glow"
 	if hero.gaze > .5:
@@ -341,7 +351,9 @@ func _hint() -> String:
 	if _idle > 12.0:
 		return "R    Back to the last checkpoint"
 	if mask & 1 == 0 and z > -30.0:
-		return "" if _intro < 2.4 else "Click the cold lantern    or press F"
+		if _intro < 2.4:
+			return ""
+		return "Light the Hearth    /    Click or F" if hero.griffin_enabled else "Click the cold lantern    or press F"
 	var fruit := mask & 6
 	if fruit == 0:
 		return "WASD    Follow the embers" if z > -30.0 else "Wake the two fruit lanterns"
@@ -354,10 +366,9 @@ func _hint() -> String:
 	return ""
 
 
-## Lanterns the hero could light from here, for the overlay.
-## Stand the camera where the cold lanterns ahead are clear of the hero's own
-## body: over the right shoulder, the left, or straight behind at the fork.
-func _shoulder_side(at: Vector3) -> float:
+## Clear the player's silhouette at the fork. Lift the Griffin's boom
+## just enough to see the lanterns, leaving the chosen shoulder alone.
+func _frame_lanterns(at: Vector3) -> void:
 	var frame := Basis(Vector3.UP, hero.steer)
 	var ahead: Array[Vector3] = []
 	for i in 3:
@@ -366,8 +377,13 @@ func _shoulder_side(at: Vector3) -> float:
 		var local := (_lanterns[i] - at) * frame
 		if local.z < -1.5 and local.length() < 32.0:
 			ahead.append(local)
+	if hero.griffin_enabled:
+		var gap := .3 if ahead.is_empty() else _clearance(ahead, hero.view.side)
+		hero.lantern_lift = .42 * (1. - smoothstep(-.055, 0., gap))
+		return
 	if ahead.is_empty():
-		return 1.0
+		hero.shoulder = 1.
+		return
 	# Change sides only for a clearly better view.
 	var best := hero.shoulder
 	var most := _clearance(ahead, best) + .02
@@ -376,7 +392,7 @@ func _shoulder_side(at: Vector3) -> float:
 		if gap > most:
 			most = gap
 			best = side
-	return best
+	hero.shoulder = best
 
 
 ## How clear of the hero's shape the cold lanterns ahead are, in radians as the
@@ -385,6 +401,8 @@ func _shoulder_side(at: Vector3) -> float:
 ## streams out to the left, is clear whichever side the camera stands.
 func _clearance(ahead: Array[Vector3], side: float) -> float:
 	var seat := Explorer.SEAT
+	if hero.griffin_enabled:
+		seat = Vector3(hero.setup.offset, hero.setup.height, hero.setup.distance)
 	var size := Explorer.SIZE
 	var body := atan2(-seat.x * side, seat.z)
 	var horn := atan2((2.25 if hero.griffin_enabled else Explorer.HORN_REACH) * size, seat.z)
@@ -415,25 +433,53 @@ func _reticles() -> void:
 			continue
 		var on := eye.unproject_position(at)
 		if frame.has_point(on):
-			marks.append({"at": on, "index": i, "near": using_mouse and on.distance_to(cursor) < ASSIST})
+			var near := (using_mouse or hero.mouse_look) and on.distance_to(aim_point()) <= ASSIST
+			marks.append({"at": on, "index": i, "near": near})
+
+
+func aim_point() -> Vector2:
+	return get_viewport().get_visible_rect().size * .5 if hero.mouse_look or not using_mouse else cursor
+
+
+func _sync_controls() -> void:
+	using_mouse = false
+	hero.view.look = Vector2.ZERO
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if hero.mouse_look else Input.MOUSE_MODE_HIDDEN
+	hud.field.visible = hero.griffin_enabled
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if act == Act.SUMMIT:
 		return
-	if event is InputEventMouseMotion:
-		cursor = event.position
+	if event is InputEventMouseMotion and act == Act.EXPLORE:
 		_last_move = clock
-		using_mouse = true
+		if hero.mouse_look:
+			hero.orbit(event.screen_relative)
+		else:
+			cursor = event.position
+			using_mouse = true
 	elif event is InputEventMouseButton:
 		if act != Act.EXPLORE:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			_launch(event.position, false)
+			if not hero.mouse_look:
+				cursor = event.position
+				using_mouse = true
+			_launch(aim_point(), false)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			hero.focus = event.pressed
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_TAB:
+				if act == Act.EXPLORE and hero.griffin_enabled:
+					hero.view.lock_mouse = not hero.view.lock_mouse
+					_sync_controls()
+			KEY_Q:
+				if act == Act.EXPLORE and hero.griffin_enabled:
+					hero.view.swap()
+			KEY_X:
+				if act == Act.EXPLORE and hero.griffin_enabled and not _busy:
+					quill.refill()
 			KEY_F:
 				if act == Act.EXPLORE:
 					_launch(Vector2.ZERO, true)
@@ -445,6 +491,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_J:
 				if act == Act.EXPLORE:
 					hero.set_griffin(not hero.griffin_enabled)
+					_sync_controls()
 					get_tree().set_meta("first_flame_griffin", hero.griffin_enabled)
 			KEY_H:
 				hud.visible = not hud.visible
@@ -456,6 +503,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## lantern, or F for the nearest one ahead.
 func _launch(point: Vector2, assisted: bool) -> void:
 	if shot or _busy or hero.frozen or hero.hurt > 0:
+		return
+	if hero.griffin_enabled and not quill.fire():
 		return
 	var eye := hero.camera
 	var frame := get_viewport().get_visible_rect().grow(160)
@@ -531,6 +580,7 @@ func _clear_shot() -> void:
 
 
 func _kindle(index: int) -> void:
+	hit_flash = 1.
 	var both_before := mask & 6 == 6
 	mask |= 1 << index
 	world.set_lantern_mask(mask)
@@ -578,6 +628,8 @@ func _miss(_what: String) -> void:
 		return
 	_busy = true
 	misses += 1
+	if hero.griffin_enabled:
+		quill.take_hit()
 	hero.knock(Vector3(-signf(hero.global_position.x) * 1.4, 3.35, 9.5))
 	# No key counts until the hero is put back.
 	hero.frozen = true
@@ -593,6 +645,9 @@ func _miss(_what: String) -> void:
 
 func _respawn(index: int) -> void:
 	_clear_shot()
+	if quill.health <= 0:
+		quill.armor = 100
+		quill.health = 100
 	hero.frozen = false
 	hero.place(_marker(CHECKPOINTS[index]))
 	_intro = maxf(_intro, 3.2)
@@ -627,9 +682,12 @@ func _enter_summit() -> void:
 		if voice != _bed:
 			voice.queue_free()
 	_bed.stream_paused = true
-	remove_child(explore)
-	hud.hide()
 	summit = Summit.new()
+	summit.approach_quill = quill
+	summit.view = hero.view
+	summit.show_hud = hud.visible
+	hud.hide()
+	remove_child(explore)
 	summit.name = "Summit"
 	summit.won.connect(_enter_awakening)
 	add_child(summit)
@@ -658,6 +716,7 @@ func _enter_awakening() -> void:
 	awakening.reached.connect(_on_wake)
 	explore.add_child(awakening)
 	awakening.begin(world, stage)
+	hud.field.hide()
 	hud.card = 0.0
 	hud.card_title = "Home is warm again"
 	hud.card_line = "R    Play again"

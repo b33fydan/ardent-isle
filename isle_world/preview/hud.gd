@@ -7,6 +7,7 @@ const SUN := Color("#ffb444")
 const DARK := Color("#180f2eda")
 const TINTS: Array[Color] = [Color("#ffb85c"), Color("#d4f56e"), Color("#bf9bff")]
 
+var field := preload("res://isle_world/preview/journey_hud.gd").new()
 var journey: Node
 var shown := ""
 var fade := 0.0
@@ -19,9 +20,15 @@ var card_line := ""
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	process_priority = 1
+	add_child(field)
+	field.setup(journey)
 
 
 func _process(delta: float) -> void:
+	# Project after the hero's camera settles for this frame.
+	if journey.act == 0:
+		journey._reticles()
 	var want: String = journey.hint
 	if want != shown:
 		fade = maxf(0, fade - delta * 6)
@@ -58,14 +65,15 @@ func _draw() -> void:
 		# In the clear sky above the cottage, where the title sat at the start.
 		_letter(card_title, Vector2(middle, size.y * .17), 30, PAPER, true, card)
 		_letter(card_line, Vector2(middle, size.y * .17 + 38), 17, SUN, true, card)
-	if journey.act != 0:
+	if journey.act != 0 or (field.visible and journey.hero.gaze > .55):
 		return
+	var left := 177. if field.visible and journey.hero.setup.radar else 38.
 	for i in 3:
-		_diamond(Vector2(38 + 23 * i, 41), 9, TINTS[i] if journey.mask & (1 << i) else DARK, PAPER)
-	if journey.lane_warning:
+		_diamond(Vector2(left + 23 * i, 41), 9, TINTS[i] if journey.mask & (1 << i) else DARK, PAPER)
+	if journey.lane_warning and not field.visible:
 		_dodge_panel(journey.cues.time_left())
 	elif shown != "":
-		_letter(shown, Vector2(109, 48), 19, PAPER, false, fade)
+		_letter(shown, Vector2(left + 71, 48), 19, PAPER, false, fade)
 	var spin: float = journey.clock
 	for mark: Dictionary in journey.marks:
 		var at: Vector2 = mark.at
@@ -75,7 +83,7 @@ func _draw() -> void:
 			draw_arc(at, r, a, a + 1, 14, DARK, 4, true)
 			draw_arc(at, r, a, a + 1, 14, PAPER if mark.near else TINTS[mark.index], 2, true)
 		_diamond(at, 7, TINTS[mark.index], PAPER)
-	if journey.using_mouse:
+	if journey.using_mouse and not field.visible:
 		var cursor: Vector2 = journey.cursor
 		for dir: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.LEFT, Vector2.DOWN]:
 			draw_line(cursor + dir * 5, cursor + dir * 12, DARK, 4, true)

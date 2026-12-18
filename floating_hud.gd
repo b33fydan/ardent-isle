@@ -172,3 +172,10 @@ func draw_warning(centre: Vector2, pct: float, clear := false) -> void:
 	var tint := TEAL if clear else (CORAL if pct > .72 else AMBER)
 	draw_arc(centre,36,-PI/2,TAU-PI/2,70,Color(INK,.63),5.,true)
 	draw_arc(centre,36,-PI/2,TAU*pct-PI/2,70,tint,3.,true)
+
+func draw_cue(cue: String, pct: float, clear: bool) -> void:
+	draw_warning(size*.5, clampf(pct,0.,1.), clear)
+	# The phoenix dives through the space above the sight.
+	var prompt := Rect2(size*.5 + Vector2(-72,48),Vector2(144,29))
+	_pane(prompt,.84)
+	_text(prompt.position+Vector2(17,20),cue,15,TEAL if clear else AMBER,true)

@@ -74,6 +74,8 @@ func run() -> void:
 	await snap("02_wing_shadow")
 	await wait_for(func() -> bool: return game._intro > 3.6, 400)
 	await snap("03_square")
+	if game.hero.mouse_look:
+		key(KEY_TAB)
 	click(lantern_on_screen(0))
 	await wait_for(func() -> bool: return game.mask == 1, 100)
 	await frames(50)
@@ -87,6 +89,8 @@ func run() -> void:
 	await frames(40)
 	await snap("06_orchard_pear_lit")
 	click(lantern_on_screen(2))
+	if game.hero.griffin_enabled:
+		key(KEY_TAB)
 	await wait_for(func() -> bool: return game.mask == 7, 100)
 	await frames(70)
 	await snap("07_orchard_both_lit")
