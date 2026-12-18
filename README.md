@@ -24,9 +24,107 @@ godot
 | Space | Jump the wave |
 | Shift | Dodge toward the side with more room |
 | A or D with Shift | Choose which way to dodge |
+| G | Toggle signed distance field global illumination (SDFGI) |
+| V | Toggle golden volumetric shafts independently of GI |
+| C | Toggle contact shadows under the hero’s feet |
+| O | Toggle screen-space ambient occlusion (SSAO) |
+| B | Toggle the storm without restarting the encounter |
+| J | Switch between the Griffin and the chicken in place |
+| F2 | Suspend the encounter and enter the Movement Studio |
 | H | Hide or show the interface |
 | R | Restart |
 | Esc | Quit |
+
+### The Griffin in First Flame
+
+Double-click [First Flame - Rain.cmd](First%20Flame%20-%20Rain.cmd) on Windows to play as the Griffin in the storm with GI, golden shafts, contact shadows and ambient occlusion. A normal launch still starts with the chicken at dusk. You can select the Griffin and the storm independently.
+
+```sh
+godot -- --gi --shafts --contact --rain --griffin
+godot -- --griffin
+```
+
+Hold right-click for a closer view over the Griffin's shoulder. His near wing folds away as he raises the Crystal Quill. Click a mark or press **F** to send a star from the tip. Jump to open both wings, then use **Shift** to dodge the dive. The camera follows the phoenix through the turn. The two heroes share the same movement, jump timing and hit detection.
+
+**J** changes heroes without losing progress. **R** keeps the selected hero and weather. **F2** suspends the fight and **F1** returns from the Studio. The encounter uses the [Studio rig](studio/griffin.gd) with [animations and lights for the ridge](ridge_griffin.gd). Hero selection in First Flame never edits a Studio profile.
+
+### Rain on the ridge
+
+Press **B** during the fight to compare the weather from the same position. **R** keeps the chosen weather for that replay. **G**, **V**, **C** and **O** remain independent. **H** hides the interface for a clean view. The lanterns sit outside the playable area. The phoenix's downstroke sends a ripple through the puddles and pushes the rain aside. During a dive the glare fades along the marked path. Screen-space reflections can fade near the edge of the camera view.
+
+The rain uses [Lantern Hollow's particle shader](storm/rain.gdshader) and a [ridge material](storm/wet_ridge.gdshader) that preserves the original paper textures. The included stereo rain loop can be regenerated with `python tools/rain_sound.py` and NumPy.
+
+To test the switch and time the same camera path four times per setting, run the following commands. The timing CSV goes in `.qa/rain/`. Add `--capture-off` or `--capture-on` after `--compare-rain` to save matched stills instead.
+
+```sh
+godot --headless --fixed-fps 60 --script tools/griffin_encounter_test.gd -- --gi --shafts --contact --rain --griffin
+godot --headless --fixed-fps 60 --script tools/phoenix_rain_test.gd -- --gi --shafts --contact --rain
+godot --headless --fixed-fps 30 --script tools/playtest.gd -- --gi --shafts --contact --rain
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-rain
+```
+
+## Lantern Hollow
+
+[Lantern Hollow.cmd](Lantern%20Hollow.cmd) opens the separate night rain study in Godot 4.5.1. It uses the same Windows executable lookup as the studio. The scene has no dependency on the reference video. It does not read or write studio profiles.
+
+```sh
+godot res://storm/storm.tscn
+godot res://storm/storm.tscn -- --tour
+```
+
+| Control | Action |
+| --- | --- |
+| T | Play the 41.2-second camera route, or interrupt it and take over in free flight |
+| WASD, Shift, mouse | Move, sprint and look around |
+| Space, Ctrl | Jump and dodge, or fly up and down in free flight |
+| V, F | Switch between walking and the griffin, or toggle free flight |
+| L or left click | Carry or put away the lantern during free exploration |
+| Hold right click | Zoom in first person or free flight |
+| B | Compare the storm and dry ground from the same spot |
+| R, H, F3 | Return to the trailhead, show controls, toggle frame rate |
+| Esc | Release the pointer, then press again to quit. Click to recapture. |
+
+The dry comparison disables rain and spray, animated wet surfaces, screen-space reflections and volumetric fog. Both views use the same terrain, lamps, ambient occlusion and moonlight. Rain streaks use world-space velocities and local light falloff. Splashes and surface waves are sampled separately. Reflections depend on information visible to the camera. The ground and lamp posts have collision. Foliage is decorative.
+
+```sh
+godot --headless --fixed-fps 60 --script tools/storm_check.gd
+godot --resolution 1920x1080 --disable-vsync --fixed-fps 60 --script tools/storm_check.gd -- --measure
+```
+
+The second command times the rendered trailhead after warmup, twice per setting in reverse order. The simulation advances in fixed steps while FPS is measured in wall-clock time.
+
+## Movement Studio
+
+Press **F2** in First Flame to enter the High Court. **F1** returns to the same encounter, including the original hero, marks, lighting and flight phase. The new movement and camera settings stay in the studio.
+
+On Windows, double-click [Movement Studio.cmd](Movement%20Studio.cmd) to start in the studio. The launcher looks for Godot in `.qa/godot` and then on the PATH. It enables GI, shafts and contact shadows for First Flame. From a terminal, use `godot -- --studio` or append those lighting options yourself.
+
+### Try a setup
+
+1. With the panel open, **drag the scene** to frame the hero, **right-drag** to orbit, and scroll to change camera distance. Move with **WASD** or the arrow keys while tuning. Click a number to enter an exact value. Starting pitch applies immediately and on respawn.
+2. Select **Explore** to look around freely and turn toward movement. Select **Combat** for camera-relative strafing or **Aim** to preview the close shoulder view. Each view has its own framing. For a front view, select Explore and orbit around the hero.
+3. Choose **Griffin**, **Falcon-Man**, or **Chicken** in the Hero row. All three share one movement capsule. Try the ramp straight ahead, stairs beside it, stepping stones to the left, and narrow passage to the right. The stairs have a continuous collision slope to keep movement smooth.
+4. Press **F2** to play with the mouse captured. Hold the right mouse button to aim. Click to cast a folded star at one of the seven practice targets. The reticle turns green when you have a clear hit. Press **F2** or **Esc** to release the mouse.
+
+**Griffin and the Crystal Quill.** Run `godot -- --studio --griffin` for a one-time start in Play with your current camera. Opening this preview leaves saved setups intact. Edits still autosave as usual. New setups default to Griffin. Older setups retain their original hero. For a full view, try Explore at 4.5 m distance, 1.45 m pivot height, zero offset and 52° FOV. Jump to open the wings, then aim to tuck them. The Quill moves with the casting hand and lights up on a practice cast. The wings and sword are visual and do not change jump physics, collision or damage.
+
+| Studio control | Action |
+| --- | --- |
+| WASD or arrows, Shift | Move, hold to sprint |
+| Space, Ctrl | Jump, dodge |
+| Q, E | Swap the current shoulder, switch Explore and Combat |
+| R | Return to the start and reset the hit counter |
+| 1, 2 | Switch between live setups A and B |
+| F2 or Tab | Toggle the panel and mouse capture |
+| F1 or Esc with the panel open | Return to First Flame |
+
+### Compare and save
+
+Both live setups save automatically. To start from the same values, use **A → B** and confirm, then edit B. Switch with **1** and **2** on the same stretch of the course. **Defaults** resets the active setup. **Presets** and **+** let you save a named copy, load it into either setup, update it, or delete it. Updates and deletions require a second click.
+
+**Copy JSON** puts the active settings on the clipboard for a prompt. **Export file** creates a new JSON file in `user://movement_exports/` and opens its folder. The live setups and named presets live in `user://movement_studio.json` (on Windows, under `%APPDATA%\Godot\app_userdata\Ardent Isle`). The studio saves tuning values and hero choice. Temporary aim preview, position and mouse look reset between sessions.
+
+The [studio scene](studio/studio.tscn) uses a separate viewport and physics world. The [movement controller](studio/motor.gd) and [orbit camera](studio/orbit_camera.gd) are independent of the [avatar](studio/avatar.gd). Both generated models are included. To rebuild with Python and NumPy, run `python studio/griffin_model.py` or `python studio/falcon_model.py` and reimport the project.
 
 ## How the encounter works
 
@@ -43,7 +141,72 @@ godot --headless --fixed-fps 30 --quit-after 3000 --script tools/playtest.gd
 godot --headless --fixed-fps 30 --quit-after 7500 --script tools/lanes.gd
 ```
 
-The first script checks 27 gameplay outcomes, including a missed cast, a full orbit, losing a mark, victory, and replay. The second checks 72 combinations of starting position, flight direction, and player response. To repeat it at 24 or 60 fps, change `--fixed-fps` and set `--quit-after 17000`.
+The first script checks 43 outcomes, including lighting changes, a missed cast, a full orbit, losing a mark, victory, and replay. The second checks 72 combinations of starting position, flight direction, and player response. To repeat it at 24 or 60 fps, change `--fixed-fps` and set `--quit-after 17000`.
+
+These studio tests use isolated settings files. The last script also runs in a rendered window if you omit `--headless`.
+
+```sh
+godot --headless --script tools/studio_profiles_test.gd
+godot --headless --fixed-fps 60 --script tools/studio_motion_test.gd
+godot --headless --fixed-fps 60 --script tools/studio_test.gd -- --gi --shafts --contact
+```
+
+### Compare global illumination
+
+Lighting starts in the original mode. Press **G** to switch, or launch with `godot -- --gi` to start with SDFGI. Allow a moment for the indirect lighting to settle. The ridge and valley contribute bounce light. The moving birds and paper scraps receive it without being baked into the scenery.
+
+After importing, run these separately in Godot 4.5.1. Leave movement and zoom controls untouched. Omit `--fullscreen` to test the default 1280 × 720 window.
+
+```sh
+# Capture matched pairs with the HUD hidden.
+godot --fullscreen --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --capture
+# Time the full encounter with the HUD visible.
+godot --fullscreen --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd
+# On Vulkan, skip presentation to measure throughput independently of display refresh.
+godot --fullscreen --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --offscreen
+```
+
+The benchmark warms up both settings, then times four runs per setting in alternating pairs. Each run skips 30 frames for the lighting to settle and measures 960 frames through the first dive and recovery. The 60 Hz step fixes the simulation. FPS uses elapsed wall time between draws. Each run must complete one pass at the same simulation time. The offscreen test needs the renderer to keep processing GPU resources every step. If it skips frames, use the displayed run instead.
+
+Captures and per-frame CSVs go to `.qa/gi/` and are replaced on repeat runs. The offscreen capture option keeps the HUD visible to check the exact benchmark workload.
+
+### Compare volumetric lighting with GI on
+
+Start the game with `godot -- --gi --shafts` and use **V** to compare. The [mist shader](wing_mist.gdshader) shapes bands of denser mist near the phoenix. A [shadow-casting light](shafts.gd) shines through the moving wings and fades during the close pass to keep the dodge lane clear. Both effects are optional and start off unless requested.
+
+These replays lock SDFGI on and change only the volumetric effect. The output goes to `.qa/shafts/`. Remove `--offscreen` from the second command to measure fullscreen presentation.
+
+```sh
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-shafts --capture
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-shafts --offscreen
+```
+
+### Compare contact shadows with GI and volumetric lighting on
+
+Start with `godot -- --gi --shafts --contact`. Press **C** to compare the chicken’s feet against the stone, then jump with **Space**. Contact shadows are off by default. [The controller](contact_shadows.gd) tracks the animated toes and heels. [The shader](contact_shadow.gdshader) approximates their short-range shadows on the ridge, fading the effect as each foot lifts. This local effect leaves the existing directional shadows and ambient occlusion in place.
+
+The following commands keep both SDFGI and the shafts enabled. The matched stills include a jump. Timed runs use the same passive replay as the other lighting comparisons. Results go to `.qa/contact/`. Omit `--offscreen` to time fullscreen presentation.
+
+```sh
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-contact --capture
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-contact --offscreen
+```
+
+### Compare ambient occlusion with GI, shafts and contact shadows on
+
+The original encounter already used screen-space ambient occlusion (SSAO), and it remains on by default. Start with `godot -- --gi --shafts --contact` and press **O** to compare the shading between overlapping feathers and under the scarf. Add `--no-ao` to start with SSAO off.
+
+These commands keep SDFGI, volumetric lighting and contact shadows enabled. Capture the two sets of stills in separate launches so the volumetric fog starts on the same frame. The last command times four runs per setting using the same replay. Results go to `.qa/ao/`. Omit `--offscreen` to measure fullscreen presentation.
+
+```sh
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-ao --capture-off
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-ao --capture-on
+# Save Godot's grayscale SSAO mask for the same frames.
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-ao --capture-ao-buffer
+godot --fullscreen --rendering-driver vulkan --disable-vsync --audio-driver Dummy --fixed-fps 60 --script tools/compare_gi.gd -- --compare-ao --offscreen
+```
+
+### Export for macOS
 
 For a local macOS build, install the Godot 4.5.1 export templates and run the following commands.
 

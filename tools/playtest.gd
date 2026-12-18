@@ -66,10 +66,14 @@ func replay() -> void:
 func clear_wave() -> void:
 	await wait_for(func(): return game.surge>0)
 	await wait_for(func(): return game.surge>.99)
+	if not game.contact.visible:
+		key(KEY_C)
 	key(KEY_SPACE)
 	await wait_for(func(): return game.wave_crossed)
 	check(game.hero.position.y>.32,"leap clears wave")
+	check(not game.contact.active and game.contact.stones.all(func(s): return s.material_overlay == null), "contact shadows clear during leap")
 	await phase(Flight.Phase.CIRCLE)
+	check(game.contact.active and game.contact.stones.all(func(s): return s.material_overlay == game.contact.shade), "contact shadows return on landing")
 
 func run() -> void:
 	change_scene_to_file("res://clearing.tscn")
@@ -77,6 +81,32 @@ func run() -> void:
 	game = current_scene
 	await frames(20)
 	check(game.lit==0 and game.charm.visible,"ready to cast")
+	var initial_gi: bool = game.env.sdfgi_enabled
+	key(KEY_G)
+	check(game.env.sdfgi_enabled != initial_gi, "toggle indirect lighting")
+	key(KEY_G)
+	check(game.env.sdfgi_enabled == initial_gi, "restore original lighting")
+	var initial_shafts: bool = game.env.volumetric_fog_enabled
+	key(KEY_V)
+	check(game.shafts.visible != initial_shafts and game.env.volumetric_fog_enabled != initial_shafts, "toggle mist and backlight together")
+	key(KEY_V)
+	check(game.shafts.visible == initial_shafts and game.env.volumetric_fog_enabled == initial_shafts, "restore volumetric lighting")
+	check(game.env.sdfgi_enabled == initial_gi, "shaft toggle leaves GI unchanged")
+	var initial_contact: bool = game.contact.visible
+	check(initial_contact == ("--contact" in OS.get_cmdline_user_args()), "contact shadows honor startup option")
+	var initial_ao: bool = game.env.ssao_enabled
+	check(initial_ao == ("--no-ao" not in OS.get_cmdline_user_args()), "ambient occlusion defaults on unless disabled at startup")
+	key(KEY_O)
+	check(game.env.ssao_enabled != initial_ao, "toggle ambient occlusion")
+	check(game.env.sdfgi_enabled == initial_gi and game.shafts.visible == initial_shafts
+			and game.env.volumetric_fog_enabled == initial_shafts and game.contact.visible == initial_contact,
+			"ambient occlusion toggle leaves GI, shafts and contact shadows unchanged")
+	key(KEY_O)
+	check(game.env.ssao_enabled == initial_ao, "restore ambient occlusion")
+	key(KEY_C)
+	check(game.contact.visible != initial_contact and game.env.sdfgi_enabled == initial_gi and game.env.volumetric_fog_enabled == initial_shafts, "toggle contact shadows independently")
+	if not game.contact.visible:
+		key(KEY_C)
 	key(KEY_H)
 	check(not game.interface.visible and not game.charm.visible,"hide HUD and marker")
 	key(KEY_H)
@@ -87,6 +117,12 @@ func run() -> void:
 	await frames(14)
 	Input.action_release("ui_right")
 	focus(true)
+	# process_frame precedes the animation update. Sample the finished pose
+	# before physics moves the player again.
+	await physics_frame
+	var toe: Vector3 = game.griffin.left_foot.to_global(Vector3(0,-.1,.27)) if game.griffin_enabled else game.rig.clothes.BootL.to_global(Vector3(-.035,-.561,.307))
+	check(game.contact.active and not game.contact.stones.is_empty() and game.contact.shade.get_shader_parameter("center") == game.hero.global_position
+			and game.contact.tips[1].is_equal_approx(toe), "contact shadows follow strafe")
 	await frames(13)
 	check(game.hero.position.x>1 and game.camera.fov<45,"strafe and focus")
 	click(target())

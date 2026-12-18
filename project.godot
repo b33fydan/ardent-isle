@@ -14,6 +14,9 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 [rendering]
 renderer/rendering_method="forward_plus"
+environment/volumetric_fog/volume_size=128
+environment/volumetric_fog/use_filter=0
+environment/volumetric_fog/volume_depth=96
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 anti_aliasing/quality/msaa_3d=1

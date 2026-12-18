@@ -18,6 +18,7 @@ static func glow(color: Color, power: float) -> StandardMaterial3D:
 
 static func chip(ink: Color, energy: float) -> MeshInstance3D:
 	var particle := MeshInstance3D.new()
+	particle.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	particle.mesh = BoxMesh.new()
 	particle.material_override = glow(ink,energy)
 	particle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

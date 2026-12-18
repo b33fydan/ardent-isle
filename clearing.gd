@@ -1,8 +1,19 @@
 extends Node3D
 
-var hero: Node3D = preload("res://art/hero.glb").instantiate()
+# One player transform owns movement, hit detection and tracking for both rigs.
+var hero := Node3D.new()
+var chicken: Node3D = preload("res://art/hero.glb").instantiate()
+const Griffin := preload("res://ridge_griffin.gd")
+var griffin: Griffin
+var griffin_enabled := false
+var griffin_view := 0.
+var quill_trail := Sparks.glow(Color("#50efff"),2.35)
+var star_trail := Sparks.glow(Color("#ffcd42"),3.2)
 var bird: Node3D = preload("res://art/phoenix.glb").instantiate()
 var camera := Camera3D.new()
+var env := Environment.new()
+var shafts := preload("res://shafts.gd").new()
+var contact := preload("res://contact_shadows.gd").new()
 var clock := 0.0
 const Plumage := preload("res://plumage.gd")
 const Sparks := preload("res://sparks.gd")
@@ -68,16 +79,31 @@ var interface := Overlay.new()
 var step_clock := 0.0
 var last_move := 0.0
 var leaving := false
+var studio_active := false
+var rain_enabled := false
+const Rain := preload("res://storm/first_flame.gd")
+var weather: Rain
+var rain_audio: AudioStreamPlayer
+var ridge: Node3D
+var sun := DirectionalLight3D.new()
+var edge := DirectionalLight3D.new()
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	add_child(preload("res://art/valley.glb").instantiate())
-	add_child(preload("res://art/ridge.glb").instantiate())
+	ridge = preload("res://art/ridge.glb").instantiate()
+	add_child(ridge)
 	add_child(hero)
+	hero.add_child(chicken)
 	add_child(bird)
-	rig = Plumage.new(bird,hero)
+	rig = Plumage.new(bird,chicken)
 	add_child(sparks)
 	add_child(air)
+	# Only the ridge and valley are stationary. Moving meshes receive bounce
+	# light but must not be baked into the distance field at their first pose.
+	for actor in [hero, bird, sparks, air]:
+		for mesh in actor.find_children("*", "GeometryInstance3D", true, false):
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(camera)
 	camera.fov = 51.0
 	camera.position = Vector3(1.49,1.41,4.91)
@@ -87,8 +113,55 @@ func _ready() -> void:
 	bird.rotation.y = -.39
 	_lighting()
 	_setup_encounter()
+	for light in find_children("*", "Light3D", true, false):
+		light.light_volumetric_fog_energy = 0
+	add_child(shafts)
+	shafts.setup(env)
+	add_child(contact)
+	contact.setup(ridge, rig.clothes.BootL, rig.clothes.BootR)
+	var args := OS.get_cmdline_user_args()
+	set_griffin(get_tree().get_meta("first_flame_griffin","--griffin" in args and "--studio" not in args))
+	griffin_view = float(griffin_enabled)
+	set_rain(get_tree().get_meta("first_flame_rain", "--rain" in OS.get_cmdline_user_args()))
 	# Pose the models and place particles before the first draw, including on replay.
 	_process(0.0)
+	if "--studio" in OS.get_cmdline_user_args() and not get_tree().has_meta("studio_started"):
+		get_tree().set_meta("studio_started", true)
+		_open_studio.call_deferred()
+
+func set_griffin(enabled: bool) -> void:
+	if enabled == griffin_enabled:
+		return
+	griffin_enabled = enabled
+	if not griffin:
+		griffin = Griffin.new()
+		hero.add_child(griffin)
+	chicken.visible = not enabled
+	griffin.visible = enabled
+	if enabled:
+		contact.bind_feet(griffin.left_foot,griffin.right_foot,true)
+	else:
+		contact.bind_feet(rig.clothes.BootL,rig.clothes.BootR,false)
+	_pose_hero(0.)
+	contact.follow(hero)
+
+func set_rain(enabled: bool) -> void:
+	if enabled == rain_enabled:
+		return
+	rain_enabled = enabled
+	if not weather:
+		weather = Rain.new()
+		add_child(weather)
+		weather.setup(camera,ridge,env,sun,edge,fill)
+		rain_audio = AudioStreamPlayer.new()
+		rain_audio.stream = preload("res://audio/rain.wav")
+		rain_audio.volume_db = -8.5
+		add_child(rain_audio)
+	weather.set_enabled(enabled)
+	if enabled:
+		rain_audio.play()
+	else:
+		rain_audio.stop()
 
 func _light(at: Vector3, tint: Color, energy: float, reach: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
@@ -101,7 +174,6 @@ func _light(at: Vector3, tint: Color, energy: float, reach: float) -> OmniLight3
 
 func _lighting() -> void:
 	var world := WorldEnvironment.new()
-	var env := Environment.new()
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://dusk.gdshader")
 	env.sky = Sky.new()
@@ -110,13 +182,19 @@ func _lighting() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#c2adff")
 	env.ambient_light_energy = .34
+	# The fog hides the valley beyond the third cascade.
+	env.sdfgi_cascades = 3
+	env.sdfgi_min_cell_size = .15
+	env.sdfgi_bounce_feedback = .35
+	env.sdfgi_energy = 1.6
+	env.sdfgi_enabled = "--gi" in OS.get_cmdline_user_args()
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.0
 	env.glow_enabled = true
 	env.glow_intensity = 1.16
 	env.glow_bloom = .04
 	env.glow_hdr_threshold = 1.09
-	env.ssao_enabled = true
+	env.ssao_enabled = "--no-ao" not in OS.get_cmdline_user_args()
 	env.ssao_radius = .48
 	env.ssao_intensity = 2.3
 	env.ssao_light_affect = .4
@@ -130,7 +208,6 @@ func _lighting() -> void:
 	env.fog_light_energy = .78
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-37, -33, 0)
 	sun.light_color = Color("#ffdfb8")
 	sun.light_energy = .78
@@ -143,7 +220,6 @@ func _lighting() -> void:
 	fill = _light(Vector3(1,3.4,2),Color("#ffe8a3"),4.4,4.1)
 	backlight = _light(Vector3(2,6,-14),Color("#ff7626"),43,13)
 
-	var edge := DirectionalLight3D.new()
 	edge.rotation_degrees = Vector3(-16, 159, 0)
 	edge.light_color = Color("#ffad35")
 	edge.light_energy = 1.28
@@ -219,11 +295,23 @@ func _process(delta: float) -> void:
 		bow = smoothstep(.85,2.4,ending)*(1.0-smoothstep(4.2,6.5,ending))
 	_flight(delta)
 	_frame(delta)
-	hero.rotation.y = heading + 2.58 + .046*speed.z - .047*speed.x
-	var tilt := lean*sin(PI*dodge/DODGE_TIME)
-	rig.run(clock,delta,minf(speed.length()/4+absf(tilt),1),hero.position.y,cast,gust,tilt,hurt*2)
+	shafts.follow(bird, flight.near_pass)
+	_pose_hero(delta)
+	contact.follow(hero)
+	if rain_enabled:
+		weather.follow(camera,bird,hero,gust,air,flight)
+		weather.rain.set_hand_light(griffin.glow.global_position if griffin_enabled else Vector3.ZERO,griffin_enabled)
 	_encounter(delta)
 	interface.queue_redraw()
+
+func _pose_hero(delta: float) -> void:
+	var tilt := lean*sin(PI*dodge/DODGE_TIME)
+	if griffin_enabled:
+		hero.rotation.y = heading + 2.69 + .1*aim_zoom
+		griffin.animate(clock,delta,speed,hero.position.y,aim_zoom,tilt,cast,gust,hurt*2)
+	else:
+		hero.rotation.y = heading + 2.58 + .046*speed.z - .047*speed.x
+		rig.run(clock,delta,minf(speed.length()/4+absf(tilt),1),hero.position.y,cast,gust,tilt,hurt*2)
 
 func _flight(delta: float) -> void:
 	var old := flight.phase
@@ -320,6 +408,13 @@ func _frame(delta: float) -> void:
 	var close := flight.near_pass
 	camera.fov = 51.0-aim_zoom*8.0+bow*4.0+wide*10+close*9+gust*1.1
 	camera.position = follow+base*Vector3(1.49-aim_zoom*.04-.32*wide-.44*close,1.41+hero.position.y*.62+aim_zoom*.44+wide*.92,4.91-aim_zoom*.55+wide*1.85+close*2.25)
+	# Pull back to keep the outer primaries in frame on a jump. Focus tightens
+	# over the casting shoulder while the dive keeps the original lane camera.
+	griffin_view = lerpf(griffin_view,float(griffin_enabled),1.-exp(-delta*10.))
+	var shoulder := griffin_view*(1.-wide)
+	var spread := smoothstep(0.,.78,hero.position.y)*(1.-aim_zoom)
+	camera.position += base*Vector3(.18-.23*aim_zoom,.15-.47*aim_zoom,.40-.8*aim_zoom+spread*.6)*shoulder
+	camera.fov += shoulder*(spread*4.-aim_zoom*1.5)
 	var rumble := .043*force*sin(impact_age*48)
 	camera.position.y += .022*sin(clock*1.4)+shake*cos(clock*64)+rumble-.082*gust
 	var tilt := lerpf(.118-track+aim_zoom*.041,.104-.058*close,wide)
@@ -369,6 +464,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_launch(event.position)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_F2:
+				_open_studio.call_deferred()
 			KEY_F:
 				_launch(camera.unproject_position(charm.global_position))
 			KEY_SHIFT:
@@ -378,7 +475,21 @@ func _unhandled_input(event: InputEvent) -> void:
 					air_speed = 6.65
 					_sound(WING,-16,2.25)
 			KEY_R:
+				get_tree().set_meta("first_flame_rain",rain_enabled)
+				get_tree().set_meta("first_flame_griffin",griffin_enabled)
 				get_tree().reload_current_scene()
+			KEY_J:
+				set_griffin(not griffin_enabled)
+			KEY_B:
+				set_rain(not rain_enabled)
+			KEY_G:
+				env.sdfgi_enabled = not env.sdfgi_enabled
+			KEY_V:
+				shafts.set_enabled(not shafts.visible)
+			KEY_C:
+				contact.visible = not contact.visible
+			KEY_O:
+				env.ssao_enabled = not env.ssao_enabled
 			KEY_H:
 				interface.visible = not interface.visible
 				charm.visible = interface.visible and lit < 3 and surge <= 0 and not flight.queued and flight.phase==Flight.Phase.HOVER
@@ -396,9 +507,18 @@ func _launch(point: Vector2) -> void:
 		return
 	var goal := _mark_position()
 	on_target = point.distance_to(camera.unproject_position(goal)) < ASSIST
-	shot_origin = rig.clothes.Horn.to_global(Vector3(.145,.414,.932))
+	var ink := Color("#fff1a4")
+	if griffin_enabled:
+		# Release from the visible tip before the follow-through. The path
+		# stays fixed if the player swaps heroes during the cast.
+		shot_origin = griffin.tip()
+		ink = Color("#99ffff")
+	else:
+		shot_origin = rig.clothes.Horn.to_global(Vector3(.145,.414,.932))
+	for star in trail:
+		star.material_override = quill_trail if griffin_enabled else star_trail
 	shot_end = camera.project_position(point,camera.global_position.distance_to(goal))
-	shot = Sparks.chip(Color("#fff1a4"),5.6)
+	shot = Sparks.chip(ink,5.6)
 	shot.position = shot_origin
 	shot.scale = Vector3(.135,.135,.38)
 	add_child(shot)
@@ -406,7 +526,7 @@ func _launch(point: Vector2) -> void:
 	cast = 1
 	shake = .031
 	_sound(SPARK,-6)
-	sparks.burst(shot_origin,10,Color("#ffc258"),.4)
+	sparks.burst(shot_origin,10,ink if griffin_enabled else Color("#ffc258"),.4)
 
 func _kindle() -> void:
 	lit += 1
@@ -486,8 +606,35 @@ func _encounter(delta: float) -> void:
 		shot = null
 
 
+func _open_studio() -> void:
+	if studio_active or leaving:
+		return
+	var studio := (load("res://studio/studio.tscn") as PackedScene).instantiate()
+	studio_active = true
+	process_mode = Node.PROCESS_MODE_DISABLED
+	interface.get_parent().hide()
+	hide()
+	camera.clear_current(false)
+	for child in get_children():
+		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
+			child.stream_paused = true
+	studio.connect("return_requested", _resume_encounter.bind(studio), CONNECT_ONE_SHOT)
+	get_tree().root.add_child(studio)
+
+func _resume_encounter(studio: Node) -> void:
+	studio.queue_free()
+	studio_active = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	camera.make_current()
+	show()
+	interface.get_parent().show()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	for child in get_children():
+		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
+			child.stream_paused = false
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and not studio_active:
 		_leave()
 
 func _leave() -> void:

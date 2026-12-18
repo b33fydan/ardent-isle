@@ -36,7 +36,7 @@ func _draw() -> void:
 	for i in 3:
 		_diamond(Vector2(x+23*i,41),9,SUN if i < world.lit else DARK,PAPER)
 	var instruction := "Light the three marks"
-	var help := "WASD   Move      Click   Cast      Right click   Focus      Space   Leap      Shift   Dodge      F   Assist      H   Hide"
+	var help := "WASD   Move      Click   Cast      Right click   Focus      Space   Leap      Shift   Dodge      F   Assist      B   Rain      J   Hero      H   Hide"
 	if world.surge > 0:
 		instruction = "Space    Leap over the wave"
 	elif world.flight.phase != Flight.Phase.HOVER:
@@ -56,7 +56,14 @@ func _draw() -> void:
 		if world.flight.checked and world.flight.phase!=Flight.Phase.CIRCLE:
 			instruction = world.result if world.result_left>0 else "Find the next mark"
 	_letter(instruction,Vector2(109,48),19,PAPER)
-	_letter(help,Vector2(30,size.y-25),16,PAPER)
+	if not help.is_empty():
+		# Give the controls some contrast against the moving puddle highlights.
+		var bottom := Vector2(0,size.y)
+		var span := Vector2(size.x,0)
+		var fade := Vector2.UP*76
+		draw_polygon(PackedVector2Array([bottom,bottom+span,bottom+span+fade,bottom+fade]),
+			PackedColorArray([DARK,DARK,Color(DARK,0),Color(DARK,0)]))
+		_letter(help,Vector2(30,size.y-25),16,PAPER)
 	if world.charm.visible:
 		var mark: Vector2 = world.camera.unproject_position(world.charm.global_position)
 		var near: bool = world.using_mouse and mark.distance_to(world.cursor)<world.ASSIST
