@@ -3,8 +3,12 @@ extends Control
 const UI := preload("res://studio/ui.gd")
 const Tuning := preload("res://studio/tuning.gd")
 const WIDTH := 426
-const TABS := ["Camera", "Motion", "Jump", "Dodge", "Aim", "HUD"]
-const TAB_X := [0, 72, 142, 201, 269, 320, 378]
+const TABS := ["Camera", "Motion", "Jump", "Dodge", "Aim", "HUD", "Weather"]
+const TAB_X := [0, 62, 121, 168, 221, 258, 300, 378]
+const Mixer := preload("res://studio/weather/panel.gd")
+var mixer: Mixer
+var _sample_start := 0
+var _draws := 0
 var host
 var tab := "Camera"
 var sliders := {}
@@ -17,6 +21,13 @@ var _list: ItemList
 var _confirm := ""
 var _clone: Button
 var _heroes := {}
+var _stops := {}
+var _hero_label: Label
+var _defaults: Button
+var _route: Button
+var _fixed: Button
+var _shot_tip: Label
+var _place := ""
 var _presets: Button
 var _save: Button
 var _invert: Button
@@ -29,6 +40,7 @@ var _thumb: Texture2D
 
 func setup(parent) -> void:
 	host = parent
+	process_priority = 2
 	size = Vector2(WIDTH, 810)
 	UI.line(self, Rect2(0,0,WIDTH,810), UI.PANEL)
 	UI.line(self, Rect2(0,0,1,810))
@@ -45,20 +57,24 @@ func setup(parent) -> void:
 	_save = UI.button(self, "+", Rect2(352,102,50,36), new_preset, "Save as a named preset", 20)
 	for i in TABS.size():
 		var label: String = TABS[i]
-		var btn := UI.button(self, label, Rect2(24+TAB_X[i],155,TAB_X[i+1]-TAB_X[i]-2,43), select_tab.bind(label), "", 14)
+		var btn := UI.button(self, label, Rect2(24+TAB_X[i],155,TAB_X[i+1]-TAB_X[i]-2,43), select_tab.bind(label), "Mix weather    F3" if label=="Weather" else "", 13)
 		btn.add_theme_stylebox_override("normal", UI.box(UI.CLEAR))
 		tabs[label] = btn
 	UI.line(self, Rect2(24,198,378,1))
 	_marker = UI.line(self, Rect2(24,197,93,3), UI.GOLD)
 	UI.place(self, _content, Rect2(24,212,378,439))
 	UI.line(self, Rect2(24,654,378,1))
-	UI.label(self, "Hero", Rect2(24,665,96,36), 15, UI.MUTED)
+	_hero_label = UI.label(self, "Hero", Rect2(24,665,68,36), 15, UI.MUTED)
 	var hints := ["Griffin with the Crystal Quill", "Original studio falcon", "Original First Flame hero"]
 	for i in Tuning.HEROES.size():
 		var hero: String = Tuning.HEROES[i]
 		_heroes[hero] = UI.button(self, hero, Rect2(92+105*i,666,100,36), host.set_hero.bind(hero), hints[i])
+	var places: Array = host.VillageWalk.STOPS.keys()
+	for i in places.size():
+		var stop: String = places[i]
+		_stops[stop] = UI.button(self, stop, Rect2(92+105*i,666,100,36), host.visit.bind(stop), "Walk from the " + stop.to_lower())
 	_context = UI.label(self, "", Rect2(24,708,378,26), 13, UI.MUTED)
-	UI.button(self, "Defaults", Rect2(24,745,106,41), host.restore_defaults, "Reset this setup to the original studio values")
+	_defaults = UI.button(self, "Defaults", Rect2(24,745,106,41), host.restore_defaults)
 	UI.button(self, "Copy JSON", Rect2(137,745,126,41), host.copy_setup, "Copy these values to paste into a prompt")
 	UI.button(self, "Export file", Rect2(270,745,132,41), host.export_setup, "Write a new JSON file and show it in its folder")
 	_thumb = _make_thumb()
@@ -75,6 +91,24 @@ func _make_thumb() -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 func refresh() -> void:
+	var village: bool = host.walk != null
+	var framing := village and tab == "Camera"
+	_hero_label.text = "Go to" if village else "Hero"
+	_defaults.text = "Reset lens" if framing else "Defaults"
+	_defaults.tooltip_text = "Reset just this camera mode" if framing else "Reset this setup to the original Studio values"
+	for control in [slots.Flame,slots.A,slots.B,_clone,_presets,_save]:
+		control.visible = tab!="Weather"
+	if tab=="Weather":
+		mixer.refresh()
+		_defaults.text = "Original"
+		_defaults.tooltip_text = "Restore the scene lighting and clear weather"
+	for key in _stops:
+		_stops[key].visible = village
+		_stops[key].text = host.QuillField.LABELS[key] if host.in_field else key
+		_stops[key].tooltip_text = "Go to " + _stops[key].text.to_lower()
+	if village:
+		_place = ""
+		follow_shot()
 	for key in slots:
 		UI.style(slots[key], host.active_slot == key)
 	_clone.text = "→ A" if host.active_slot == "B" else "→ B"
@@ -83,27 +117,65 @@ func refresh() -> void:
 		UI.style(_plates, host.s.plates)
 		UI.style(_radar, host.s.radar)
 	for hero in _heroes:
+		_heroes[hero].visible = not village
 		UI.style(_heroes[hero], host.s.hero == hero)
 	UI.style(_presets, tab == "Presets")
-	if tab == "Camera":
+	if framing:
+		UI.style(_route, not host.s.village_fixed)
+		UI.style(_fixed, host.s.village_fixed)
+		_shot_tip.text = ("Keep these four values along the entire walk." if host.s.village_fixed else "Adjust the framing along the whole route.")
+	elif tab == "Camera":
 		UI.style(_invert, host.s.invert_y)
 		_invert.text = "Invert Y    " + ("On" if host.s.invert_y else "Off")
 	for key in sliders:
-		sliders[key].set_value_no_signal(host.s[key])
+		sliders[key].set_value_no_signal(host.camera_value(key))
 		_update_number(key)
 	var count: int = host.profiles.presets.size()
-	_context.text = "%s    /    %s    /    %d saved preset%s" % ["First Flame" if host.s.light else "Classic", host.mode(), count, "" if count == 1 else "s"]
+	_context.text = "%s    /    %s    /    %d saved preset%s" % ["Griffin" if village else ("First Flame" if host.s.light else "Classic"), host.mode(), count, "" if count == 1 else "s"]
+	if tab=="Weather":
+		_context.text = "F4   Next mix    /    F2   Play    /    Measuring…"
+		_sample_start = 0
+
+func _process(_delta: float) -> void:
+	# After the Explorer has calculated this frame's shot, sync the readouts.
+	if is_visible_in_tree() and tab=="Weather":
+		var now := Time.get_ticks_usec()
+		if _sample_start==0:
+			_sample_start = now
+			_draws = 0
+		else:
+			_draws += 1
+			if now-_sample_start>=500000:
+				var frame_ms := (now-_sample_start)*.001/_draws
+				_context.text = "F4   Next mix    /    F2   Play    /    %d FPS    ·    %.1f ms" % [roundi(1000./frame_ms),frame_ms]
+				_sample_start = now
+				_draws = 0
+	if is_visible_in_tree() and host.walk:
+		follow_shot()
+
+func follow_shot() -> void:
+	var location: String = host.walk.area()
+	if _place != location:
+		_place = location
+		for place in _stops:
+			UI.style(_stops[place], place == _place)
+	if tab != "Camera":
+		return
+	for key in sliders:
+		var value: float = host.camera_value(key)
+		sliders[key].set_value_no_signal(value)
+		_update_number(key)
 
 func _update_number(key: String) -> void:
 	var entry: LineEdit = fields[key]
 	if not entry.has_focus():
-		entry.text = str(int(host.s[key])) if key == "pips" else String.num(host.s[key], 2) + entry.get_meta("unit")
+		entry.text = str(int(host.s[key])) if key == "pips" else String.num(host.camera_value(key), 2) + entry.get_meta("unit")
 
 func select_tab(which: String) -> void:
 	tab = which
 	if which == "Aim":
 		host.preview = true
-	elif which == "Camera":
+	elif which in ["Camera","Weather"] or host.walk:
 		host.preview = false
 	rebuild()
 	host.refresh_mode()
@@ -124,12 +196,18 @@ func rebuild() -> void:
 		var index := TABS.find(active)
 		_marker.position.x = 24 + TAB_X[index]
 		_marker.size.x = TAB_X[index+1] - TAB_X[index] - 2
-	if tab == "Presets":
+	if tab == "Weather":
+		mixer = Mixer.new()
+		UI.place(_content,mixer,Rect2(0,0,378,436))
+		mixer.setup(host,_thumb)
+	elif tab == "Presets":
 		_preset_page()
+	elif host.walk and tab == "Camera":
+		_village_camera()
 	elif tab == "Guide":
 		_guide_page()
 	else:
-		var rows := Tuning.rows(tab, host.s.explore, host.s.light)
+		var rows := Tuning.rows(tab, host.s.explore, host.s.light or host.walk != null)
 		for i in rows.size():
 			_add_slider(rows[i], i * (47 if tab == "Camera" else 53))
 		match tab:
@@ -143,17 +221,28 @@ func rebuild() -> void:
 				var y := rows.size() * 53 + 8
 				UI.line(_content, Rect2(0,y,378,1))
 				_detail = UI.label(_content, "", Rect2(1,y+8,378,32),15,UI.JADE,true)
-				var tip := "Hold W to run. Tap Shift for a sidestep." if host.s.light else "Hold Shift to sprint. Press Ctrl to dodge."
+				var flame: bool = host.s.light or host.walk != null
+				var tip := "Hold W to run. Tap Shift for a sidestep." if flame else "Hold Shift to sprint. Press Ctrl to dodge."
 				if tab == "Jump":
-					tip = "Press Space during a dodge to jump on exit." if host.s.light else "Try the stepping stones on the left."
+					tip = "Press Space during a dodge to jump on exit." if flame else "Try the stepping stones on the left."
 				if tab == "Dodge":
-					tip = "Hold W through Shift to keep moving forward.\nUse A or D to choose a side." if host.s.light else "Use Ctrl to dash in your movement direction."
+					tip = "Hold W through Shift to keep moving forward.\nUse A or D to choose a side." if flame else "Use Ctrl to dash in your movement direction."
 				UI.label(_content, tip, Rect2(1,y+38,378,52),15,UI.MUTED)
 			"HUD":
 				_plates = UI.button(_content, "Target plates", Rect2(0,380,133,38), _toggle.bind("plates"))
 				_radar = UI.button(_content, "Radar in Play", Rect2(140,380,130,38), _toggle.bind("radar"))
 				UI.button(_content, "Guide   I", Rect2(277,380,101,38), host.guide)
 	refresh()
+
+func _village_camera() -> void:
+	_route = UI.button(_content, "Follow route", Rect2(0,1,185,37), host.select_shot.bind(false), "Adjust the moving cinematic camera")
+	_fixed = UI.button(_content, "Fixed shot", Rect2(193,1,185,37), host.select_shot.bind(true), "Recall your fixed framing")
+	for i in Tuning.VILLAGE.size():
+		_add_slider(Tuning.VILLAGE[i], 54 + i*56)
+	_shot_tip = UI.label(_content, "", Rect2(0,275,378,28), 14, UI.JADE)
+	UI.button(_content, "Pin this view", Rect2(0,317,185,37), host.pin_shot, "Copy the four route values to Fixed shot")
+	UI.button(_content, "Swap shoulder   Q", Rect2(193,317,185,37), host.swap)
+	UI.label(_content,"Drag for height. Right-drag to turn and tilt.\nScroll for distance. Press C for shoulder view.",Rect2(0,367,378,51),14,UI.MUTED)
 
 func _guide_page() -> void:
 	UI.label(_content, "Reading the HUD", Rect2(0,0,230,36), 19,UI.LIGHT,true)
@@ -165,6 +254,14 @@ func _guide_page() -> void:
 		["Practice targets", "Break white armor, then hit the center for 50.\nThe radar in Play shows direction and range.", Color("#d8a8ff")],
 		["T   Timing drill", "Leap or move sideways before the ring fills.\nR resets the drill, all targets and your armor.", Color("#ff9982")],
 	]
+	if host.in_field:
+		notes = [
+			["Crystal Quill", "Tap F or left-click in Play for a single cut.\nTap three times or hold to finish the chain.", UI.JADE],
+			["Crosscut  /  Backhand  /  Rising slice", "Each mark lights on contact. The third cut\nlifts the straw sentry off its stand.", UI.GOLD],
+			["Straw sentry", "The counter shows hits. The sentry never dies.\nPress R to reset and stand within reach.", UI.LIGHT],
+			["Footwork", "Space leaps. Shift breaks out of a swing.\nHold Ctrl to walk and use Q to swap shoulders.", Color("#d8a8ff")],
+			["Field camera", "Press C for the close view. Use the Camera tab\nto tune the moving shot or pin a fixed view.", Color("#ff9982")],
+		]
 	for i in notes.size():
 		var y := 51 + i * 77
 		UI.line(_content, Rect2(0,y+3,3,15), notes[i][2])
@@ -179,14 +276,15 @@ func _info() -> void:
 	if not _detail:
 		return
 	var s: Dictionary = host.s
+	var flame := bool(s.light) or host.walk != null
 	match tab:
 		"Motion":
-			var pace: float = s.forward if s.light else s.walk
+			var pace: float = s.forward if flame else s.walk
 			_detail.text = "Full speed in %.2f s    /    Stop in %.2f s" % [pace / s.accel, pace / s.brake]
 		"Jump":
 			# Integrate using the same fixed step as the character on a flat floor.
 			var dt := 1. / Engine.physics_ticks_per_second
-			var up: float = s.launch if s.light else sqrt(2. * s.jump * s.gravity) - .5 * s.gravity * dt
+			var up: float = s.launch if flame else sqrt(2. * s.jump * s.gravity) - .5 * s.gravity * dt
 			var ticks := 0
 			var height := 0.
 			var apex := 0.
@@ -194,10 +292,10 @@ func _info() -> void:
 				ticks += 1
 				height += up * dt
 				apex = maxf(apex, height)
-				up = Tuning.Handling.fall(up, dt, s.gravity, s.fall if s.light else s.gravity)
+				up = Tuning.Handling.fall(up, dt, s.gravity, s.fall if flame else s.gravity)
 			_detail.text = "Apex %.2f m    /    Air time %.2f s" % [apex, ticks * dt]
 		"Dodge":
-			_detail.text = "Ready again in %.2f s" % [s.dodge_time + (s.recovery if s.light else .24)]
+			_detail.text = "Ready again in %.2f s" % [s.dodge_time + (s.recovery if flame else .24)]
 
 func _add_slider(row: Array, y: int) -> void:
 	var key: String = row[0]
@@ -214,7 +312,7 @@ func _add_slider(row: Array, y: int) -> void:
 	bar.min_value = row[2]
 	bar.max_value = row[3]
 	bar.step = row[4]
-	bar.value = host.s[key]
+	bar.value = host.camera_value(key)
 	bar.focus_mode = Control.FOCUS_NONE
 	bar.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	bar.add_theme_icon_override("grabber", _thumb)
@@ -227,14 +325,15 @@ func _add_slider(row: Array, y: int) -> void:
 	UI.place(_content, bar, Rect2(0,y+25,378,22))
 	sliders[key] = bar
 	if key == "card_idle":
-		bar.drag_started.connect(func(): host.hud.field.preview_idle = true)
-		bar.drag_ended.connect(func(_changed): host.hud.field.preview_idle = false)
+		var overlay = host.walk.overlay if host.walk else host.hud.field
+		bar.drag_started.connect(func(): overlay.preview_idle = true)
+		bar.drag_ended.connect(func(_changed): overlay.preview_idle = false)
 	bar.value_changed.connect(func(value):
 		host.adjust(key, value)
 		_info()
 		_update_number(key))
 	number.focus_entered.connect(func():
-		number.text = String.num(host.s[key], 2)
+		number.text = String.num(host.camera_value(key), 2)
 		number.select_all.call_deferred())
 	number.focus_exited.connect(func():
 		if number.text.is_valid_float() and is_finite(number.text.to_float()):

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Handling := preload("res://isle_world/preview/handling.gd")
+const VILLAGE := preload("res://isle_world/preview/village_camera.gd").CHANNELS
 
 # key, label, lower bound, upper bound, step, initial value, unit
 const CAMERA := [
@@ -75,6 +76,11 @@ static func defaults() -> Dictionary:
 	var settings := {"hero": "Griffin", "explore": false, "invert_y": false, "light": false, "plates": true, "radar": true}
 	for row in CAMERA + EXPLORE + MOTION + JUMP + AIM + FLAME + LEAP + DODGE + HUD:
 		settings[row[0]] = row[5]
+	settings.village_fixed = false
+	settings.village_lateral = 1.22
+	for row in VILLAGE:
+		settings[row[0]] = row[5]
+		settings[row[0] + "_trim"] = 0.
 	return settings
 
 static func flame() -> Dictionary:
@@ -93,6 +99,10 @@ static func ranges() -> Dictionary:
 	var limits := {}
 	for row in CAMERA + EXPLORE + MOTION + JUMP + AIM + FLAME + LEAP + DODGE + HUD:
 		limits[row[0]] = Vector2(row[2], row[3])
+	for row in VILLAGE:
+		limits[row[0]] = Vector2(row[2], row[3])
+		limits[row[0] + "_trim"] = Vector2(row[2] - row[3], row[3] - row[2])
+	limits.village_lateral = Vector2(0.,2.2)
 	return limits
 
 static func rows(tab: String, explore: bool, light := false) -> Array:

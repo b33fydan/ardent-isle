@@ -150,10 +150,10 @@ func _commit(named: Dictionary, snapshots: Dictionary) -> bool:
 func copy_text(settings: Dictionary) -> String:
 	return JSON.stringify(_clean(settings), "  ")
 
-func export_json(settings: Dictionary) -> String:
+func export_json(settings: Dictionary, prefix := "movement") -> String:
 	var folder := _path.get_base_dir().path_join("movement_exports")
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
-	var path := folder.path_join("movement-%s-%s.json" % [stamp, _unique_id()])
+	var path := folder.path_join("%s-%s-%s.json" % [prefix, stamp, _unique_id()])
 	return path if _write(path, copy_text(settings)) else ""
 
 func _unique_id() -> String:

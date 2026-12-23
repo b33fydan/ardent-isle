@@ -265,11 +265,14 @@ def build_village():
                           with_chimney=i % 3 != 1, stories=2 if wall > 4 else 1, reflect=i in (1, 3, 4))
 
     # Bunting strung across the square. The Hearth lantern hangs from the first line.
-    for z, sag, height in ((-10.0, 1.15, 5.7), (-21.5, 1.0, 5.4)):
+    for name, z, sag, height in (('Hearth', -10.0, 1.15, 5.7), ('Market', -21.5, 1.0, 5.4)):
         for s in (-1, 1):
             props.post(m, (s * 9.7, 0, z), height + .25, '2f2752', cap='cfc4e6')
+        # Each string can fade independently when a high camera passes through it.
+        m.part('Bunting' + name, (0, height - sag, z))
         props.bunting(m, rng, v(-9.7, height, z), v(9.7, height, z), sag,
                       ['d9cdf3', 'a9a1d6', '8b83c4', 'e9e1fb', '7f79b8'])
+        m.into('Root')
     # Dark street lamps on the edges of the square.
     for x, z, group in ((-8.75, -1.5, 0), (8.75, -6.5, 0), (-8.75, -16.5, 0), (8.75, -19.5, 0),
                         (-8.75, -27.5, 1), (8.75, -27.5, 1)):

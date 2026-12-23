@@ -14,6 +14,7 @@ const GOLD := Color("#f0ad52")
 const CREAM := Color("#ffe8a5")
 
 var _paper := StandardMaterial3D.new()
+var _coating := preload("res://isle_world/materials/paper.tres").duplicate() as ShaderMaterial
 var _faces := SurfaceTool.new()
 var _ground := StaticBody3D.new()
 var _rng := RandomNumberGenerator.new()
@@ -44,6 +45,11 @@ func _ready() -> void:
 	_target(Vector3(-11, 4.1, -13))
 	_target(Vector3(7, 1.7, 12))
 	_target(Vector3(-7, 1.7, 12))
+
+func apply_weather(rain: float, snow: float) -> void:
+	_coating.set_shader_parameter("breeze",0.)
+	_coating.set_shader_parameter("surface_weather",Vector2(rain,snow))
+	_ground.get_node("Face").material_override = _coating if rain+snow>0. else _paper
 
 func _finish_surface(parent: Node3D) -> void:
 	var art := MeshInstance3D.new()

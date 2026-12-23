@@ -10,4 +10,4 @@ if not exist "%GODOT_EXE%" (
         exit /b 1
     )
 )
-start "Ardent Isle" "%GODOT_EXE%" --path "%~dp0." --fullscreen -- --studio --gi --shafts --contact
+start "Ardent Isle" "%GODOT_EXE%" --path "%~dp0." --fullscreen -- --studio --gi --shafts --contact %*

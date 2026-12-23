@@ -67,13 +67,24 @@ func _draw() -> void:
 		_letter(card_line, Vector2(middle, size.y * .17 + 38), 17, SUN, true, card)
 	if journey.act != 0 or (field.visible and journey.hero.gaze > .55):
 		return
+	var scenic := field.visible and field.quiet
+	_market_caption(scenic)
+	if scenic:
+		if journey.hero.village_camera.listening:
+			return
+		for mark: Dictionary in journey.marks:
+			_diamond(mark.at, 6. if mark.near else 4., TINTS[mark.index], DARK)
+		if not journey.marks.is_empty():
+			draw_circle(journey.aim_point(), 2.3, PAPER)
+		return
 	var left := 177. if field.visible and journey.hero.setup.radar else 38.
-	for i in 3:
-		_diamond(Vector2(left + 23 * i, 41), 9, TINTS[i] if journey.mask & (1 << i) else DARK, PAPER)
-	if journey.lane_warning and not field.visible:
-		_dodge_panel(journey.cues.time_left())
-	elif shown != "":
-		_letter(shown, Vector2(left + 71, 48), 19, PAPER, false, fade)
+	if not field.desk_open:
+		for i in 3:
+			_diamond(Vector2(left + 23 * i, 41), 9, TINTS[i] if journey.mask & (1 << i) else DARK, PAPER)
+		if journey.lane_warning and not field.visible:
+			_dodge_panel(journey.cues.time_left())
+		elif shown != "":
+			_letter(shown, Vector2(left + 71, 48), 19, PAPER, false, fade)
 	var spin: float = journey.clock
 	for mark: Dictionary in journey.marks:
 		var at: Vector2 = mark.at
@@ -88,6 +99,33 @@ func _draw() -> void:
 		for dir: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.LEFT, Vector2.DOWN]:
 			draw_line(cursor + dir * 5, cursor + dir * 12, DARK, 4, true)
 			draw_line(cursor + dir * 5, cursor + dir * 12, PAPER, 1.8, true)
+
+
+func _market_caption(scenic: bool) -> void:
+	if journey.hero.focus or journey.hero.drawn_at.z < -68.:
+		return
+	var market = journey.village
+	var center := Vector2(size.x * .5, size.y - 45.)
+	if market.speaker:
+		_letter(market.speaker.title, center - Vector2(0,27), 17, SUN, true)
+		_letter(market.message, center, 19, PAPER, true)
+	elif market.moth.hint != "":
+		_letter(market.moth.hint, center, 18, PAPER, true)
+	elif market.nearby:
+		_letter("E    Talk to " + market.nearby.title, center, 18, PAPER, true)
+	elif scenic and journey._intro > 2.4 and not journey.studio_preview:
+		var tip := shown
+		if journey._said_left <= 0:
+			var z: float = journey.hero.drawn_at.z
+			if z > -6.:
+				tip = "WASD   Move      Ctrl   Walk      C   Camera"
+				if (journey.mask & 1) == 0 and not journey.marks.is_empty():
+					tip += "      F   Light Hearth"
+			elif not journey.marks.is_empty():
+				tip = "F   Light a lantern      Hold right mouse to aim"
+			elif z > -30.:
+				tip = ""
+		_letter(tip, center, 17, PAPER, true, fade)
 
 
 func _dodge_panel(remaining: float) -> void:

@@ -18,6 +18,12 @@ godot res://isle_world/preview/Walkthrough.tscn -- --gi --shafts --contact --rai
 
 Use the mouse to look around, **W/S** to move forward or back and **A/D** to strafe. Hold right-click to aim and press **Q** to switch shoulders. **Tab** restores the free cursor and the keyboard steering used by the chicken. In that mode **A/D** turn the view and holding **S** turns the hero around.
 
+**From the cottage to the orchard**, hold **Ctrl** while moving to stroll. Press **E** near a villager to talk. Stop first for a closer view of both characters. Moving or looking around returns control of the camera. Look for Pip under the orange awning and Damson at the blue stall.
+
+The cinematic camera pulls back through the market and rises at the orchard fork. **C** switches between this view and the Studio shoulder view. Aiming brings back the shoulder lens and floating HUD. The regular camera and full running speed return automatically before the bridge. This choice lasts for the current walk and leaves your Studio profile untouched.
+
+After lighting Pear on the left path, look for the little orange moth. Stand still just left of it for a gust and watch the Griffin's wing. This is optional. If you helped it, look closely at the round window when dawn reaches the cottage.
+
 Light the Hearth and both fruit lanterns by clicking with the reticle over each mark or pressing **F** for assistance. The radar shows unlit lanterns and then the way onward. At the bridge the camera aligns with the lane. Keep running, use **Space** to leap the wave, then **Shift** to dodge the low pass. Stand still on the climb to look back at the village.
 
 The walk and the fight share [Light movement](isle_world/preview/handling.gd) and the [Griffin Studio export](storm/griffin_flame.json). Forward and sideways speed are both 6.2 m/s, or 4.96 m/s when aiming. The dodge carries forward speed. Press Space during a dodge to jump as it ends. On the ridge, **M** switches between Light and Classic once you're grounded and out of a dodge.
@@ -127,6 +133,77 @@ Press **F2** in First Flame to enter the High Court. **F1** returns to the same 
 
 On Windows, double-click [Movement Studio.cmd](Movement%20Studio.cmd) to start in the studio. The launcher looks for Godot in `.qa/godot` and then on the PATH. It enables GI, shafts and contact shadows for First Flame. From a terminal, use `godot -- --studio` or append those lighting options yourself.
 
+### Mix the weather
+
+Open [Weather Studio.cmd](Weather%20Studio.cmd) or run `godot -- --studio --field --weather`. **F3** opens Weather anywhere in the Studio. **F4** cycles Honey, Squall, Frost and Heatwave during play. **F2** switches between the desk and Play. The FPS readout measures the current view, including the desk, at the current window size.
+
+- Pick Dawn, Day, Dusk or Night, or drag the clock. Time changes keep your other settings. Mix falling snow with rain and set the snow cover separately. **Original** returns to the location's built-in lighting.
+- Try heat mirage with a low depth of field setting. The shimmer starts beyond the Griffin. The lens follows him as his distance changes. Use Forward+ for depth of field.
+- In Quill Field, grass holds short impressions. Feet kick up fragments, snow or droplets. The rustle dial controls the brush and the contact accents. The training court and village share the sky, precipitation, lens and contact controls.
+- Quill Field shares vertex normals and colors across the ground at every rain level, including zero. The field sun uses one 36 m shadow map throughout so a seam never appears when the rain stops. Wet soil uses enlarged paper grain to break up highlights, with roughness between 0.50 and 0.70 at full rain on exposed ground. The river and folded props use their own finishes. **F5** compares shadow filter quality independently of the wet surface.
+- **Save mix** stores a separate last mix in `user://movement_studio_weather.json`. **Recall mix** restores it. Only the weather launcher starts with this saved mix. Copy and Export on this tab give you weather JSON. Switch tabs for movement presets and the regular camera export.
+
+Run `godot --headless --fixed-fps 60 --script tools/weather_test.gd -- --studio --field --weather` for input, mixing, material isolation, sound and save tests. Rebuild the original sound bank with `python isle_world/tools/field_sounds.py` (NumPy and SciPy). Keep the footfalls WAV import in uncompressed PCM mode.
+
+### Combat 01 · Rain at dusk
+
+Open [Combat 01.cmd](Combat%2001.cmd) or run `godot -- --studio --field --weather --combat-01`. It starts in Play beside the straw sentry. Each fresh launch previews the [62 supplied settings](studio/field/combat-01.json) on Follow Route. At Sparring the starting angle is 17.75°, including the 12.75° trim. The [rain mix](studio/field/combat-01-rain.json) is a visual reconstruction from the screenshot using Squall with 48% depth of field. The movement export did not contain weather.
+
+Use **F3** to edit the weather and **F2** to play. During rain in Quill Field, **F5** switches between Ultra and the original directional shadow filter. The original quality returns when rain stops or you leave the field. **F1** resumes the encounter.
+
+Combat 01 has separate `user://movement_studio_combat_01.json` and `user://movement_studio_combat_01_weather.json` files. Keep variations in B or a named preset and use **Save mix** for weather. Relaunch for the reference view, then use **Recall mix** for your saved weather.
+
+### Spar in Quill Field
+
+Open [Quill Field.cmd](Quill%20Field.cmd) or run `godot -- --studio --field` to start in Play beside the straw sentry. In Movement Studio, **G** switches between Field and Court. **F2** opens the tuning desk. Choose **Sparring**, **River** or **Hilltop** to jump to a different view. Walk through the shallows and up the far bank with **WASD**.
+
+- Tap **F** or left-click in Play for a crosscut. Tap again for a backhand and once more for an upward slice. Hold for one full chain, then release to start another. In the desk, use **F** while the mouse adjusts your view.
+- Each lit mark on the floating card means the blade made contact. The third cut lifts the sentry. **Shift** interrupts the swing with a dodge. **R** returns to sparring and clears the hit count. The sentry always recovers.
+- Run through the fallen leaves and pebbles along the worn path behind the starting spot. Your feet push leaves aside, stones bounce and dirt briefly darkens where you step. Swing the Quill through a drift, even away from the sentry. The first cuts sweep sideways and the rising cut can catch leaves in midair. Rain and snow damp their movement. **R** also puts the ground cover back in its original positions.
+- Hold **Ctrl + WASD** to walk through the dirt. Each planted foot leaves a faint talon print that fades over ten seconds. Both feet stamp on landing. The river stays clear. **R** also clears the tracks.
+- The field shares the Griffin movement and camera controls with Village. On a fresh install the field launcher uses the [exported view](studio/field/griffin_field.json). A saved Studio setup takes priority. Opening the field leaves the saved setup untouched.
+
+Run the field checks with `godot --headless --fixed-fps 60 --script tools/field_test.gd -- --studio --field`. Run `python isle_world/tools/fold_field.py` with NumPy installed to rebuild the field models and sounds.
+
+### Walk Studio with Archon
+
+Open [Walk Studio.cmd](Walk%20Studio.cmd) to start on the turntable with Combat 01 waiting behind it. You can also press **F6** in Quill Field or Combat 01. From the regular Movement Studio press **G** for the field first.
+
+For a lower walk, try **Walk 01 → Flat → Side**. Press **F8** to switch **Low step** on and off. Watch the heel rise behind Archon as the middle talon pushes off. His foot comes down earlier on the forward swing. The timing follows a Mixamo walking reference, adapted to Archon's proportions. It uses the existing leg solver and needs no external animation file.
+
+Low step starts on in Walk Studio and the field. **F8** compares both versions with the same cadence, speed and Foot IK setting. Hold **Ctrl + WASD** in the field to walk. The effect fades out as Archon runs. This switch lasts for the session and stays separate from the saved walk and its JSON export.
+
+To compare **Foot IK**, choose **Feet** for a close-up, click the **Left plant** diamond and press **F7**. The forward talons should sit on the 18° uphill ramp with IK on. Switch between **Flat**, **Uphill**, **Downhill**, **Sidehill** and **Uneven** at the same pose. **Stand** on the sidehill shows the two ankles adjusting independently. **Feet** again restores the wider view.
+
+The Foot IK button and **F7** switch terrain correction for this session. **F6** carries that choice into Combat 01, where **F7** also works. Try **F2 → Hilltop** and walk down toward the river. The field samples its ground mesh under each foot and releases the feet for jumps and dodges. The toggle leaves the walk JSON and movement physics unchanged.
+
+1. Start with **Original**, **Stalk**, **Proud** or [**Walk 01**](studio/walk/walk-01.json). Walk 01 uses 80% cadence and 140% foot lift, with a wing and tail accent on the left foot plant. **Walk 00** appears when the earlier walk is saved in the local profile. Drag to orbit, right-drag to pan vertically and scroll to zoom. A camera button restores the framing. The **Hold original gait** button previews the original stride with the current IK setting while you hold it down.
+2. Choose **Stand** to shape the resting pose or **Walk** to see the weight transfer. **Run** previews the same edits at normal forward speed. The playback buttons change only the preview. Press **Space** to pause and use the arrow keys to step through the cycle in 48 increments.
+3. **Whole cycle** adjusts the base stride and pose. Drag a slider, enter a number or double-click the slider to reset it. Try slowing the cadence, lowering the hips and lifting the chin. The legs bend to keep the feet planted.
+4. Drag the ruler to scrub. Click a diamond to change the body, arms, Quill, wings or tail at just that beat. The four poses blend around the loop. **Clear key** removes the edits at the selected diamond. Use **Ctrl + Z** and **Ctrl + Y** to undo and redo.
+5. **F6** tries the draft immediately in the field. Hold **Ctrl + W** to match the walk preview. Press **F6** again to return to the editor at the same point. **Save walk** persists the current draft for both field launchers in `user://movement_studio_walk.json`. **Revert** recalls the last save and **Copy JSON** includes the pose keys. Unsaved edits last until you leave Movement Studio. The walk profile is separate from the camera, movement and weather files and leaves the village, journey and phoenix unchanged.
+
+Run the focused checks with Godot 4.5.1.
+
+```sh
+godot --headless --script tools/gait_test.gd
+godot --headless --fixed-fps 60 --script tools/footprint_test.gd -- --studio --field --weather --combat-01
+godot --headless --fixed-fps 60 --script tools/walk_studio_test.gd -- --studio --field --weather --combat-01 --walk-studio
+godot --headless --fixed-fps 60 --script tools/foot_ik_test.gd -- --studio --field --weather --combat-01 --walk-studio
+godot --headless --fixed-fps 60 --script tools/low_step_test.gd -- --studio --field --weather --combat-01 --walk-studio
+```
+
+### Walk the village
+
+Select **Village** or press **V** in Movement Studio. To open directly on the village camera, run `godot -- --studio --village`. This loads the playable cottage, market and orchard with the Griffin and Crystal Quill. **V** switches back to the practice court. The preview ends before the bridge.
+
+Walk with **WASD** and hold **Ctrl** to stroll. Try **F** to light a lantern or stop near a villager and press **E**. Use **Go to** to test the same shot at the cottage, in the market and at the orchard fork. **R** returns to the cottage. **F2** switches between tuning and playing.
+
+- **Follow route** shows the current pivot height, boom distance, downward angle and vertical field of view. Drag a slider or type a value while walking. For example, increasing the market FOV from 47.5° to 50.5° adds 3° along the whole route. Camera collision, lantern clearance and conversation framing still apply.
+- **Pin this view** copies the current framing to **Fixed shot**. The four dials then stay constant as you walk. Switch between modes to compare. **Reset lens** restores just the selected camera mode.
+- Drag vertically in the scene for height, scroll for distance, or right-drag to turn and tilt. In Play, hold the right mouse button to aim. **C** toggles the shoulder camera and **Q** swaps sides.
+- The current Studio slot, named presets and JSON exports include both modes. The village always previews the Griffin. Your court hero selection, the shipped journey profile and the paused encounter stay separate.
+
 ### Tune the Griffin
 
 **Flame** opens on the Motion panel the first time you use this version. Hold W while you drag Forward speed or Acceleration. Watch the speedometer in the court and the predicted time to full speed and to stop. The default run reaches 7.8 m/s in 0.20 seconds.
@@ -200,6 +277,7 @@ These studio tests use isolated settings files. The last script also runs in a r
 godot --headless --script tools/studio_profiles_test.gd
 godot --headless --fixed-fps 60 --script tools/studio_motion_test.gd
 godot --headless --fixed-fps 60 --script tools/studio_flame_test.gd
+godot --headless --fixed-fps 60 --script tools/studio_village_test.gd -- --gi --shafts --contact
 godot --headless --fixed-fps 60 --script tools/studio_test.gd -- --gi --shafts --contact
 ```
 

@@ -95,15 +95,19 @@ func follow(at: Vector3, heading: float) -> void:
 
 func _apply() -> void:
 	var warm := smoothstep(.45, 1.0, _climb)
-	env.ambient_light_color = Color("#9a8fe6").lerp(Color("#c2adff"), warm).lerp(Color("#ffd9c4"), _dawn * .5)
-	env.ambient_light_energy = (.4 + .05 * warm + .22 * _dawn) * (1.0 - .45 * shade) * ambient_gain
-	env.fog_light_color = Color("#3d2f8f").lerp(Color("#613aa9"), warm).lerp(Color("#b06a9c"), _dawn * .6)
+	# Cooler moon shadows separate the amber stalls from the blue paper.
+	# Ease back into the original lighting on the approach to the bridge.
+	var night := 1. - smoothstep(.29, .41, _climb)
+	env.ambient_light_color = Color("#9a8fe6").lerp(Color("#719ae2"), night).lerp(Color("#c2adff"), warm).lerp(Color("#ffd9c4"), _dawn * .5)
+	env.ambient_light_energy = (.4 - .145 * night + .05 * warm + .22 * _dawn) * (1.0 - .45 * shade) * ambient_gain
+	env.fog_light_color = Color("#3d2f8f").lerp(Color("#253c76"), night).lerp(Color("#613aa9"), warm).lerp(Color("#b06a9c"), _dawn * .6)
 	env.fog_light_energy = (lerpf(.7, .82, warm) + .25 * _dawn) * fog_gain
 	env.fog_depth_begin = lerpf(lerpf(20.0, 16.0, warm), 70.0, _vista)
 	env.fog_depth_end = lerpf(lerpf(185.0, 120.0, warm), 520.0, _vista)
 	env.fog_density = lerpf(.9, .62, _vista)
-	moon.light_energy = (.74 - .2 * warm + .2 * _dawn) * (1.0 - .7 * shade)
-	rim.light_energy = .1 + 1.15 * warm
+	moon.light_energy = (.74 - .23 * night - .2 * warm + .2 * _dawn) * (1.0 - .7 * shade)
+	moon.light_color = Color("#b9c4ff").lerp(Color("#91baff"), night)
+	rim.light_energy = .1 + .15 * night + 1.15 * warm
 	fill.light_energy = 2.6 * (1.0 - _vista) * (1.0 - .4 * shade)
 	sky.set_shader_parameter("ember", .32 + .68 * _climb)
 	sky.set_shader_parameter("dawn", _dawn)

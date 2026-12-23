@@ -2,6 +2,8 @@ extends Node3D
 
 const Sparks := preload("res://sparks.gd")
 var practice := preload("res://studio/practice.gd").new()
+var steps := preload("res://studio/weather/footsteps.gd").new()
+var ground := preload("res://studio/training_ground.gd").new()
 var motor := preload("res://studio/motor.gd").new()
 var lens := preload("res://studio/orbit_camera.gd").new()
 var avatar := preload("res://studio/avatar.gd").new()
@@ -19,7 +21,7 @@ var _casts: Array[Tween] = []
 
 func _ready() -> void:
 	_light_court()
-	var ground := preload("res://studio/training_ground.gd").new()
+	add_child(steps)
 	add_child(ground)
 	practice.setup(ground)
 	practice.result.connect(func(_label, hurt):
@@ -38,8 +40,11 @@ func _ready() -> void:
 		_sound(preload("res://audio/slide.wav"), -9))
 	motor.landed.connect(func(force: float):
 		lens.trauma = force
-		_sound(preload("res://audio/step.wav"), -12, .75))
-	motor.step.connect(func(): _sound(preload("res://audio/step.wav"), -16, 1.0 + sin(time * 3.) * .09))
+		steps.plant(6.,0.,1.+force*.75))
+	motor.step.connect(func(): steps.plant(motor.speed,0.))
+
+func apply_weather(settings: Dictionary) -> void:
+	ground.apply_weather(settings.rain,settings.cover)
 
 func _light_court() -> void:
 	var world := WorldEnvironment.new()

@@ -9,6 +9,9 @@ var hero: Explorer
 var cues: Cues
 var summit: Vector3
 var bridge: Vector3
+var quiet := false
+var desk_open := false
+var preview_card := false
 
 func setup(host) -> void:
 	game = host
@@ -22,12 +25,16 @@ func _process(dt: float) -> void:
 	if not is_visible_in_tree() or game.act != 0:
 		_snap = true
 		return
-	var active: bool = hero.pace > .1 or hero.lift > 0 or hero.aim_zoom > 0 or hero.cast > 0 \
+	var active: bool = preview_card or hero.pace > .1 or hero.lift > 0 or hero.aim_zoom > 0 or hero.cast > 0 \
 			or cues.busy() or game.clock - game._last_move < .18
 	track_card(dt, hero.setup, hero.drawn_at + Vector3.UP * 1.35 * Explorer.SIZE,
-			hero.aim_zoom, hero.view.bank, active)
-	# Leave the final view down to the village clear.
-	modulate.a = 1. - smoothstep(.1, .65, hero.gaze)
+			hero.aim_zoom, hero.view.bank, active, preview_card)
+	# Let the market fill the frame. The Quill card returns for every action.
+	quiet = not preview_card and hero.mouse_look and hero.village_camera.enabled and hero.drawn_at.z > -68. \
+			and not hero.focus and hero.aim_zoom < .05 and hero.cast <= 0. \
+			and game.quill.recharge <= 0. and not game.shot
+	var alpha := 0. if quiet else 1. - smoothstep(.1, .65, hero.gaze)
+	modulate.a = move_toward(modulate.a, alpha, 6. * dt)
 
 func _blip(at: Vector3, color: Color, threat := false) -> void:
 	var local := Basis(Vector3.UP, -camera.rotation.y) * (at - hero.drawn_at)
@@ -102,13 +109,15 @@ func _draw() -> void:
 	if hero.setup.plates:
 		for mark in game.marks:
 			_plate(mark, occupied)
-	if hero.setup.radar:
+	if hero.setup.radar and not desk_open:
 		_radar()
 	draw_totals()
 	draw_card(hero.setup, hero.is_on_floor() and hero.dodge <= 0 and hero.hurt <= 0 and not hero.frozen,
 			hero.cooldown, hero.motion.rest)
 	draw_reticle(point, hero.aim_zoom, on_target, game.hit_flash)
 	_warning()
+	if game.studio_preview:
+		return
 	var mode := "Cursor" if hero.mouse_look else "Mouse look"
 	var move := "Move" if hero.mouse_look else "Steer"
 	_text(Vector2(30,size.y-25), "WASD   %s     Click   Cast     RMB   Aim     F   Assist     Space   Leap     Shift   Dodge     Q   Shoulder     X   Refill     Tab   %s     H   HUD     R   Checkpoint" % [move,mode],16)

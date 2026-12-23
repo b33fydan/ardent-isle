@@ -34,14 +34,22 @@ func _ready() -> void:
 
 # The Mac run tops out at 8.65 footfalls/s. Sound the talons when each
 # alternating stance begins, without changing the Studio's tunable gait.
-func _stride_rate(strafe: float) -> float:
-	return minf(4.325, super._stride_rate(strafe) + .21 * _pace)
+func _base_rate(strafe: float) -> float:
+	return minf(4.325, super._base_rate(strafe) + .21 * _pace)
 
 func foot_beat() -> int:
 	return floori(_phase * 2.)
 
 func tip() -> Vector3:
 	return quill.to_global(TIP)
+
+# Applied after the shared walking pose, only while shielding the orchard moth.
+func shelter_ember(amount: float) -> void:
+	_bones.Chest.rotation.z -= .12 * amount
+	_bones.Head.rotation.x += .24 * amount
+	_bones.WingL.rotation.z += .44 * amount
+	_bones.FanL.rotation.z += 1.12 * amount
+	_bones.WingL.rotation.y -= .42 * amount
 
 func animate(time: float, dt: float, velocity: Vector3, height: float,
 		aim: float, dash: float, cast: float, gust: float, hurt: float,

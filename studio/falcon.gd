@@ -2,12 +2,21 @@ extends Node3D
 
 # The rig faces local +Z. The feet expose ankle pivots 10 cm above the sole.
 const MODEL := preload("res://studio/falcon_model.glb")
+const Accents := preload("res://studio/walk/accents.gd")
+const FootIK := preload("res://studio/walk/foot_ik.gd")
 const THIGH := .458
 const SHIN := .456
 const SOLE := .10
 
 var left_foot: Node3D
 var right_foot: Node3D
+var foot_ik: FootIK
+var low_step := false
+# Only a rig bound to the walk editor receives a gait. Keep the source pose
+# separate from its sampled offsets so scrubbing never changes the settings.
+var gait := {}
+var _sample := {}
+var _targets: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _bones := {}
 var _phase := 0.0
 var _wind := 0.0
@@ -38,11 +47,125 @@ func pose(t: float, delta: float, local_velocity: Vector3, lift: float, lean: fl
 	var strafe := absf(_heading.x)
 	var rate := _stride_rate(strafe)
 	_phase = fposmod(_phase + delta * rate * walk, 1.0)
+	_sample = Accents.sample(gait, _phase, walk)
 	_wind = fposmod(_wind + delta * (5.0 + run), TAU)
+	var support := (1. - air) * (1. - absf(dodge))
+	var breath := sin(t * 2.8)
+	_posture(walk, run, air, lean, aim, dodge, cast, land, breath, t, support)
+
+	# Shorter stance at a sprint gives the foot time to swing forward.
+	# Reduce the lateral stride on sidesteps so the two feet cannot cross.
+	var stance := lerpf(.51, .265, run) - .075 * strafe
+	var width := .179
+	var toe := .1
+	var clearance := 1.
+	var adjust_hips := false
+	if not _sample.is_empty():
+		width += .01 * _sample.width * support
+		toe += deg_to_rad(_sample.toe_out) * support
+		clearance = _sample.lift * .01
+		stance *= _sample.stance * .01
+		# Match ground speed through contact even when a slower cadence
+		# would require reaching farther than the leg allows.
+		adjust_hips = _sample.stance != 100. or _sample.cadence != 100. or _sample.width != 0. \
+			or _sample.bounce != 100. or _sample.sway != 100. or _sample.twist != 100.
+		if adjust_hips:
+			stance = minf(stance, .82 * rate / maxf(.01, _pace))
+	var reach := minf(.41, _pace * stance / (2.0 * rate)) * walk
+	var stride := _heading * reach
+	stride.x = clampf(stride.x, -.14, .14)
+	var follow_ground := foot_ik != null and foot_ik.begin(global_transform,lift,dodge)
+	var grounded := foot_ik == null and lift == 0.0 and is_inside_tree() and Engine.is_in_physics_frame()
+	var track := Vector3(width + .107 * dodge + .54 * absf(stride.x),0.,.035)
+	# Fade the lower arc out before a run. Only a forward step rolls over
+	# the front talon. A sidestep or a retreat needs its whole pad.
+	var low := (1. - smoothstep(3.6,6.4,_pace)) * support if low_step else 0.
+	var push := low * walk * smoothstep(.05,.32,stride.z) * minf(1.,clearance)
+	if follow_ground:
+		_bones.Pelvis.position.y -= foot_ik.support_drop(stride,track,push)
+	for i in 2:
+		var side := 1.0 if i == 0 else -1.0
+		var tag := "L" if i == 0 else "R"
+		var phase := fposmod(_phase + .5 * i, 1.0)
+		var swing := clampf((phase - stance) / (1.0 - stance), 0.0, 1.0)
+		var step := 1.0 - 2.0 * phase / stance if phase < stance else -cos(PI * swing)
+		var swing_weight := sin(PI * swing) * walk
+		var ankle := track * side + Vector3.UP * SOLE + stride * step
+		var rise := (.146 + .149 * run) * swing_weight * clearance
+		var pitch := .29 * swing_weight * minf(1., clearance)
+		var pivot := Vector3.ZERO
+		if low > 0. and walk > 0.:
+			# Peel the heel off first, rotating around the planted middle
+			# talon. As the ankle passes the hips it is already descending.
+			var roll := .245 * push * smoothstep(.72,1.,phase/stance) * (1. - smoothstep(.09,.53,swing))
+			var tip := Vector3(0.,-SOLE,.27)
+			pivot = Basis(Vector3.UP,toe * side) * (tip - Basis(Vector3.RIGHT,roll) * tip)
+			var arc := smoothstep(0.,.28,swing) * (1. - smoothstep(.28,1.,swing)) * walk
+			var settle := smoothstep(.48,.84,swing) * (1. - smoothstep(.84,1.,swing))
+			rise = lerpf(rise,.067 * arc * clearance,low)
+			pitch = pitch * (1. - low) + roll - .042 * settle * push
+			if swing > 0.:
+				ankle += stride * ((_swing_path(swing,stance)-step) * low)
+			# Keep the low swing aligned with the hill until the pad lands.
+			swing_weight = lerpf(swing_weight,.20 * arc,low)
+		ankle.y += rise + air * (.169 + side * .057)
+		ankle.z += (.19 * air + .117 * dodge) * side
+		var sole := Basis.from_euler(Vector3(pitch + .36 * air, toe * side, 0))
+		if follow_ground:
+			# Retain most of the low arc over a bump under the leading claws.
+			var fit := foot_ik.fit(i,Transform3D(sole,ankle),SOLE,phase/stance,
+					swing_weight,walk,pivot,.82 * rise * low)
+			ankle = fit.origin
+			sole = fit.basis
+		elif low > 0.:
+			ankle += pivot
+		elif grounded:
+			var surface := _slope(ankle)
+			ankle.y += surface.origin.y
+			sole = surface.basis * sole
+		_targets[i] = Transform3D(sole, ankle)
+		# Long or very wide steps can exceed the rig's physical reach.
+		# Find a height that fits both legs before solving either knee.
+		if (adjust_hips or follow_ground) and support > .99:
+			var hip: Vector3 = _bones.Pelvis.transform * _bones["Thigh" + tag].position
+			var offset := hip - ankle
+			var span := THIGH + SHIN - .001
+			if offset.length_squared() > span * span:
+				var height := sqrt(maxf(0., span * span - offset.x * offset.x - offset.z * offset.z))
+				_bones.Pelvis.position.y -= offset.y - height
+		_upper_body(i, side, tag, walk, run, step, aim, air, cast, dodge, land, breath, lean)
+	_leg("L", 1., _targets[0].origin, _targets[0].basis)
+	_leg("R", -1., _targets[1].origin, _targets[1].basis)
+
+# Walking.fbx reaches its rear limit just after toe-off and passes under
+# the hip slightly beyond half swing. Match the speed of the planted foot
+# at both joins, so the incoming talon is already sweeping back at contact.
+func _swing_path(u: float, stance: float) -> float:
+	const RELEASE := .09
+	const CATCH := .022
+	var speed := minf(2.2,2. * (1. - stance) / stance)
+	if u < RELEASE:
+		return -1. - speed * u * (1. - .5*u/RELEASE)
+	if u > 1. - CATCH:
+		return 1. + speed * (1.-u) * (1. - .5*(1.-u)/CATCH)
+	var t := (u-RELEASE)/(1.-RELEASE-CATCH)
+	t -= .4*t*t*(1.-t)*(1.-t)
+	return lerpf(-1.-.5*speed*RELEASE,1.+.5*speed*CATCH,smoothstep(0.,1.,t))
+
+func _posture(walk: float, run: float, air: float, lean: float, aim: float, dodge: float,
+		cast: float, land: float, breath: float, t: float, support: float) -> void:
 	var sway := sin(_phase * TAU) * walk
 	var rise := cos(_phase * TAU * 2.0) * walk
-	var breath := sin(t * 2.8)
-	_bones.Pelvis.position = Vector3(.033 * sway, .95 - .045 * walk - .041 * rise - .168 * land - .22 * dodge, 0)
+	var shift := .033 * sway
+	var tail := .15 * sway
+	var down := 0.
+	if not _sample.is_empty():
+		shift *= _sample.sway * .01
+		tail *= _sample.tail_sway * .01
+		rise *= _sample.bounce * .01
+		sway *= _sample.twist * .01
+		down = .01 * _sample.crouch * support
+	_bones.Pelvis.position = Vector3(shift, .95 - .045 * walk - .041 * rise - .168 * land - .22 * dodge - down, 0)
 	_bones.Pelvis.rotation.y = -.087 * sway
 	_bones.Chest.rotation = Vector3(
 		.008 * breath + (.09 + .23 * run) * walk + .15 * land + .28 * dodge,
@@ -52,36 +175,20 @@ func pose(t: float, delta: float, local_velocity: Vector3, lift: float, lean: fl
 		-.033 - (.08 + .19 * run) * walk - .06 * breath - .12 * dodge,
 		-.09 * sway + .26 * aim - .16 * cast + .085 * sin(t * 1.28) * (1.0 - aim),
 		.23 * lean)
-	_bones.Tail.rotation = Vector3(.19 * walk + .24 * air, .15 * sway + .17 * lean, .06 * sin(t * 3.2))
-
-	# Shorter stance at a sprint gives the foot time to swing forward.
-	# Reduce the lateral stride on sidesteps so the two feet cannot cross.
-	var stance := lerpf(.51, .265, run) - .075 * strafe
-	var reach := minf(.41, _pace * stance / (2.0 * rate)) * walk
-	var stride := _heading * reach
-	stride.x = clampf(stride.x, -.14, .14)
-	var grounded := lift == 0.0 and is_inside_tree() and Engine.is_in_physics_frame()
-	for i in 2:
-		var side := 1.0 if i == 0 else -1.0
-		var tag := "L" if i == 0 else "R"
-		var phase := fposmod(_phase + .5 * i, 1.0)
-		var swing := clampf((phase - stance) / (1.0 - stance), 0.0, 1.0)
-		var step := 1.0 - 2.0 * phase / stance if phase < stance else -cos(PI * swing)
-		var knee_lift := sin(PI * swing) * walk
-		var spread := .179 + .107 * dodge + .54 * absf(stride.x)
-		var ankle := Vector3(side * spread, SOLE, .035 * side) + stride * step
-		ankle.y += (.146 + .149 * run) * knee_lift + air * (.169 + side * .057)
-		ankle.z += (.19 * air + .117 * dodge) * side
-		var sole := Basis.from_euler(Vector3(.29 * knee_lift + .36 * air, .1 * side, 0))
-		if grounded:
-			var surface := _slope(ankle)
-			ankle.y += surface.origin.y
-			sole = surface.basis * sole
-		_leg(tag, side, ankle, sole)
-
-		_upper_body(i, side, tag, walk, run, step, aim, air, cast, dodge, land, breath, lean)
+	_bones.Tail.rotation = Vector3(.19 * walk + .24 * air, tail + .17 * lean, .06 * sin(t * 3.2))
+	if not _sample.is_empty():
+		var posture := support * (1. - maxf(aim, cast))
+		_bones.Chest.rotation.x += deg_to_rad(_sample.lean) * posture
+		_bones.Head.rotation.x -= deg_to_rad(_sample.head_pitch) * posture
+		_bones.Head.rotation.y += deg_to_rad(_sample.head_turn) * posture
+		_bones.Tail.rotation.x += deg_to_rad(_sample.tail) * support
 
 func _stride_rate(strafe: float) -> float:
+	var rate := _base_rate(strafe)
+	# Two footfalls per cycle. Keep at least 100 ms between contacts.
+	return rate if gait.is_empty() else minf(5., rate * (gait.cadence * .01))
+
+func _base_rate(strafe: float) -> float:
 	return .96 + _pace * .222 + .35 * strafe
 
 func _upper_body(i: int, side: float, tag: String, walk: float, run: float,

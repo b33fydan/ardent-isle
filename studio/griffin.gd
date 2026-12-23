@@ -35,6 +35,9 @@ func _upper_body(i: int, side: float, tag: String, walk: float, run: float,
 		step: float, aim: float, air: float, cast: float, dodge: float,
 		land: float, breath: float, lean: float) -> void:
 	var swing := walk * step * _heading.z
+	var posture := (1. - air) * (1. - absf(dodge)) * (1. - maxf(aim, cast))
+	if not _sample.is_empty():
+		swing *= _sample.swing * .01
 	var arm: Node3D = _bones["Arm" + tag]
 	var wrist: Node3D = _bones["Wrist" + tag]
 	if i == 0:
@@ -47,7 +50,13 @@ func _upper_body(i: int, side: float, tag: String, walk: float, run: float,
 		arm.rotation = Vector3(.08 + .32 * swing - .52 * aim - .72 * cast,
 			.18 * aim, -.45 - .14 * walk - .24 * air)
 		wrist.rotation.x = -.85 - .23 * walk + .08 * breath - .23 * cast
+	if not _sample.is_empty():
+		arm.rotation.x -= deg_to_rad(_sample.arm_l if i == 0 else _sample.arm_r) * posture
+		wrist.rotation.x -= deg_to_rad(_sample.elbow_l if i == 0 else _sample.elbow_r) * posture
+	if i == 1:
 		var elevation := 1.06 + .035 * breath + .13 * walk + .09 * swing + .44 * aim - .52 * cast
+		if not _sample.is_empty():
+			elevation -= deg_to_rad(_sample.quill) * posture
 		var direction := Basis(Vector3.UP, .14 + .32 * run + .36 * aim + .51 * cast)
 		_bones.CrystalQuill.basis = (arm.basis * wrist.basis).transposed() * direction * Basis(Vector3.BACK, elevation)
 
@@ -61,3 +70,8 @@ func _upper_body(i: int, side: float, tag: String, walk: float, run: float,
 		.03 * sin(_wind + .55) + .15 * run + .23 * dodge,
 		side * (.045 * breath + .16 * _fan),
 		side * (.024 * sin(_wind) + .09 * walk + 1.38 * _fan + .18 * beat * _spread - tuck + .19 * land))
+	if not _sample.is_empty():
+		# The outer feathers trail the body bounce by a fraction of a step.
+		var flutter := sin(_phase * TAU * 2. - .65) * walk * deg_to_rad(_sample.flutter)
+		_bones["Wing" + tag].rotation.y += side * deg_to_rad(_sample.sweep) * posture
+		_bones["Fan" + tag].rotation.z += side * (deg_to_rad(_sample.spread) + flutter) * posture

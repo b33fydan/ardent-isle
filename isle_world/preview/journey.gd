@@ -10,6 +10,7 @@ const World := preload("res://isle_world/FirstFlameWorld.tscn")
 const Explorer := preload("res://isle_world/preview/explorer.gd")
 const Stage := preload("res://isle_world/preview/stage.gd")
 const Cues := preload("res://isle_world/preview/cues.gd")
+const Village := preload("res://isle_world/preview/village.gd")
 const Quill := preload("res://quill_state.gd")
 const Hud := preload("res://isle_world/preview/hud.gd")
 const Summit := preload("res://isle_world/preview/summit.gd")
@@ -37,6 +38,8 @@ const SUMMIT_GATE := -177.2
 const NIGHT_INK := Color("#0d0718")
 
 var act := Act.EXPLORE
+## In the Studio the desk owns the mouse, window and end of the walking route.
+var studio_preview := false
 ## Lantern bits the player has lit: 1 Hearth, 2 Pear, 4 Plum.
 var mask := 0
 var checkpoint := 0
@@ -53,6 +56,7 @@ var world: Node3D
 var stage: Stage
 var hero: Explorer
 var cues: Cues
+var village: Village
 var hud: Hud
 var quill: Quill
 var hit_flash := 0.
@@ -117,8 +121,9 @@ func _begin() -> void:
 	_nudge = 0.0
 	_pat_at = -1.0
 	_back = 0.0
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	get_tree().auto_accept_quit = false
+	if not studio_preview:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		get_tree().auto_accept_quit = false
 	# Everything that explores lives under one node, so it can leave the tree
 	# whole while the boss runs.
 	explore = Node3D.new()
@@ -135,6 +140,7 @@ func _begin() -> void:
 	hero = Explorer.new()
 	hero.name = "Explorer"
 	explore.add_child(hero)
+	hero.village_camera.bind_lanterns(world, LANTERNS)
 	hero.look = 2.7
 	hero.place(_marker("Spawn"))
 	hero.look = 2.7
@@ -160,6 +166,9 @@ func _begin() -> void:
 	cues.caught.connect(_miss)
 	cues.cleared.connect(_clear)
 	cues.sounded.connect(_cue)
+	village = Village.new()
+	village.name = "LanternMarket"
+	explore.add_child(village)
 	# The crossing stays shut until both fruit lanterns glow. The world only
 	# draws the veil; this host decides.
 	var wall := StaticBody3D.new()
@@ -193,6 +202,15 @@ func _begin() -> void:
 	hud = Hud.new()
 	hud.journey = self
 	canvas.add_child(hud)
+	if studio_preview:
+		_intro = 5.
+		hero.look = 0.
+		hud.field.visible = true
+		wall.position.z = -65.
+		box.size.x = 36.
+		set_process_unhandled_input(false)
+		hero.set_process_unhandled_input(false)
+		return
 	_sync_controls()
 	var curtain := CanvasLayer.new()
 	curtain.layer = 20
@@ -283,7 +301,7 @@ func _explore(delta: float) -> void:
 		if _intro < 3.2:
 			hero.look = 2.7 * (1.0 - smoothstep(.25, 3.0, _intro))
 	hud.title = smoothstep(.3, 1.1, _intro) * (1.0 - smoothstep(3.3, 4.6, _intro))
-	var open := mask & 6 == 6
+	var open := mask & 6 == 6 and not studio_preview
 	if _gate.disabled != open:
 		_gate.set_deferred("disabled", open)
 	if at.z < -33.0:
@@ -320,7 +338,8 @@ func _explore(delta: float) -> void:
 	stage.set_vista(hero.gaze * .85)
 	stage.set_climb(clampf(-at.z / 180.0, 0, 1))
 	stage.follow(hero.drawn_at, hero.drawn_steer + hero.look)
-	world.set_gust(cues.gust)
+	village.update(delta, hero, mask, cues.shade)
+	world.set_gust(maxf(cues.gust, village.moth.gust))
 	hero.gust = cues.gust
 	lane_warning = cues.in_lane()
 	hero.peek = Vector2.ZERO
@@ -348,7 +367,7 @@ func _hint() -> String:
 		return "Both fruit lanterns must glow"
 	if hero.gaze > .5:
 		return ""
-	if _idle > 12.0:
+	if _idle > 12.0 and z < -70.0:
 		return "R    Back to the last checkpoint"
 	if mask & 1 == 0 and z > -30.0:
 		if _intro < 2.4:
@@ -454,6 +473,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and act == Act.EXPLORE:
 		_last_move = clock
 		if hero.mouse_look:
+			if event.screen_relative.length_squared() > 1.:
+				hero.village_camera.listening = false
 			hero.orbit(event.screen_relative)
 		else:
 			cursor = event.position
@@ -470,6 +491,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			hero.focus = event.pressed
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_E:
+				if act == Act.EXPLORE and not _busy and not hero.focus:
+					village.talk(hero)
+			KEY_C:
+				if act == Act.EXPLORE and hero.griffin_enabled and hero.drawn_at.z > -72.:
+					hero.village_camera.listening = false
+					hero.village_camera.enabled = not hero.village_camera.enabled
+					_say("Cinematic camera" if hero.village_camera.enabled else "Shoulder camera", 1.5)
 			KEY_TAB:
 				if act == Act.EXPLORE and hero.griffin_enabled:
 					hero.view.lock_mouse = not hero.view.lock_mouse
@@ -682,6 +711,7 @@ func _enter_summit() -> void:
 		if voice != _bed:
 			voice.queue_free()
 	_bed.stream_paused = true
+	village.silence()
 	summit = Summit.new()
 	summit.approach_quill = quill
 	summit.view = hero.view
@@ -708,6 +738,7 @@ func _enter_awakening() -> void:
 	add_child(explore)
 	move_child(explore, 0)
 	cues.finish()
+	village.homecoming(world.home_window_position())
 	hero.set_griffin(get_tree().get_meta("first_flame_griffin", hero.griffin_enabled))
 	# The player stands under the last arch, looking down at the dark village.
 	hero.stage_at(Vector3(-1.7, 10.32, -171.6), .22)
@@ -755,6 +786,7 @@ func _leave() -> void:
 	set_process_unhandled_input(false)
 	# No new footsteps or hazard cues once the mixer starts shutting down.
 	explore.process_mode = Node.PROCESS_MODE_DISABLED
+	village.silence()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for voice in _audio.get_children():
 		(voice as AudioStreamPlayer).stop()
@@ -764,7 +796,7 @@ func _leave() -> void:
 
 func _notification(what: int) -> void:
 	# During the fight the boss answers the close button itself.
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and act != Act.SUMMIT:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not studio_preview and is_inside_tree() and act != Act.SUMMIT:
 		_leave()
 
 

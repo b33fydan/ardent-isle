@@ -11,6 +11,7 @@ signal dodged
 const Plumage := preload("res://plumage.gd")
 const Handling := preload("res://isle_world/preview/handling.gd")
 const GriffinView := preload("res://storm/griffin_view.gd")
+const VillageCamera := preload("res://isle_world/preview/village_camera.gd")
 const Griffin := preload("res://ridge_griffin.gd")
 ## Radians a second the view turns with A and D, and when holding back.
 const TURN := 2.0
@@ -56,6 +57,8 @@ var griffin: Griffin
 var griffin_enabled := false
 var setup := GriffinView.profile()
 var view := GriffinView.new()
+var village_camera := VillageCamera.new()
+var shelter := 0.
 var mouse_look: bool:
 	get: return griffin_enabled and view.lock_mouse
 var rig: Plumage
@@ -164,6 +167,7 @@ func _ready() -> void:
 	camera.fov = LENS
 	camera.near = .08
 	camera.far = 800.0
+	village_camera.setup(camera)
 	add_child(camera)
 	_probe.radius = .24
 	_floor_y = position.y
@@ -172,6 +176,8 @@ func _ready() -> void:
 
 func set_griffin(enabled: bool) -> void:
 	griffin_enabled = enabled
+	village_camera.clear_lens()
+	shelter = 0.
 	motion.configure(setup if enabled else {})
 	view.reset(global_position)
 	focus = false
@@ -245,6 +251,8 @@ func knock(push: Vector3) -> void:
 
 func place(at: Vector3, heading: float = 0.0) -> void:
 	global_position = at
+	shelter = 0.
+	village_camera.clear_lens()
 	velocity = Vector3.ZERO
 	_planar = Vector3.ZERO
 	steer = heading
@@ -369,6 +377,10 @@ func _physics_process(delta: float) -> void:
 	_wish = wish
 	var control: float = setup.air if griffin_enabled and not is_on_floor() else 1.
 	var forward := -move.y if griffin_enabled else -wish.z
+	# Scale the requested stride, keeping the full Studio acceleration, leap
+	# and dash. The lane past the orchard always runs at the normal pace.
+	if griffin_enabled and global_position.z > -70. and Input.is_key_pressed(KEY_CTRL) and not focus:
+		wish *= .4
 	_planar = motion.move(delta, _planar, wish, forward, aim_zoom, not frozen and hurt <= 0, control)
 	if griffin_enabled:
 		view.bank = lerpf(view.bank, -move.x * setup.lean * minf(1., _planar.length()/4.), 1.-exp(-delta*11.))
@@ -442,6 +454,8 @@ func _process(delta: float) -> void:
 	var beat: int
 	if griffin_enabled:
 		griffin.animate(clock, delta, _planar, _drawn_lift, aim_zoom, tilt, cast, gust, hurt*2, view)
+		if shelter > 0.:
+			griffin.shelter_ember(shelter)
 		beat = griffin.foot_beat()
 	else:
 		# Run the original chicken rig backwards so the planted foot pushes back.
@@ -515,15 +529,19 @@ func _frame(delta: float) -> void:
 func _griffin_frame(delta: float, yaw: float) -> void:
 	aim_zoom = view.advance(delta, setup, focus and not route_lock)
 	var seat := view.mount(setup, aim_zoom).lerp(GAZE_SEAT, gaze)
+	var lens := lerpf(lerpf(setup.fov, setup.aim_fov, aim_zoom), GAZE_LENS, gaze)
+	seat = village_camera.frame(seat, lens, drawn_at.z, view.side, aim_zoom, delta, setup)
+	yaw += village_camera.turn
 	_lift_boom = lerpf(_lift_boom, lantern_lift, 1. - exp(-delta * 6.))
-	seat.y += _lift_boom * (1. - aim_zoom)
+	seat.y += _lift_boom * (1. - aim_zoom) * (1. - village_camera.conversation)
 	var anchor := drawn_at - Vector3.UP * _drawn_lift * (1. - LEAP_FOLLOW)
 	var pivot := view.follow_target(anchor, delta, setup, aim_zoom, seat.z)
+	pivot += village_camera.center
 	var rise := get_floor_normal().dot(Basis(Vector3.UP, yaw).z) if is_on_floor() else 0.
 	_pitch = lerpf(_pitch, deg_to_rad(setup.pitch) + .5 * rise, 1. - exp(-delta * 5.))
 	if route_lock:
 		view.look.y = move_toward(view.look.y, 0., delta*2.)
-	var pitch := _pitch + (view.look.y - _glance.y*.1) * (1. - gaze)
+	var pitch := _pitch + (view.look.y - _glance.y*.1) * (1. - gaze) * (1. - village_camera.conversation) - village_camera.tilt
 	var boom := Basis.from_euler(Vector3(pitch * (1. - gaze), yaw, 0))
 	var head := anchor + Vector3.UP * 1.15
 	var back := pivot + Vector3.UP * seat.y + boom.z * seat.z
@@ -537,5 +555,6 @@ func _griffin_frame(delta: float, yaw: float) -> void:
 	var deck := smoothstep(73., 78., -eye.z) * (1. - smoothstep(114., 119., -eye.z))
 	eye.x = lerpf(eye.x, clampf(eye.x, -BRIDGE_EYE_LIMIT, BRIDGE_EYE_LIMIT), deck)
 	camera.global_position = eye
+	village_camera.clear_foreground(eye, head)
 	camera.rotation = view.rotation(pitch, yaw, clock, setup.shake * (shake * 9. + gust * .5))
-	camera.fov = lerpf(lerpf(setup.fov, setup.aim_fov, aim_zoom), GAZE_LENS, gaze)
+	camera.fov = village_camera.lens
